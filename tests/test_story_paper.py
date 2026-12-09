@@ -141,6 +141,31 @@ class PaperBookTests(unittest.TestCase):
             result = self.library.help(self.request(action='read', text='Una frase di prova.'))
         self.assertTrue(result['text'].endswith(questions[1]['prompt']))
 
+    def test_extra_reading_after_all_answers_does_not_repeat_a_question(self):
+        questions = self.library.chapter(self.book, 1)['sections'][0]['questions']
+        self.library.save_progress(self.request(answers={q['id']: 'Una risposta personale.' for q in questions}))
+        words = 'La libreria era chiusa.'
+        comment = '« Era chiusa » décrit un état passé.'
+        # Both the normal response and the echo retry work without a follow-up question.
+        for responses in ([self.reply(text=comment)], [self.reply(text=words), self.reply(text=comment)],
+                          [self.reply(text=words), self.reply(text=words)]):
+            with self.subTest(responses=len(responses)):
+                with patch.object(engine, 'model_info', return_value={}), patch.object(engine, 'query', side_effect=responses) as query:
+                    result = self.library.help(self.request(action='read', text=words))
+                initial = query.call_args_list[0].args[1]['messages']
+                self.assertIn('All prepared reading questions have already been answered', initial[0]['content'])
+                self.assertNotIn('<follow_up_question>', initial[-1]['content'])
+                self.assertEqual(result['heard'], words)
+                for question in questions:
+                    self.assertNotIn(question['prompt'], result['text'])
+                self.assertNotIn('Passons à une question', result['text'])
+                self.assertEqual(query.call_count, len(responses))
+        # Clearing an answer makes that exact question available for the next reading pause again.
+        self.library.save_progress(self.request(answers={questions[2]['id']: ''}))
+        with patch.object(engine, 'model_info', return_value={}), patch.object(engine, 'query', return_value=self.reply(text=comment)):
+            result = self.library.help(self.request(action='read', text=words))
+        self.assertTrue(result['text'].endswith(questions[2]['prompt']))
+
     def test_paper_reading_echo_retries_once_for_a_real_language_comment(self):
         words = 'Sono uscito, ma la libreria era chiusa.'
         question = self.library.chapter(self.book, 1)['sections'][0]['questions'][0]['prompt']

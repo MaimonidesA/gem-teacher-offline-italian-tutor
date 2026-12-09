@@ -1,4 +1,5 @@
 import copy
+from contextlib import closing
 import hashlib
 import importlib.util
 import io
@@ -195,7 +196,7 @@ class RecordingImportTests(unittest.TestCase):
         self.assertTrue(all(status['installed'] for status in result['profiles'].values()))
         backup = Path(result['backup'])
         for pid in self.stores:
-            with sqlite3.connect(backup / (pid + '.sqlite3')) as db:
+            with closing(sqlite3.connect(backup / (pid + '.sqlite3'))) as db:
                 content = db.execute('SELECT content FROM story_progress WHERE book=? AND chapter=1', ('little-prince',)).fetchone()[0]
                 self.assertEqual(json.loads(content)['answers']['c1-q1'], 'My old answer')
                 self.assertEqual(db.execute('SELECT content FROM story_exchanges').fetchone()[0], 'Old discussion')

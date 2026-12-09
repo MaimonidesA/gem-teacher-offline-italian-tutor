@@ -2,6 +2,7 @@
 
 This detailed reference describes the original native Linux installation.
 For the portable Windows/Linux package, start with [INSTALL.md](../INSTALL.md).
+Run the commands below from the repository folder, not the `docs` folder.
 
 Parliamo is a standalone, offline language tutor. Learn Italian
 through short conversations with Sofia or Serena, with French as your support language
@@ -601,6 +602,22 @@ questions. Written answers, teacher feedback, reading position and completion
 are saved separately for each learner. Story completion is separate from the
 conversation lesson XP and daily-goal counters.
 
+Choose **Start guided lesson** in either book to hear your teacher introduce the
+chapter and explain what to do. Listen to the narrator or read your paper copy,
+then answer one Italian question at a time by typing or using **Answer your
+teacher**. The guide waits for your answer and feedback; **Continue with your
+teacher** moves to the next question, unfinished section, or final chapter
+reflection. **Listen to your teacher again** replays the current step. Paper-book
+reading goals, chapter notes, language focus and French/English help also have
+listen buttons.
+
+Starting or replaying a step explicitly plays its voice. Automatic questions after
+narration and spoken feedback follow **Listen to teacher replies** in settings
+(`auto_speak`). No voice or microphone starts merely from opening a chapter.
+**Stop guidance** pauses audio and releases the microphone; manual reading and
+help controls remain available. Your answers and progress stay saved. If the
+phone blocks playback, tap the on-screen audio permission button to continue.
+
 Use **Listen**, pause/repeat, or slow reading. The selected local teacher voice
 reads the exact transcript. Audio and word timing are prepared on the first
 listen and retained in `data/story/`, separate from the limited conversation
@@ -636,6 +653,15 @@ changes, new recordings can still be generated entirely offline; rerun the
 command to prepare them ahead of time. Keep Parliamo and local Ollama running
 for translations, questions, and feedback. No internet connection is required
 once the local model and voices are installed.
+
+To ask about a word, sentence or shorter passage in Little Prince, select it in
+the reading text (drag with a mouse, or long-press and adjust the handles on a
+phone). **Translate**, **Explain** and **Ask** appear beside the selection. The
+card below the passage keeps the exact quote, your custom question and the
+teacher’s answer. Choose French or English with **Help language**. Selecting
+text leaves playback alone; asking for help pauses the narrator, and **Resume**
+continues from the same position. **Clear selection** returns to whole-passage
+help. Changing sections, books or profiles clears the selection.
 
 Each listening section stops at a breakpoint. Translate the passage or questions
 into French/English, ask for an explanation, answer the questions, or discuss the
@@ -759,3 +785,11 @@ narration responses; backend behavior is covered in `tests/test_story.py` and
 import, isolated learning state, delayed replies, media cleanup and mobile layout.
 `scripts/browser_story_paper.cjs` covers the paper lessons, saved notebook, teacher
 reading breakpoints, profile isolation, and printable lesson records.
+
+`scripts/browser_story_guided.cjs` checks spoken introductions, answer-by-answer
+guidance, both book modes, microphone answers, final reflections, saved completion,
+audio separation, automatic speech settings and cancelled or delayed playback.
+
+`scripts/browser_story_selection.cjs` checks native text selection, contextual
+questions and translation, French/English support, mobile controls, narrator
+resume, and stale-response isolation against the real HTTP routes.

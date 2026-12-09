@@ -71,6 +71,25 @@ class StoryHTTPTests(unittest.TestCase):
         self.assertFalse(TURN_LOCK.locked())
         self.assertEqual(self.call('/api/export')['story']['exchanges'], [])
 
+    def test_selected_phrase_help_returns_attribution_and_rejects_stale_selection(self):
+        self.call('/api/story/import', {'replace': True, 'chapters': [
+            {'number': 1, 'text': 'Il gatto osservava la luna.'}]})
+        request = {'chapter': 1, 'section_id': 'c1-s1', 'action': 'explain',
+                   'selected_text': 'osservava', 'text': 'Which tense is this?', 'language': 'en'}
+        response = {'message': {'content': '{"text":"It is the imperfect tense.","heard":""}'}}
+        with patch.object(engine, 'model_info', return_value={}), patch.object(engine, 'query', return_value=response):
+            result = self.call('/api/story/help', request)
+        self.assertEqual(result['selected_text'], 'osservava')
+        self.assertEqual(result['language'], 'en')
+        before = self.call('/api/export')['story']
+        with patch.object(engine, 'model_info', side_effect=AssertionError('Reject before model')):
+            with self.assertRaises(urllib.error.HTTPError) as error:
+                self.call('/api/story/help', {**request, 'selected_text': 'un altro capitolo'})
+        self.assertEqual(error.exception.code, 400)
+        self.assertFalse(TURN_LOCK.locked())
+        self.assertEqual(self.call('/api/export')['story'], before)
+        self.assertEqual(self.call('/api/story/chapter?number=1')['progress']['answers'], {})
+
     def test_book_selection_import_audio_progress_and_export_are_isolated(self):
         book = 'hitchhikers-guide'
         catalog = self.call('/api/story')['books']

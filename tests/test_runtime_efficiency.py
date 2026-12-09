@@ -4,8 +4,9 @@ from pathlib import Path
 import tempfile
 import unittest
 from unittest.mock import Mock, patch
+import wave
 
-from teacher import config, engine, piper_worker, speech
+from teacher import config, engine, piper_worker, speech, story_audio
 
 
 class ModelMetadataTest(unittest.TestCase):
@@ -84,6 +85,44 @@ class ModelMetadataTest(unittest.TestCase):
 
 
 class SpeechResourcesTest(unittest.TestCase):
+    def test_alignment_uses_the_same_cpu_budget_and_reuses_saved_timings(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root / "whisper/bin").mkdir(parents=True)
+            (root / "whisper/bin/whisper-cli").touch()
+            (root / "whisper/ggml-small.bin").touch()
+            audio = root / "input.wav"
+            with wave.open(str(audio), "wb") as wav:
+                wav.setnchannels(1)
+                wav.setsampwidth(2)
+                wav.setframerate(16000)
+                wav.writeframes(b"\0\0" * 16000)
+            temporary_outputs = []
+
+            def execute(command, **kwargs):
+                if command[0] == "ffmpeg":
+                    Path(command[-1]).write_bytes(audio.read_bytes())
+                else:
+                    self.assertEqual(command[-2:], ["-t", "2"])
+                    output = Path(command[command.index("-of") + 1]).with_suffix(".json")
+                    output.write_text(json.dumps({"transcription": [
+                        {"text": "Ciao", "offsets": {"from": 0, "to": 400}},
+                        {"text": "amico.", "offsets": {"from": 400, "to": 900}},
+                    ]}))
+                    temporary_outputs.append(output)
+                return Mock(returncode=0)
+
+            with patch.object(config, "RUNTIME", root), patch.object(config, "DATA", root), \
+                    patch.dict(os.environ, {"PARLIAMO_WHISPER_THREADS": "2"}), \
+                    patch.object(story_audio.shutil, "which", return_value="ffmpeg"), \
+                    patch.object(story_audio.subprocess, "run", side_effect=execute) as run:
+                timings = story_audio.align(audio, "Ciao amico.")
+                self.assertEqual(timings["timing"], "aligned")
+                self.assertEqual([word["index"] for word in timings["words"]], [0, 1])
+                self.assertEqual(story_audio.align(audio, "Ciao amico."), timings)
+                self.assertEqual(run.call_count, 2)
+            self.assertTrue(all(not path.exists() for path in temporary_outputs))
+
     def test_transcription_honors_cpu_budget_and_cleans_temporary_audio(self):
         with tempfile.TemporaryDirectory() as folder:
             runtime = Path(folder)

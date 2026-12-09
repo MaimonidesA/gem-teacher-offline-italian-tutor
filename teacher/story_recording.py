@@ -18,6 +18,7 @@ import tempfile
 import wave
 
 from . import config
+from .store import database
 from .story import BOOK_ID, StoryLibrary, book_id, clean_source, encoded, number, prepare_chapters, string
 from .story_audio import MAX_AUDIO, match_words, validate_timings
 
@@ -404,7 +405,7 @@ def _back_up(recording, stores):
         library = object.__new__(StoryLibrary)
         seed = library.seed(recording.book_id)
         for pid, store in stores.items():
-            with store.connect() as original, sqlite3.connect(temporary / (pid + '.sqlite3')) as backup:
+            with store.connect() as original, database(temporary / (pid + '.sqlite3')) as backup:
                 original.backup(backup)
                 backup.row_factory = sqlite3.Row
                 snapshots[pid] = _story_state(backup)

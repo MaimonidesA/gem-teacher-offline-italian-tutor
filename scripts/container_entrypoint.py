@@ -26,20 +26,25 @@ def query(path, payload=None):
         return json.load(response)
 
 
-def model_ready():
+def model_name():
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_./:-]{0,159}", MODEL) or "cloud" in MODEL.lower() or "://" in MODEL:
         raise ValueError("Choose a local Ollama model name, for example gemma4:e2b.")
-    name = MODEL if ":" in MODEL.rsplit("/", 1)[-1] else MODEL + ":latest"
+    return MODEL if ":" in MODEL.rsplit("/", 1)[-1] else MODEL + ":latest"
+
+
+def model_ready():
+    name = model_name()
     return any(item.get("name") == name and not item.get("remote_host") and not item.get("remote_model")
                for item in query("/api/tags").get("models", []))
 
 
 def pull_model():
+    name = model_name()
     if model_ready():
-        print(f"Local model {MODEL} is already installed.", flush=True)
+        print(f"Local model {name} is already installed.", flush=True)
         return
-    print(f"Downloading {MODEL} into this installation's private Docker volume…", flush=True)
-    request = urllib.request.Request(OLLAMA + "/api/pull", data=json.dumps({"model": MODEL, "stream": True}).encode(),
+    print(f"Downloading {name} into this installation's private Docker volume…", flush=True)
+    request = urllib.request.Request(OLLAMA + "/api/pull", data=json.dumps({"model": name, "stream": True}).encode(),
                                      headers={"Content-Type": "application/json"})
     last, success = None, False
     with OPENER.open(request, timeout=120) as response:
@@ -111,6 +116,8 @@ def main():
         elif args.command == "health":
             health()
         else:
+            # Ollama's inventory includes the tag; the fresh teacher's default must match it.
+            os.environ["PARLIAMO_MODEL"] = model_name()
             if not speech_ready():
                 raise ValueError("Run the portable launcher to finish setup before starting the teacher.")
             os.chdir(ROOT)

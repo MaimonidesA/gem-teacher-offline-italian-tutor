@@ -1,4 +1,5 @@
 """SQLite is the source of truth; progress is awarded only for completed turns."""
+from contextlib import contextmanager
 import json
 import sqlite3
 import uuid
@@ -9,6 +10,18 @@ from .learning import clean_assessment, compact_notes
 
 def now():
     return datetime.now(timezone.utc).isoformat()
+
+@contextmanager
+def database(path):
+    """Commit or roll back one operation, then release its SQLite resources."""
+    db = sqlite3.connect(path, timeout=15)
+    try:
+        db.row_factory = sqlite3.Row
+        db.execute("PRAGMA foreign_keys=ON")
+        with db:
+            yield db
+    finally:
+        db.close()
 
 class Store:
     def __init__(self, path=None):
@@ -60,10 +73,7 @@ class Store:
                 db.execute("UPDATE sessions SET lesson=? WHERE id=?", (json.dumps(plan, ensure_ascii=False), row["id"]))
 
     def connect(self):
-        db = sqlite3.connect(self.path, timeout=15)
-        db.row_factory = sqlite3.Row
-        db.execute("PRAGMA foreign_keys=ON")
-        return db
+        return database(self.path)
 
     def settings(self):
         result = {"target": "it", "base": "fr", "model": config.DEFAULT_MODEL, "level": "A1",

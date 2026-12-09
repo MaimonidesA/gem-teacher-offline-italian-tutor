@@ -18,6 +18,7 @@ import unicodedata
 import wave
 from pathlib import Path
 from . import config
+from .speech import whisper_threads
 from .story import book_id as validate_book_id
 
 ALIGN_LOCK = threading.Lock()
@@ -111,7 +112,7 @@ def align(path, text):
                 subprocess.run(['ffmpeg', '-v', 'error', '-nostdin', '-i', str(path), '-ac', '1', '-ar', '16000', str(wav)],
                                check=True, capture_output=True, timeout=30)
                 subprocess.run([str(binary), '-m', str(model), '-f', str(wav), '-l', 'it', '-ml', '1', '-sow',
-                                '-oj', '-of', str(output), '-np', '-ng', '-t', '4'],
+                                '-oj', '-of', str(output), '-np', '-ng', '-t', str(whisper_threads())],
                                env=dict(os.environ, LD_LIBRARY_PATH=str(config.RUNTIME / 'whisper/lib')),
                                check=True, capture_output=True, timeout=120)
                 data = json.loads(output.with_suffix('.json').read_text())

@@ -73,7 +73,10 @@ their [current phone setup](docs/USER_GUIDE.md#use-your-phone-on-the-same-wi-fi)
 
 ## Update
 
-Stop Parliamo, download and extract the latest ZIP, then run from the new folder:
+Stop Parliamo, then download and extract the latest ZIP. Before starting it,
+copy any existing `.env`, `.portable-mode` and `.portable-phone` files from the
+old folder to the new one to retain custom settings, GPU and phone choices.
+Then run from the new folder:
 
 | Windows terminal | Linux terminal |
 | --- | --- |
@@ -81,8 +84,6 @@ Stop Parliamo, download and extract the latest ZIP, then run from the new folder
 
 Updates need internet. The named Docker volumes retain your learning data and
 models even when the extracted folder changes. Keep the default project name.
-Copy any existing `.env`, `.portable-mode` and `.portable-phone` files from the
-old folder to the new one to retain custom settings, GPU and phone choices.
 For a complete backup before updating, follow the
 [backup instructions](docs/PORTABLE.md#backup-and-restore).
 

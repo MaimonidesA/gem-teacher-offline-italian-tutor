@@ -144,17 +144,23 @@ class Speech:
         if not result.get("ok"):
             raise ValueError(result.get("error", "La synthèse vocale a échoué."))
 
-def transcribe(audio, language):
-    binary = config.RUNTIME / "whisper/bin/whisper-cli"
-    model = config.RUNTIME / "whisper/ggml-small.bin"
-    if not binary.exists() or not model.exists():
-        raise ValueError("Whisper n’est pas installé. Utilisez l’audio natif ou lancez le bootstrap.")
+def whisper_threads():
+    """Share the same bounded CPU budget for listening and word alignment."""
     try:
         threads = int(os.environ.get("PARLIAMO_WHISPER_THREADS", "4"))
     except ValueError as exc:
         raise ValueError("PARLIAMO_WHISPER_THREADS doit être un entier de 1 à 32.") from exc
     if not 1 <= threads <= 32:
         raise ValueError("PARLIAMO_WHISPER_THREADS doit être un entier de 1 à 32.")
+    return threads
+
+
+def transcribe(audio, language):
+    binary = config.RUNTIME / "whisper/bin/whisper-cli"
+    model = config.RUNTIME / "whisper/ggml-small.bin"
+    if not binary.exists() or not model.exists():
+        raise ValueError("Whisper n’est pas installé. Utilisez l’audio natif ou lancez le bootstrap.")
+    threads = whisper_threads()
     with tempfile.TemporaryDirectory(prefix="parliamo-") as folder:
         from pathlib import Path
         wav = Path(folder) / "input.wav"

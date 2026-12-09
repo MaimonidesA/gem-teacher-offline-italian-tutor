@@ -75,11 +75,14 @@ try {
     $env:FAKE_CPUS = '8'
     $env:FAKE_CPUS_EXIT = '0'
     $env:FAKE_COMPOSE_VERSION = '2.32.4'
-    # Do not let an installed host Docker command enter the test.
-    $env:PATH = $ToolsPath + ';' + (Join-Path $env:SystemRoot 'System32') + ';' + $PSHOME
+    # GitHub's Windows image installs docker.exe in System32. PowerShell is
+    # invoked by absolute path; .cmd execution uses the absolute COMSPEC path.
+    # Keeping System32 on PATH would accidentally test the runner's real Docker.
+    $env:PATH = $ToolsPath + ';' + $PSHOME
+    Assert-True (-not (Get-Command docker -ErrorAction SilentlyContinue)) 'The missing-Docker fixture must not find a host Docker command.'
     $Run = Invoke-TestLauncher
-    Assert-True ($Run.Code -ne 0) 'Missing Docker must fail.'
-    Assert-True ($Run.Output -match 'docker.com/products/docker-desktop') 'Missing Docker must explain installation.'
+    Assert-True ($Run.Code -ne 0) ('Missing Docker must fail: ' + $Run.Output)
+    Assert-True ($Run.Output -match 'docker.com/products/docker-desktop') ('Missing Docker must explain installation: ' + $Run.Output)
 
     Set-Content -LiteralPath (Join-Path $ToolsPath 'docker.cmd') -Encoding Ascii -Value @'
 @echo off
@@ -125,6 +128,8 @@ if ($CommandArgs[-1] -eq 'setup') {
 if ($CommandArgs -contains 'port') { Write-Output '127.0.0.1:19876' }
 exit 0
 '@
+
+    Assert-True ((Get-Command docker).Source -eq (Join-Path $ToolsPath 'docker.cmd')) 'The launcher fixture must resolve only the fake Docker command.'
 
     $env:FAKE_IMAGE_EXIT = '1'
     $env:FAKE_CHECK_EXIT = '1'

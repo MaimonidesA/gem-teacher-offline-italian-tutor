@@ -4,12 +4,11 @@ The original database stays in place as the default profile. Model/voice assets
 remain shared; teaching history, settings and exports belong to one learner.
 """
 from pathlib import Path
-import sqlite3
 import threading
 import unicodedata
 import uuid
 
-from .store import Store, now
+from .store import Store, database, now
 
 
 class Profiles:
@@ -24,9 +23,7 @@ class Profiles:
             db.execute("INSERT OR IGNORE INTO profiles VALUES (?,?,?)", ("default", "Mon profil", now()))
 
     def connect(self):
-        db = sqlite3.connect(self.path, timeout=15)
-        db.row_factory = sqlite3.Row
-        return db
+        return database(self.path)
 
     @staticmethod
     def name(value):

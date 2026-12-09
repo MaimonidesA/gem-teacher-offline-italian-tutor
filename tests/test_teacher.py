@@ -3,6 +3,7 @@ import copy
 import io
 import json
 import ipaddress
+import sqlite3
 from pathlib import Path
 import tempfile
 import threading
@@ -36,6 +37,47 @@ class StoreCase(unittest.TestCase):
         return self.store.commit_turn(sid, "Sto bene.", copy.deepcopy(result or REPLY), action, {})
 
 class TeachersTest(StoreCase):
+    def test_database_operation_commits_and_closes_without_waiting_for_gc(self):
+        with self.store.connect() as db:
+            db.execute("INSERT OR REPLACE INTO settings VALUES ('daily_goal', '40')")
+        with self.assertRaises(sqlite3.ProgrammingError):
+            db.execute("SELECT 1")
+        self.assertEqual(self.store.settings()['daily_goal'], 40)
+
+    def test_database_operation_rolls_back_and_closes_on_error(self):
+        with self.assertRaisesRegex(RuntimeError, 'unfinished operation'):
+            with self.store.connect() as db:
+                db.execute("INSERT OR REPLACE INTO settings VALUES ('daily_goal', '40')")
+                raise RuntimeError('unfinished operation')
+        with self.assertRaises(sqlite3.ProgrammingError):
+            db.execute("SELECT 1")
+        self.assertEqual(self.store.settings()['daily_goal'], 30)
+
+    def test_database_closes_when_commit_itself_fails(self):
+        with self.assertRaises(sqlite3.IntegrityError):
+            with self.store.connect() as db:
+                db.execute('PRAGMA defer_foreign_keys=ON')
+                db.execute("INSERT INTO messages (id,session_id,role,content,created) VALUES ('bad','missing','user','test','now')")
+        with self.assertRaises(sqlite3.ProgrammingError):
+            db.execute("SELECT 1")
+        with self.store.connect() as check:
+            self.assertEqual(check.execute("SELECT COUNT(*) FROM messages WHERE id='bad'").fetchone()[0], 0)
+
+    def test_profile_registry_uses_the_same_closed_transaction_lifecycle(self):
+        profiles = Profiles(self.store)
+        with profiles.connect() as db:
+            db.execute("UPDATE profiles SET name='Updated' WHERE id='default'")
+        with self.assertRaises(sqlite3.ProgrammingError):
+            db.execute("SELECT 1")
+        self.assertEqual(profiles.resolve('default')[0]['name'], 'Updated')
+        with self.assertRaisesRegex(RuntimeError, 'unfinished operation'):
+            with profiles.connect() as failed:
+                failed.execute("UPDATE profiles SET name='Not saved' WHERE id='default'")
+                raise RuntimeError('unfinished operation')
+        with self.assertRaises(sqlite3.ProgrammingError):
+            failed.execute("SELECT 1")
+        self.assertEqual(profiles.resolve('default')[0]['name'], 'Updated')
+
     def test_voice_installer_rejects_mismatched_configuration_and_supports_offline_copy(self):
         import hashlib
         from scripts import install_teacher_voices as installer
@@ -547,7 +589,7 @@ class HTTPTest(StoreCase):
             refresh_phone(self.server, secure, [], context)
             self.assertEqual(secure.local_interfaces, ())
             with self.call("/api/network") as response:
-                self.assertEqual(json.load(response), {"enabled": True, "urls": [], "setup_urls": [],
+                self.assertEqual(json.load(response), {"enabled": True, "portable": False, "phone_host": "", "urls": [], "setup_urls": [],
                                                       "stable_url": "", "stable_setup_url": ""})
             with self.assertRaises(urllib.error.HTTPError):
                 self.call("/", headers={"Host": f"{second.ip}:{self.server.server_port}"})

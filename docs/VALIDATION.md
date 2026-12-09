@@ -37,6 +37,8 @@ Docker's available cores, and model generation remains serialized.
 
 ## Repeat checks
 
+Run these commands from the repository folder:
+
 ```bash
 python3 -m unittest discover -s tests -q
 bash -n start_portable.sh stop_portable.sh

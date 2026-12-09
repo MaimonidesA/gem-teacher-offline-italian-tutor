@@ -114,7 +114,7 @@ browser setup page explains how to install/trust the certificate; bypassing a
 certificate warning alone does not enable microphone access. Use a trusted
 network: learners on that network can access the shared profiles.
 
-Set `PARLIAMO_PHONE_PORT` in `.env` if 19443 is occupied. `--computer-only` / 
+Set `PARLIAMO_PHONE_PORT` in `.env` if 19443 is occupied. `--computer-only` /
 `-ComputerOnly` removes the saved phone choice and recreates the app with its
 loopback-only port. Stop retains that choice for the next start.
 

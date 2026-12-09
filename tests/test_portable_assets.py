@@ -91,6 +91,18 @@ class PortableAssetTests(unittest.TestCase):
 
 
 class PortableModelTests(unittest.TestCase):
+    def test_portable_serve_exports_the_model_name_used_by_ollama_inventory(self):
+        for configured, expected in (("gemma4", "gemma4:latest"), ("gemma4:e2b", "gemma4:e2b"),
+                                     ("registry.example:5000/library/gemma4", "registry.example:5000/library/gemma4:latest")):
+            with self.subTest(model=configured), patch.object(entrypoint, "MODEL", configured), \
+                    patch.dict(os.environ, {"PARLIAMO_MODEL": configured}), \
+                    patch.object(sys, "argv", ["container_entrypoint.py", "serve"]), \
+                    patch.object(entrypoint, "speech_ready", return_value=True), \
+                    patch.object(entrypoint.os, "chdir"), patch.object(entrypoint.os, "execv") as execute:
+                entrypoint.main()
+                execute.assert_called_once_with(sys.executable, [sys.executable, "-m", "teacher"])
+                self.assertEqual(os.environ["PARLIAMO_MODEL"], expected)
+
     def test_installed_local_model_check_accepts_default_tag_but_rejects_remote_inventory(self):
         with patch.object(entrypoint, "MODEL", "gemma4"), patch.object(entrypoint, "query") as query:
             query.return_value = {"models": [{"name": "gemma4:latest"}]}
@@ -110,6 +122,13 @@ class PortableModelTests(unittest.TestCase):
         with patch.object(entrypoint, "model_ready", return_value=True), patch.object(entrypoint.OPENER, "open") as opener:
             entrypoint.pull_model()
             opener.assert_not_called()
+
+    def test_pull_uses_same_canonical_name_as_the_running_teacher(self):
+        with patch.object(entrypoint, "MODEL", "gemma4"), \
+                patch.object(entrypoint, "model_ready", side_effect=[False, True]), \
+                patch.object(entrypoint.OPENER, "open", return_value=io.BytesIO(b'{"status":"success"}\n')) as opener:
+            entrypoint.pull_model()
+            self.assertEqual(json.loads(opener.call_args.args[0].data), {"model": "gemma4:latest", "stream": True})
 
 
 class PortableHealthTests(unittest.TestCase):
