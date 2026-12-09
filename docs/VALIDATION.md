@@ -15,11 +15,46 @@ cached starts, updates, CPU/GPU choices, resource defaults, phone sharing, stop,
 and failures. They do **not** install Docker Desktop or simulate its WSL backend.
 A Linux container cannot simulate Windows desktop behavior.
 
+The verified suite contains 220 Python tests and 156 Windows PowerShell
+assertions. Browser regressions also cover teacher-guided chapters, selected
+passage questions and mobile layouts.
+
 The complete Docker application is tested separately on Linux with isolated
 volumes. Physical Android/iPhone certificate installation, a real microphone,
 Windows Docker Desktop setup and Windows GPU passthrough need device testing.
 Browser automation uses synthetic microphone input and does not establish those
 hardware-specific guarantees.
+
+## Installation and reading checks
+
+The December 2026 validation used a fresh, isolated Docker installation with
+downloaded voices, Whisper and `gemma4:e2b`. It checked:
+
+- Both books: 27 Little Prince chapters and 35 Hitchhiker paper-book lessons.
+- Actual Italian, French and English speech, both Italian teacher voices,
+  Whisper recognition and Gemma audio input.
+- A real selected-word translation, spoken introductions for both books and
+  a 37.7-second narrated section with 107 aligned words in a mobile-size browser.
+- Saved notes across restart and the documented backup/restore commands,
+  including restored file ownership.
+- HTTPS on the computer's Wi-Fi address, verified against the installation's
+  certificate authority, with unrelated Host/Origin requests rejected.
+- App/model restart and real teacher replies on an internal Docker network with
+  no internet route. These checks ran inside the container because Docker's
+  internal network does not publish host ports; normal published-port startup
+  was tested separately.
+
+The existing native installation's 103 human recordings and timings remained
+available across all 27 chapters. A browser check verified the actual narrator,
+normal/slow playback, highlighting and exact pause/resume with separate teacher
+audio. Isolated fixture tests cover guided progression and selected-text races
+without changing live learner records.
+
+The phone QR regression independently decodes rendered canvas pixels with jsQR.
+It checks native and portable addresses, custom ports, Wi-Fi address changes,
+320/390/844-pixel layouts and generation without internet. Network polling
+preserves unsaved settings and does not request model health or learner state.
+The QR generator is bundled locally; the decoder is only a test dependency.
 
 ## Performance sample
 
@@ -34,6 +69,10 @@ Model metadata caching avoids repeat `/api/show` requests while still checking
 the installed inventory, changed model digests and cloud-model restrictions.
 Health refreshes preserve unsaved settings. Portable CPU limits adapt to
 Docker's available cores, and model generation remains serialized.
+
+In one CPU-only portable run, 11 UI state requests during a real teacher reply
+averaged **3.6 ms**, with a **5.6 ms** maximum. This checks server responsiveness
+on the development computer; it does not measure phone network latency.
 
 ## Repeat checks
 

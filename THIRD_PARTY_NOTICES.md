@@ -4,6 +4,15 @@ The application's original source and artwork are licensed under the MIT
 license in [LICENSE](LICENSE). The assets below are external dependencies; their
 licenses are separate, and `runtime/` is excluded from the public source repository.
 
+## Offline phone QR codes
+
+[`web/qrcodegen.js`](web/qrcodegen.js) is Project Nayuki's **QR Code generator
+v1.8.0**, licensed under MIT. Its complete copyright and permission notice is
+retained at the top of the file. [Upstream pinned source](https://github.com/nayuki/QR-Code-generator/blob/v1.8.0/typescript-javascript/qrcodegen.ts).
+The upstream TypeScript was compiled without source changes using TypeScript
+5.9.3 (`--target ES2015 --lib ES2015,DOM --outFile web/qrcodegen.js`). No compiler,
+Node installation, CDN or QR service is needed to run the app.
+
 ## Portable installation
 
 The Docker recipe installs external software inside the image. Pinned package

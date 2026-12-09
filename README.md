@@ -38,6 +38,8 @@ and model storage and can coexist with the original native Linux installation.
 - Study **The Hitchhiker’s Guide to the Galaxy** alongside your Italian paper book:
   35 B1+/B2 lessons, 140 questions, discussion and printable notebooks.
 - Choose French or English help and keep independent progress for each learner.
+- Enable [phone sharing](INSTALL.md#use-your-phone), then scan the opening
+  screen’s offline QR to connect your phone on the same Wi-Fi.
 
 Once setup is complete, lessons, speech and the model run locally. No account,
 API key or cloud model is needed. A fresh installation includes the public

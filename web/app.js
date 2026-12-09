@@ -161,6 +161,7 @@ function renderLearn() {
   const word = bookmarks[0];
   const hour = new Date().getHours(); const greeting = settings.target==='it' ? (hour>=17?'Buonasera':'Buongiorno') : settings.target==='fr'?'Bonjour':'Hello';
   $('#app').innerHTML = `<div class="welcome-row"><div><h1>${greeting}, on s’y met ? <span style="color:#a9b47d;font-size:25px">✳</span></h1><p>Un peu d’${settings.target==='it'?'italien':settings.target==='en'?'anglais':'apprentissage'}, beaucoup de découvertes.</p></div><button class="base-badge" data-view="settings">${icon('globe')} Depuis ${settings.base==='fr'?'le français':'l’anglais'}</button></div>
+    <section id="phone-startup" class="panel phone-startup" hidden></section>
     <div class="dashboard-grid"><section><div class="hero"><div class="hero-copy"><div class="eyebrow">VOTRE RENDEZ-VOUS AVEC L’${settings.target==='it'?'ITALIE':'APPRENTISSAGE'}</div><h2>Un petit pas.<br>Une vraie<br>conversation.</h2><p>Votre professeur s’adapte à vous.<br>Parlez, essayez, et trouvez vos mots.</p>
     <button class="button" ${resume?`data-resume="${resume.id}"`:`data-topic="${next.id}"`}>${resume?'Retrouver Sofia':'C’est parti !'} ${icon('arrow')}</button></div><img class="hero-art" src="/piazza.svg" alt="Une fenêtre ouverte sur l’Italie, un espresso et un petit Ciao !"></div>
     <button class="coffee-invitation" data-view="coffee"><span class="coffee-mark">${icon('coffee')}</span><span><strong>Une pause au salon café ?</strong><small>Un livre, une idée, votre journée… parlons de ce qui vous intéresse.</small></span>${icon('arrow')}</button>
@@ -175,6 +176,7 @@ function renderLearn() {
     <section class="panel notebook-panel"><div class="panel-title"><h3>Les mots qui restent</h3>${icon('bookmark')}</div><div class="notebook-word">${word?esc(word.text):'Un carnet à vous.'}</div><div class="notebook-translation">${word?esc(word.translation):'Vos découvertes méritent une place.'}</div><p>${word?`${bookmarks.length} expression${bookmarks.length>1?'s':''} sauvegardée${bookmarks.length>1?'s':''}. ${stats.due} à revoir aujourd’hui.`:'Gardez un mot, une phrase, une façon de dire. Retrouvez-les quand vous en avez besoin.'}</p><div class="mini-divider"></div><button class="text-button" data-view="notebook">Ouvrir mon carnet ${icon('arrow')}</button></section>
     ${notesPanel(state.data.memory?.notes)}<section class="panel tutor-panel"><div class="avatar">${esc(teacherInfo().initial)}</div><div><h3>Faites connaissance avec Sofia</h3><p>À votre écoute, pour apprendre à votre rythme.</p><div class="online-label"><i></i> Votre professeur personnel</div></div></section>
     <div class="tip-card">${icon('headphones')}<p><strong>Un conseil tout simple</strong>Dites les mots à voix haute, même doucement. Ils deviennent un peu plus les vôtres.</p></div></aside></div>`;
+  renderPhoneStartup($('#phone-startup'),state.data.network);updatePhonePanel($('#phone-startup'));
 }
 function renderNotebook() {
   if (state.review) return renderReview();
@@ -223,11 +225,27 @@ function renderSettings() {
   note.innerHTML='<h3>À propos des voix</h3><p>Sofia utilise Paola. Serena utilise une voix féminine en italien standard, sans accent régional annoncé. Les anciennes voix Aurora et Leonardo ont été retirées. Les voix françaises et anglaises restent les mêmes.</p><p>Les boutons « Autre voix » relisent exactement la même phrase sans changer votre professeur ni vos progrès.</p>';
   $('.settings-grid>aside').append(note);
 }
-function renderPhonePanel(panel,network){
-  const snapshot=JSON.stringify(network);
+function renderPhoneStartup(panel,network){
+  const snapshot=JSON.stringify([network,state.data.settings.base]);
   if(panel.dataset.network===snapshot)return;
   panel.dataset.network=snapshot;
-  panel.innerHTML=`<h3>Sur mon téléphone</h3><p>Même Wi-Fi, même professeur, mêmes profils.</p>${network?.enabled&&network.urls.length?`<p>Installez une fois le certificat local sur le téléphone pour parler avec Sofia.</p>${[network.stable_setup_url,...network.setup_urls].filter(Boolean).map(url=>`<a class="phone-link" href="${esc(url)}" target="_blank" rel="noreferrer" data-verbatim>${esc(url)}</a>`).join('')}<small>Adresse pour les conversations avec le microphone :</small>${[network.stable_url,...network.urls].filter(Boolean).map(url=>`<a class="phone-link" href="${esc(url)}" target="_blank" rel="noreferrer" data-verbatim>${esc(url)}</a>`).join('')}<p>Gardez Gem Teacher ouvert sur l’ordinateur et celui-ci éveillé. L’adresse <strong>.local</strong> reste la même après un changement de routeur. Si elle ne fonctionne pas, utilisez l’adresse chiffrée actuelle ci-dessus. Évitez le Wi-Fi invité.</p><p>Un seul modèle est partagé. Les appareils de ce Wi-Fi peuvent accéder aux profils.</p>`:network?.enabled?'<p>Partage activé. Connectez l’ordinateur au Wi-Fi : l’adresse apparaîtra automatiquement en quelques secondes.</p>':'<p>Sur l’ordinateur, arrêtez le service puis lancez <code>./start_teacher.sh --lan</code> pour activer le partage Wi-Fi.</p>'}`;
+  panel.hidden=!network?.enabled;
+  if(network?.enabled)PhoneQR.render(panel,network,{language:state.data.settings.base});else panel.replaceChildren();
+}
+function renderPhonePanel(panel,network){
+  const snapshot=JSON.stringify([network,state.data.settings.base]);
+  if(panel.dataset.network===snapshot)return;
+  panel.dataset.network=snapshot;panel.dataset.verbatim='';
+  const t=(fr,en)=>state.data.settings.base==='en'?en:fr;
+  panel.innerHTML=`<h3>${t('Sur mon téléphone','On my phone')}</h3>`;
+  if(network?.enabled){
+    const qr=document.createElement('div');panel.append(qr);PhoneQR.render(qr,network,{language:state.data.settings.base});
+    const links=[...new Set([network.stable_url,...(network.urls||[])].filter(Boolean))];
+    if(links.length)panel.insertAdjacentHTML('beforeend',`<details><summary>${t('Déjà installé le certificat ?','Already installed the certificate?')}</summary><p>${t('Adresse sécurisée pour utiliser le microphone :','Secure address for microphone access:')}</p>${links.map(url=>`<a class="phone-link" href="${esc(url)}" target="_blank" rel="noreferrer">${esc(url)}</a>`).join('')}</details>`);
+    panel.insertAdjacentHTML('beforeend',`<small>${network.portable?t('Si l’adresse Wi-Fi change, recommencez la configuration Téléphone avec la nouvelle adresse.','If the Wi-Fi address changes, repeat Phone setup with the new address.'):t('Si l’adresse Wi-Fi change, le QR se met à jour automatiquement.','If the Wi-Fi address changes, the QR updates automatically.')} ${t('Évitez le Wi-Fi invité. Les appareils de ce Wi-Fi peuvent accéder aux profils.','Avoid guest Wi-Fi. Devices on this Wi-Fi can access the profiles.')}</small>`);
+  }else if(network?.portable){
+    panel.insertAdjacentHTML('beforeend',`<p>${t('Activez le partage téléphone avec le lanceur portable. Suivez la rubrique Téléphone dans','Enable phone sharing with the portable launcher. Follow Phone setup in')} <a href="https://github.com/MaimonidesA/gem-teacher-offline-italian-tutor/blob/main/INSTALL.md#use-your-phone" target="_blank" rel="noreferrer">INSTALL.md</a>.</p>`);
+  }else panel.insertAdjacentHTML('beforeend',`<p>${t('Sur l’ordinateur, arrêtez le service puis lancez','On the computer, stop the service, then run')} <code>./start_teacher.sh --lan</code> ${t('pour activer le partage Wi-Fi.','to enable Wi-Fi sharing.')}</p>`);
 }
 async function updatePhonePanel(panel){
   if(!panel.isConnected)return;
@@ -235,7 +253,8 @@ async function updatePhonePanel(panel){
     try{
       const network=await api('/api/network');
       if(!panel.isConnected)return;
-      state.data.network=network;renderPhonePanel(panel,network);
+      state.data.network=network;
+      if(panel.id==='phone-startup')renderPhoneStartup(panel,network);else renderPhonePanel(panel,network);
     }catch{/* Keep the last known address during a brief disconnection. */}
   }
   setTimeout(()=>updatePhonePanel(panel),5000);

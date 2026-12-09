@@ -56,7 +56,9 @@ notes and downloaded models. Existing native installations keep using port 8765.
    | --- | --- |
    | `.\start_windows.cmd -PhoneHost 192.168.1.20` | `bash start_portable.sh --phone-host 192.168.1.20` |
 
-3. Open the printed **phone setup address** on your phone. Follow its one-time
+3. Scan the **QR on Parliamo’s opening screen** with your phone camera, or open
+   the printed **phone setup address**. The QR is also in Preferences → On my
+   phone and is generated locally without internet. Follow the page’s one-time
    certificate installation/trust instructions for Android or iPhone, then open
    the secure address and allow the microphone. Both books, teacher discussions,
    answers and notes use the same learning profile as the computer.
