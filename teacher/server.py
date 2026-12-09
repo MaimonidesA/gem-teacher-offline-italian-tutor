@@ -1,6 +1,8 @@
 import argparse
 import json
 import mimetypes
+import os
+import re
 import signal
 import socket
 import ssl
@@ -174,7 +176,7 @@ class Handler(BaseHTTPRequestHandler):
                       and self.headers.get("Sec-Fetch-Dest") == "document")
         return (self.headers.get("Sec-Fetch-Site") != "cross-site" or navigation) and (not origin or origin == f"{self.server.scheme}://{host}")
 
-    def send_headers(self, code, content_type, size=None):
+    def send_headers(self, code, content_type, size=None, headers=()):
         self.send_response(code)
         self.send_header("Content-Type", content_type)
         self.send_header("Cache-Control", "no-store")
@@ -183,7 +185,50 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self' blob:; connect-src 'self'; worker-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
         if size is not None:
             self.send_header("Content-Length", str(size))
+        for name, value in headers:
+            self.send_header(name, value)
         self.end_headers()
+
+    def audio_file(self, file):
+        """Stream one WAV byte range so browsers can seek without downloading it all.
+
+        Malformed, multiple, and unsatisfiable ranges receive 416. We do not
+        publish validators, so an If-Range request receives the full file.
+        """
+        with file.open('rb') as source:
+            size = os.fstat(source.fileno()).st_size
+            start, end, code = 0, size - 1, 200
+            headers = [('Accept-Ranges', 'bytes')]
+            ranges = self.headers.get_all('Range', [])
+            if ranges and not self.headers.get('If-Range'):
+                value = ranges[0].strip()
+                match = re.fullmatch(r'bytes=([0-9]*)-([0-9]*)', value, re.IGNORECASE) if len(value) <= 128 and len(ranges) == 1 else None
+                if match and any(match.groups()) and size:
+                    first, last = match.groups()
+                    if first:
+                        start = int(first)
+                        end = min(int(last), size - 1) if last else size - 1
+                    else:
+                        start = max(0, size - int(last))
+                    if start <= end and start < size:
+                        code = 206
+                        headers.append(('Content-Range', f'bytes {start}-{end}/{size}'))
+                if code != 206:
+                    self.send_headers(416, 'audio/wav', 0, headers + [('Content-Range', f'bytes */{size}')])
+                    return
+            remaining = end - start + 1
+            self.send_headers(code, 'audio/wav', remaining, headers)
+            source.seek(start)
+            try:
+                while remaining:
+                    chunk = source.read(min(64 * 1024, remaining))
+                    if not chunk:
+                        break
+                    self.wfile.write(chunk)
+                    remaining -= len(chunk)
+            except (BrokenPipeError, ConnectionResetError):
+                # Seeking or stopping playback commonly cancels the previous GET.
+                pass
 
     def json(self, value, code=200):
         encoded = json.dumps(value, ensure_ascii=False).encode()
@@ -239,12 +284,12 @@ class Handler(BaseHTTPRequestHandler):
                 file = config.DATA / "tls" / "phone-ca.crt"
             elif path.startswith("/audio/"):
                 filename = path.rsplit("/", 1)[1]
-                if not __import__("re").fullmatch(r"[a-f0-9]{64}\.wav", filename):
+                if not re.fullmatch(r"/audio/[a-f0-9]{64}\.wav", path):
                     return self.json({"error": "Introuvable"}, 404)
                 file = config.DATA / "speech" / filename
             elif path.startswith('/story-audio/'):
                 filename = path.rsplit('/', 1)[1]
-                if not __import__('re').fullmatch(r'[a-f0-9]{64}\.wav', filename):
+                if not re.fullmatch(r'/story-audio/[a-f0-9]{64}\.wav', path):
                     return self.json({'error': 'Introuvable'}, 404)
                 file = config.DATA / 'story/audio' / filename
             else:
@@ -254,6 +299,8 @@ class Handler(BaseHTTPRequestHandler):
                     return self.json({"error": "Introuvable"}, 404)
             if not file.is_file():
                 return self.json({"error": "Introuvable"}, 404)
+            if path.startswith(('/audio/', '/story-audio/')):
+                return self.audio_file(file)
             data = file.read_bytes()
             content_type = "application/x-x509-ca-cert" if path == "/phone-ca.crt" else mimetypes.guess_type(file.name)[0] or "application/octet-stream"
             self.send_headers(200, content_type, len(data))

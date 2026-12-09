@@ -15,7 +15,7 @@ cached starts, updates, CPU/GPU choices, resource defaults, phone sharing, stop,
 and failures. They do **not** install Docker Desktop or simulate its WSL backend.
 A Linux container cannot simulate Windows desktop behavior.
 
-The verified suite contains 220 Python tests and 156 Windows PowerShell
+The verified suite contains 232 Python tests and 156 Windows PowerShell
 assertions. Browser regressions also cover teacher-guided chapters, selected
 passage questions and mobile layouts.
 
@@ -55,6 +55,20 @@ It checks native and portable addresses, custom ports, Wi-Fi address changes,
 320/390/844-pixel layouts and generation without internet. Network polling
 preserves unsaved settings and does not request model health or learner state.
 The QR generator is bundled locally; the decoder is only a test dependency.
+
+Floating reading controls are checked in a mobile browser with real audio
+elements and synthetic microphone input. Tests verify exact teacher/narrator
+pause positions, interruption before microphone permission resolves, queued
+speech cancellation, contextual French/Italian clarification, small viewports
+and controls that remain reachable while scrolling. These checks do not replace
+testing a physical phone's keyboard or microphone.
+Selected-word playback tests check measured seek positions before first play,
+reuse of the same recording, slow playback, dismissal outside the selection
+and honest handling of audio without reliable word timing.
+The seek browser fixture serves real WAV files through the app's byte-range
+handler. An additional native check sought the saved human narration to exactly
+17.2 seconds at normal and 0.8 speed, with no learner-history writes. Audio is
+streamed in bounded chunks instead of loading the whole recording into memory.
 
 ## Performance sample
 

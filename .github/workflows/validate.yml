@@ -56,6 +56,8 @@ jobs:
           node scripts/browser_story_phone.cjs
           node scripts/browser_story_guided.cjs
           node scripts/browser_story_selection.cjs
+          node scripts/browser_story_selection_seek.cjs
+          node scripts/browser_story_floating.cjs
           node scripts/browser_phone_qr.cjs
 
   container:

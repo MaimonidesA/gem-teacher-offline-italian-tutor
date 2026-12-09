@@ -618,6 +618,16 @@ narration and spoken feedback follow **Listen to teacher replies** in settings
 help controls remain available. Your answers and progress stay saved. If the
 phone blocks playback, tap the on-screen audio permission button to continue.
 
+A floating bar stays within reach while you scroll through either book. It shows
+whether the narrator or teacher is speaking. **Pause / Resume** keeps that
+speaker's exact place; **Speak** interrupts playback immediately and records your
+question. Tap **Send** to finish, or **Cancel recording** to discard it.
+**Ask** opens a small question box without returning to the top of the page.
+You can ask in Italian or French, including about a French explanation you did
+not understand. **Simpler French** asks the teacher to rephrase the quoted words
+with familiar vocabulary. **Resume the book** returns to the paused narrator.
+Clarification does not complete an exercise or advance the lesson.
+
 Use **Listen**, pause/repeat, or slow reading. The selected local teacher voice
 reads the exact transcript. Audio and word timing are prepared on the first
 listen and retained in `data/story/`, separate from the limited conversation
@@ -656,12 +666,17 @@ once the local model and voices are installed.
 
 To ask about a word, sentence or shorter passage in Little Prince, select it in
 the reading text (drag with a mouse, or long-press and adjust the handles on a
-phone). **Translate**, **Explain** and **Ask** appear beside the selection. The
+phone). **Translate**, **Explain**, **Ask** and **Read from here** appear beside the selection. The
 card below the passage keeps the exact quote, your custom question and the
 teacher’s answer. Choose French or English with **Help language**. Selecting
 text leaves playback alone; asking for help pauses the narrator, and **Resume**
-continues from the same position. **Clear selection** returns to whole-passage
-help. Changing sections, books or profiles clears the selection.
+continues from the same position. **Read from here** starts the narrator at the
+selected word using the recording's measured timing. If a word has no reliable
+timing, the app names the nearest timed word; if no timing is available, it
+keeps playback paused and explains the limitation.
+Tap elsewhere or use **Clear selection** to dismiss the selection and its
+controls. Editing your selected-passage question keeps the quote available.
+Changing sections, books or profiles also clears the selection.
 
 Each listening section stops at a breakpoint. Translate the passage or questions
 into French/English, ask for an explanation, answer the questions, or discuss the

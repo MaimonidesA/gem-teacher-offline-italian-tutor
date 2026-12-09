@@ -474,29 +474,76 @@ async function playExplanation(button) {
 }
 
 class AudioPlayer {
-  constructor(){this.queue=[];this.active=false;this.generation=0;this.audio=null;this.element=new Audio();this.finish=null;this.resume=null;}
-  enqueue(segment){const generation=this.generation;const pending=api('/api/speech',{...segment,teacher:segment.teacher||state.data.settings.teacher}).then(value=>({value}),error=>({error}));this.queue.push({pending,generation});if(!this.active)this.pump();}
+  constructor(){
+    this.queue=[];this.active=false;this.paused=false;this.phase='idle';this.segment=null;
+    this.generation=0;this.playAttempt=0;this.item=null;this.audio=null;this.element=new Audio();this.finish=null;this.resume=null;
+  }
+  notify(phase,reason=phase){
+    this.phase=phase;
+    window.dispatchEvent(new CustomEvent('teacher-audio-state',{detail:{active:this.active,paused:this.paused,phase,reason,segment:this.segment?{...this.segment}:null,generation:this.generation}}));
+  }
+  enqueue(segment){
+    const generation=this.generation,spoken={...segment,teacher:segment.teacher||state.data.settings.teacher};
+    const pending=api('/api/speech',spoken).then(value=>({value}),error=>({error}));
+    this.queue.push({pending,generation,segment:spoken});
+    if(!this.active)this.pump();else this.notify(this.phase,'enqueue');
+  }
   async pump(){
     const generation=this.generation;this.active=true;
     while(this.queue.length&&generation===this.generation){
-      const {pending}=this.queue.shift();const {value,error}=await pending;if(generation!==this.generation)return;
+      const item=this.queue.shift();this.item=item;this.segment=item.segment;this.audio=null;this.finish=null;this.resume=null;
+      this.notify(this.paused?'paused':'preparing');
+      const {value,error}=await item.pending;if(generation!==this.generation)return;
       if(error){toast('Voix indisponible : '+errorText(error));continue;}
       const audio=this.element;audio.src=value.url;this.audio=audio;
+      const current=()=>generation===this.generation&&this.item===item;
       try{await new Promise((resolve,reject)=>{
-        this.finish=resolve;audio.onended=resolve;audio.onerror=()=>reject(new Error('Lecture audio impossible.'));
-        this.resume=()=>audio.play().then(()=>{$('#audio-permission').hidden=true;}).catch(error=>{
-          if(generation!==this.generation)return;
-          if(error.name==='NotAllowedError')$('#audio-permission').hidden=false;else reject(error);
-        });
-        this.resume();
+        this.finish=resolve;
+        audio.onended=()=>{if(current()){this.notify(this.paused?'paused':'preparing','ended');resolve();}};
+        audio.onerror=()=>{if(current())reject(new Error('Lecture audio impossible.'));};
+        this.resume=()=>{
+          if(!current())return Promise.resolve(false);
+          this.paused=false;const attempt=++this.playAttempt;
+          // Call play synchronously so a phone's resume tap retains its user gesture.
+          let playing;try{playing=audio.play();}catch(error){playing=Promise.reject(error);}
+          return Promise.resolve(playing).then(()=>{
+            if(!current())return false;
+            if(attempt!==this.playAttempt||this.paused){if(this.paused)audio.pause();return false;}
+            $('#audio-permission').hidden=true;this.notify('playing');return true;
+          }).catch(error=>{
+            // Pausing, stopping or changing a segment can reject an older play promise.
+            if(!current()||attempt!==this.playAttempt||this.paused)return false;
+            if(error.name==='NotAllowedError'){$('#audio-permission').hidden=false;this.notify('blocked');}
+            else reject(error);
+            return false;
+          });
+        };
+        if(this.paused)this.notify('paused');else this.resume();
       });}
-      catch(error){toast(errorText(error));}
+      catch(error){if(current())toast(errorText(error));}
+      if(!current())return;
       $('#audio-permission').hidden=true;
-      if(generation!==this.generation)return;
     }
-    this.active=false;this.audio=null;this.finish=null;this.resume=null;maybeListen();
+    if(generation!==this.generation)return;
+    this.active=false;this.paused=false;this.audio=null;this.finish=null;this.resume=null;this.item=null;
+    this.notify('idle');maybeListen();
   }
-  stop(){this.generation++;this.queue=[];$('#audio-permission').hidden=true;if(this.audio){this.audio.onended=null;this.audio.onerror=null;this.audio.pause();this.audio.removeAttribute('src');this.audio.load();}if(this.finish)this.finish();this.audio=null;this.finish=null;this.resume=null;this.active=false;}
+  pausePlayback(){
+    if(!this.active)return false;
+    this.paused=true;this.playAttempt++;this.audio?.pause();$('#audio-permission').hidden=true;this.notify('paused');return true;
+  }
+  resumePlayback(){
+    if(!this.active)return false;
+    this.paused=false;
+    if(this.resume)this.resume();else this.notify('preparing');
+    return true;
+  }
+  stop(){
+    this.generation++;this.playAttempt++;this.queue=[];$('#audio-permission').hidden=true;
+    if(this.audio){this.audio.onended=null;this.audio.onerror=null;this.audio.pause();this.audio.removeAttribute('src');this.audio.load();}
+    if(this.finish)this.finish();
+    this.audio=null;this.finish=null;this.resume=null;this.item=null;this.active=false;this.paused=false;this.segment=null;this.notify('idle','stop');
+  }
 }
 const audioPlayer=new AudioPlayer();
 function voiceStatus(text){if($('#voice-indicator'))$('#voice-indicator').textContent=text;}
