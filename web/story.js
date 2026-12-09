@@ -117,6 +117,24 @@
   }
 
   const e=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  // Escape every character before adding the two supported emphasis tags.
+  const emphasis=text=>e(text).replace(/\*\*([^*\n]+)\*\*/g,'<strong>$1</strong>').replace(/(^|[^*])\*([^*\n]+)\*(?!\*)/g,'$1<em>$2</em>');
+  function resultSpeechSegments(result){
+    const parts=result?.speech_segments;
+    return Array.isArray(parts)&&parts.length&&parts.every(part=>typeof part?.text==='string'&&part.text.trim()&&['it','fr','en'].includes(part.language))?parts:null;
+  }
+  function resultSpeechParts(result){return resultSpeechSegments(result)||[{text:result?.text||'',language:result?.language||m.support}];}
+  function savedFeedback(answer){return answer?.feedback?{text:answer.feedback,language:answer.language,...(answer.speech_segments?{speech_segments:answer.speech_segments}:{})}:null;}
+  function speechChunks(value,limit=1500){
+    let text=String(value||'').trim();const chunks=[];
+    while(text.length>limit){
+      const head=text.slice(0,limit),sentence=[...head.matchAll(/[.!?…][”"'»)\]]*\s+|\n+/g)].at(-1),space=[...head.matchAll(/\s+/g)].at(-1);
+      let cut=sentence&&sentence.index+sentence[0].length>=limit/2?sentence.index+sentence[0].length:space?.index||limit;
+      if(cut===limit&&/[\uD800-\uDBFF]/.test(text[cut-1]))cut--;
+      chunks.push(text.slice(0,cut).trim());text=text.slice(cut).trimStart();
+    }
+    if(text)chunks.push(text);return chunks;
+  }
   const live=t=>t===generation&&root&&m&&profile===state.profileId&&state.view==='story';
   const section=()=>m?.chapter?.sections?.[m.active];
   const bookKey=()=>`${profile}:${m.bookId}`;
@@ -133,7 +151,7 @@
   }
   function feedback(result,resultKey){
     if(!result)return '';
-    return `<div class="story-feedback" data-verbatim>${result.heard?`<small>${e(tr('heard'))}</small><p lang="it">${e(result.heard)}</p>`:''}<small>${e(tr('teacher'))} · ${e(teacherInfo().name)} · ${e((result.language||m.support).toUpperCase())}</small><p lang="${result.language==='en'?'en':'fr'}">${e(result.text)}</p>${button('feedback-play',tr('feedbackListen'),`class="story-text-button" data-result="${e(resultKey)}"`)}</div>`;
+    return `<div class="story-feedback" data-verbatim>${result.heard?`<small>${e(tr('heard'))}</small><p lang="it">${e(result.heard)}</p>`:''}<small>${e(tr('teacher'))} · ${e(teacherInfo().name)} · ${e((result.language||m.support).toUpperCase())}</small><p lang="${result.language==='en'?'en':'fr'}">${emphasis(result.text)}</p>${button('feedback-play',tr('feedbackListen'),`class="story-text-button" data-result="${e(resultKey)}"`)}</div>`;
   }
   function askTeacher(){
     if(!m.askOpen)return '';
@@ -204,7 +222,7 @@
   }
   function question(q,scope){
     const k=`answer:${q.id}`,saved=m.answers[q.id],answer=typeof saved==='string'?saved:saved?.answer||'';
-    const result=m.results[k]||(saved?.feedback?{text:saved.feedback,language:saved.language}:null);
+    const result=m.results[k]||savedFeedback(saved);
     return `<article class="story-question ${m.guide?.qid===q.id?'is-guided':''}" data-question-card="${e(q.id)}"><p class="story-question-prompt" lang="it">${e(q.prompt)}</p>${button('question-play',tr('listenQuestion'),`class="story-text-button" data-question="${e(q.id)}" data-scope="${scope}"`)}${button('question-translation',tr('translateQuestion'),`class="story-text-button" data-question="${e(q.id)}" data-scope="${scope}" ${busy('question:'+q.id)?'disabled':''}`)}${feedback(m.results['question:'+q.id],'question:'+q.id)}<form data-story-form="answer" data-question="${e(q.id)}" data-scope="${scope}"><label>${e(languageLesson()?lt('answer'):tr('answer'))}<textarea rows="2" lang="it" maxlength="2500" data-draft="${e(k)}" required>${e(m.drafts[k]??answer)}</textarea></label><button ${busy(k)?'disabled':''}>${e(tr(busy(k)?'thinking':'check'))}</button></form>${button('answer-record',tr(recorder?.qid===q.id?'stopRecord':'speakAnswer'),`data-question="${e(q.id)}" ${busy(k)?'disabled':''}`)}${feedback(result,k)}</article>`;
   }
   function importer(){
@@ -368,7 +386,7 @@
   function previousQuestions(){
     const questions=m.chapter.previous_questions||[];
     if(!questions.length)return '';
-    return `<section class="story-card"><details class="story-paper-history story-previous-questions"><summary>${e(lt('previousQuestions'))} · ${questions.length}</summary><p>${e(lt('previousHint'))}</p>${questions.map(q=>{const a=m.answers[q.id],answer=typeof a==='string'?a:a?.answer||'';return `<article class="story-history-item" data-previous-question="${e(q.id)}"><p lang="it">${e(q.prompt)}</p><small>${e(tr('learner'))}</small><p>${e(answer)}</p>${a?.feedback?`<small>${e(tr('teacher'))}</small><p>${e(a.feedback)}</p>`:''}</article>`;}).join('')}${button('notebook-chapter',tr('notebookChapter'),busy('notebook')?'disabled':'')}</details></section>`;
+    return `<section class="story-card"><details class="story-paper-history story-previous-questions"><summary>${e(lt('previousQuestions'))} · ${questions.length}</summary><p>${e(lt('previousHint'))}</p>${questions.map(q=>{const a=m.answers[q.id],answer=typeof a==='string'?a:a?.answer||'';return `<article class="story-history-item" data-previous-question="${e(q.id)}"><p lang="it">${e(q.prompt)}</p><small>${e(tr('learner'))}</small><p>${e(answer)}</p>${a?.feedback?`<small>${e(tr('teacher'))}</small><p>${emphasis(a.feedback)}</p>`:''}</article>`;}).join('')}${button('notebook-chapter',tr('notebookChapter'),busy('notebook')?'disabled':'')}</details></section>`;
   }
   function paperReader(){
     const c=m.chapter,s=section(),lesson=c.paper_lesson,support=lesson.support?.[m.support];
@@ -387,7 +405,7 @@
     return (g.scope==='chapter'?m.chapter.questions:section().questions).find(q=>q.id===g.qid);
   }
   function answered(q){const a=m.answers[q.id];return !!(typeof a==='string'?a:a?.answer||'').trim();}
-  function guideParts(){
+  function guideParts(spoken=true){
     const g=m.guide;if(!g)return [{text:gt('welcome').replace('{teacher}',teacherInfo().name).replace('{chapter}',m.chapter.number),language:m.support},{text:gt(m.chapter.mode==='paper'?'paper':'reading'),language:m.support}];
     const parts=[],add=(text,language=m.support)=>{if(text)parts.push({text,language});};
     if(g.stage==='reading'){
@@ -395,15 +413,15 @@
       add(gt(m.chapter.mode==='paper'?'paper':'reading'));
       if(m.chapter.mode==='paper')add(lessonText(m.chapter.paper_lesson.pre_read),'it');
     }else if(g.stage==='question'){if(g.reflection)add(gt('reflection'));add(guideQuestion()?.prompt,'it');add(gt('wait'));}
-    else {if(g.stage==='feedback'){const result=m.results['answer:'+g.qid];if(result?.text)add(result.text,result.language||m.support);}add(gt(g.stage==='section-end'?'sectionEnd':g.stage));}
+    else {if(g.stage==='feedback'){const result=m.results['answer:'+g.qid]||savedFeedback(m.answers[g.qid]);if(result?.text){if(spoken)parts.push(...resultSpeechParts(result));else add(result.text,result.language||m.support);}}add(gt(g.stage==='section-end'?'sectionEnd':g.stage));}
     return parts;
   }
   function speakParts(parts){
     if(recorder)return;pauseNarration();stopTeacher();const teacher=state.data.settings.teacher;
-    for(const part of parts)for(let start=0;start<part.text.length;start+=1500)audioPlayer.enqueue({text:part.text.slice(start,start+1500),language:part.language||m.support,teacher});
+    for(const part of parts)for(const text of speechChunks(part.text))audioPlayer.enqueue({text,language:part.language||m.support,teacher});
   }
   function guidePanel(){
-    const g=m.guide,stage=g?.stage||'idle',parts=guideParts();
+    const g=m.guide,stage=g?.stage||'idle',parts=guideParts(false);
     let actions=button('guide-start',gt('start'),'class="story-primary"');
     if(g){
       const disabled=m.recording||m.busy.size?'disabled':'';
@@ -413,7 +431,7 @@
       else actions=button('guide-next',stage==='finish'?tr('completeChapter'):gt('next'),`class="story-primary" ${disabled}`);
       actions+=button('guide-replay',gt('replay'),m.recording?'disabled':'')+button('guide-stop',gt('stop'));
     }
-    return `<section class="story-guide" aria-label="${e(gt('title'))}" data-guide-stage="${stage}"><p class="story-eyebrow">${e(gt('title'))} · ${e(teacherInfo().name)}</p><div class="story-guide-message" aria-live="polite">${parts.map(p=>`<p lang="${e(p.language)}">${e(p.text)}</p>`).join('')}</div><div class="story-guide-actions">${actions}</div></section>`;
+    return `<section class="story-guide" aria-label="${e(gt('title'))}" data-guide-stage="${stage}"><p class="story-eyebrow">${e(gt('title'))} · ${e(teacherInfo().name)}</p><div class="story-guide-message" aria-live="polite">${parts.map(p=>`<p lang="${e(p.language)}">${emphasis(p.text)}</p>`).join('')}</div><div class="story-guide-actions">${actions}</div></section>`;
   }
   function startGuide(){pauseNarration();stopTeacher();cancelRecording();m.guide={stage:'reading',scope:'section',qid:null,intro:true};draw();speakParts(guideParts());}
   function focusQuestion(){const q=guideQuestion();if(!q)return;const input=root.querySelector(`[data-draft="answer:${CSS.escape(q.id)}"]`);input?.scrollIntoView({block:'center',behavior:'smooth'});input?.focus({preventScroll:true});}
@@ -471,7 +489,7 @@
     root.querySelector('.story-passage')?.classList.toggle('is-speaking',!!player&&!player.paused);
     highlight();updateFloating();
   }
-  function speakResult(result){if(!result?.text||recorder)return;pauseNarration();stopTeacher();const teacher=state.data.settings.teacher;for(let start=0;start<result.text.length;start+=1500)audioPlayer.enqueue({text:result.text.slice(start,start+1500),language:result.language||m.support,teacher});}
+  function speakResult(result){if(result?.text&&!recorder)speakParts(resultSpeechParts(result));}
   function stopAudio(){
     speechTicket++;teacherTicket++;cancelAnimationFrame(frame);
     if(player){player.onplay=player.onpause=player.onended=player.onerror=null;player.pause();player.removeAttribute('src');player.load();player=null;}
@@ -565,11 +583,19 @@
       }
       if(current&&state.data.settings.auto_speak&&(action!=='translate'||state.data.settings.auto_translate)){
         const q=action==='read'&&r.feedback_kind!=='unclear'&&m.guide?.stage==='question'?guideQuestion():null;
-        const appended=q&&r.text.trimEnd().endsWith(q.prompt);
-        const spoken=appended?r.text.trimEnd().slice(0,-q.prompt.length).trimEnd():r.text;
-        speakParts([{text:spoken,language:r.language||language},...(q&&(appended||!r.text.includes(q.prompt))?[{text:q.prompt,language:'it'}]:[])]);
+        const segments=resultSpeechSegments(r);
+        if(segments){
+          const parts=[...segments];
+          if(q&&!parts.map(part=>part.text).join('').includes(q.prompt))parts.push({text:q.prompt,language:'it'});
+          speakParts(parts);
+        }else{
+          // Older flat replies need the separately voiced Italian follow-up.
+          const appended=q&&r.text.trimEnd().endsWith(q.prompt);
+          const spoken=appended?r.text.trimEnd().slice(0,-q.prompt.length).trimEnd():r.text;
+          speakParts([{text:spoken,language:r.language||language},...(q&&(appended||!r.text.includes(q.prompt))?[{text:q.prompt,language:'it'}]:[])]);
+        }
       }
-      if(action==='answer'){m.answers[options.questionId]={answer:options.text||r.heard||'',feedback:r.text,language:r.language};m.drafts['answer:'+options.questionId]=options.text||r.heard||'';void saveProgress();}
+      if(action==='answer'){m.answers[options.questionId]={answer:options.text||r.heard||'',feedback:r.text,language:r.language,...(resultSpeechSegments(r)?{speech_segments:r.speech_segments}:{})};m.drafts['answer:'+options.questionId]=options.text||r.heard||'';void saveProgress();}
     }catch(error){if(live(token)&&m.chapter===c)m.error=error.message;}
     finally{if(live(token)&&m.chapter===c){m.busy.delete(k);draw();}}
   }
@@ -587,7 +613,7 @@
   function notebookChapter(c){
     const lesson=c.paper_lesson,answers=c.progress.answers||{};
     const questions=[...c.sections.flatMap(s=>s.questions),...c.questions,...(c.previous_questions||[])];
-    return `<article class="story-notebook-chapter"><p class="story-eyebrow">${e(tr('chapter'))} ${c.number}${lesson?' · B1+ / B2':''}</p><h2>${e(c.title)}</h2>${lesson?`<h3>${e(tr('beforeReading'))}</h3><p>${e(lessonText(lesson.pre_read))}</p><h3>${e(tr('afterReading'))}</h3><p>${e(lessonText(lesson.context))}</p><p>${e(lessonText(lesson.support?.[m.support]))}</p><h3>${e(tr('languageFocus'))}</h3><p>${e(lessonText(lesson.language_focus))}</p>`:''}${questions.map(q=>{const a=answers[q.id],answer=typeof a==='string'?a:a?.answer||'';return `<section class="story-notebook-question"><h3>${e(q.prompt)}</h3><p class="${answer?'':'story-notebook-blank'}">${e(answer)||' '}</p>${a?.feedback?`<small>${e(tr('teacher'))}</small><p>${e(a.feedback)}</p>`:''}</section>`;}).join('')}<h3>${e(tr('notes'))}</h3><p class="${c.progress.notes?'':'story-notebook-blank'}">${e(c.progress.notes)||' '}</p>${c.history?.length?`<h3>${e(tr('history'))}</h3>${c.history.map(item=>`<section class="story-notebook-exchange"><small>${e(tr(item.role==='assistant'?'teacher':'learner'))}</small><p>${e(item.content)}</p></section>`).join('')}`:''}${lesson?.sources?.length?`<small>${e(tr('lessonSources'))}: ${lesson.sources.map(item=>{const link=url(typeof item==='string'?item:item.url);return link?`<a href="${e(link)}">${e(link)}</a>`:'';}).filter(Boolean).join(' · ')}</small>`:''}</article>`;
+    return `<article class="story-notebook-chapter"><p class="story-eyebrow">${e(tr('chapter'))} ${c.number}${lesson?' · B1+ / B2':''}</p><h2>${e(c.title)}</h2>${lesson?`<h3>${e(tr('beforeReading'))}</h3><p>${e(lessonText(lesson.pre_read))}</p><h3>${e(tr('afterReading'))}</h3><p>${e(lessonText(lesson.context))}</p><p>${e(lessonText(lesson.support?.[m.support]))}</p><h3>${e(tr('languageFocus'))}</h3><p>${e(lessonText(lesson.language_focus))}</p>`:''}${questions.map(q=>{const a=answers[q.id],answer=typeof a==='string'?a:a?.answer||'';return `<section class="story-notebook-question"><h3>${e(q.prompt)}</h3><p class="${answer?'':'story-notebook-blank'}">${e(answer)||' '}</p>${a?.feedback?`<small>${e(tr('teacher'))}</small><p>${emphasis(a.feedback)}</p>`:''}</section>`;}).join('')}<h3>${e(tr('notes'))}</h3><p class="${c.progress.notes?'':'story-notebook-blank'}">${e(c.progress.notes)||' '}</p>${c.history?.length?`<h3>${e(tr('history'))}</h3>${c.history.map(item=>`<section class="story-notebook-exchange"><small>${e(tr(item.role==='assistant'?'teacher':'learner'))}</small><p>${e(item.content)}</p></section>`).join('')}`:''}${lesson?.sources?.length?`<small>${e(tr('lessonSources'))}: ${lesson.sources.map(item=>{const link=url(typeof item==='string'?item:item.url);return link?`<a href="${e(link)}">${e(link)}</a>`:'';}).filter(Boolean).join(' · ')}</small>`:''}</article>`;
   }
   async function openNotebook(all){
     const token=generation,c=m.chapter,p=profile,book=m.bookId;pauseNarration();stopTeacher();cancelRecording();m.busy.add('notebook');draw();
@@ -671,7 +697,7 @@
     if(action==='play'||action==='repeat')return play(action==='repeat');if(action==='record')return record();if(action==='answer-record')return record('answer',b.dataset.question);if(action==='discuss-record')return record('discuss');
     if(action==='translate'||action==='explain'){if(selectedRange()){captureSelection();return selectedHelp(action);}return help(action);}
     if(action==='question-translation'||action==='question-play'){const list=b.dataset.scope==='chapter'?m.chapter.questions:section().questions;const q=list.find(q=>q.id===b.dataset.question);if(!q)return;if(action==='question-play'){speakResult({text:q.prompt,language:'it'});return;}return help('translate',{key:'question:'+q.id,questionId:q.id,text:q.prompt});}
-    if(action==='feedback-play'){let r=m.results[b.dataset.result];if(!r&&b.dataset.result.startsWith('answer:')){const a=m.answers[b.dataset.result.slice(7)];r={text:a?.feedback,language:a?.language};}if(r?.text){speakResult(r);draw();}return;}
+    if(action==='feedback-play'){let r=m.results[b.dataset.result];if(!r&&b.dataset.result.startsWith('answer:')){const a=m.answers[b.dataset.result.slice(7)];r=savedFeedback(a);}if(r?.text){speakResult(r);draw();}return;}
     if(action==='previous'||action==='next')return navigatePage(action==='next'?1:-1);
     if(action==='complete-section'){if(!m.completedSections.includes(section().id))m.completedSections.push(section().id);draw();return saveProgress();}
     if(action==='complete-chapter'&&m.chapter.sections.every(s=>m.completedSections.includes(s.id))){m.completed=true;m.book.chapters.find(c=>c.number===m.chapter.number).completed=true;draw();return saveProgress();}

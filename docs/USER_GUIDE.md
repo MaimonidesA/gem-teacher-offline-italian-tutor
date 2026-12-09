@@ -696,6 +696,13 @@ Tap elsewhere or use **Clear selection** to dismiss the selection and its
 controls. Editing your selected-passage question keeps the quote available.
 Changing sections, books or profiles also clears the selection.
 
+New teacher explanations switch to an Italian voice for Italian words and
+examples, and use French or English voices for those languages. Emphasis stays
+visible without reading its formatting marks aloud. Saved answer feedback keeps
+these voice switches when replayed. Older feedback without language labels keeps
+its original support voice; ask for a fresh explanation to hear mixed languages.
+The floating pause and microphone controls work throughout the explanation.
+
 Each listening section stops at a breakpoint. Translate the passage or questions
 into French/English, ask for an explanation, answer the questions, or discuss the
 passage with the local teacher. Questions and discussion accept typed or spoken

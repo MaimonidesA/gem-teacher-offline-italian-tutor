@@ -36,6 +36,21 @@ class StoryHTTPTests(unittest.TestCase):
         with self.opener.open(req) as response:
             return json.load(response)
 
+    def test_teacher_speech_removes_formatting_and_keeps_requested_voice(self):
+        output = config.DATA / ('a' * 64 + '.wav')
+        for language, text, expected in (
+                ('fr', '**Voici** le sens de `cette expression`.', 'Voici le sens de cette expression.'),
+                ('it', '*Avevo* sei anni.', 'Avevo sei anni.'),
+                ('en', '## Meaning\n- Read [this phrase](https://example.test).', 'Meaning\nRead this phrase.')):
+            with self.subTest(language=language), patch.object(self.server.speech, 'synthesize', return_value=output) as synthesize:
+                result = self.call('/api/speech', {'text': text, 'language': language, 'teacher': 'sofia'})
+                self.assertEqual(result['url'], '/audio/' + output.name)
+                synthesize.assert_called_once_with(expected, language, self.store.settings()['speech_rate'], teacher='sofia')
+        with patch.object(self.server.speech, 'synthesize', side_effect=AssertionError('Empty speech must not synthesize')):
+            with self.assertRaises(urllib.error.HTTPError) as error:
+                self.call('/api/speech', {'text': '***', 'language': 'fr'})
+            self.assertEqual(error.exception.code, 400)
+
     def test_routes_profile_isolation_and_export(self):
         self.assertEqual(self.call('/api/story')['books'][0]['ready_chapters'], 27)
         with patch.object(self.server.speech, 'synthesize', side_effect=AssertionError('Status must not synthesize')):

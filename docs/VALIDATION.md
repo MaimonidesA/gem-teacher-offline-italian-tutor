@@ -15,7 +15,7 @@ cached starts, updates, CPU/GPU choices, resource defaults, phone sharing, stop,
 and failures. They do **not** install Docker Desktop or simulate its WSL backend.
 A Linux container cannot simulate Windows desktop behavior.
 
-The verified suite contains 241 Python tests and 156 Windows PowerShell
+The verified suite contains 259 Python tests and 156 Windows PowerShell
 assertions. Browser regressions also cover teacher-guided chapters, selected
 passage questions and mobile layouts.
 
@@ -85,6 +85,15 @@ audio requests. Turning pages does not award completion. The controls fit 320px
 and 390px mobile viewports. Touch-selection tests also cover browsers retaining
 an unchanged native text selection after a tap elsewhere, while preserving taps
 on the selected text and its adjustment handles.
+
+Mixed-language speech checks cover French/Italian/English ordering, complete
+feedback text, Markdown cleanup, saved replay, guided replay, long responses and
+pause/cancellation between voice segments. The browser test uses real temporary
+storage and the speech HTTP handler. Local Gemma checks include selected phrases
+absent from its formatting examples; actual Piper WAV generation verifies all
+three installed voices. Language annotations still come from the teacher model:
+these checks verify routing and sampled replies, not every possible explanation.
+Book recordings and their existing word timings use a separate unchanged path.
 
 ## Performance sample
 

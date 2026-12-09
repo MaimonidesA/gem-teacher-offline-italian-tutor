@@ -261,7 +261,7 @@ async function until(check, label) {
     await page.locator('[data-story="guide-stop"]').click(); assert(await page.evaluate(() => audioPlayer.element.paused));
 
     // At a natural segment boundary, pausing also holds a queued chunk that is still being synthesized.
-    const firstSegment = 'Voici la première partie de mon explication. '.repeat(40).slice(0, 1500);
+    const firstSegment = 'Voici la première partie de mon explication. '.repeat(33);
     const secondSegment = 'Voici la deuxième partie, avec un exemple plus simple.';
     helpText = firstSegment + secondSegment; holdSpeechText = secondSegment;
     const beforeQueue = speech.length;

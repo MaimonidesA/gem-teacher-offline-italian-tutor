@@ -15,6 +15,7 @@ from urllib.parse import urlsplit, parse_qs
 from . import config, engine, network, lessons
 from .curriculum import TOPICS, BY_ID
 from .speech import Speech, transcribe
+from .spoken_text import speech_text
 from .store import Store
 from .profiles import Profiles
 from .story import StoryLibrary
@@ -368,6 +369,11 @@ class Handler(BaseHTTPRequestHandler):
                 slow = data.get("slow", False)
                 if not isinstance(text, str) or not 1 <= len(text) <= 1600 or language not in config.LANGUAGES or type(slow) is not bool:
                     raise ValueError("Texte ou langue incorrects.")
+                # Teacher formatting is visual only. Keep book synthesis and its
+                # saved word timings on their separate, exact-text path.
+                text = speech_text(text).strip()
+                if not text:
+                    raise ValueError("Aucun texte à lire / No text to read.")
                 prefs = store.settings()
                 teacher = data.get("teacher", prefs["teacher"])
                 if not isinstance(teacher, str) or teacher not in config.TEACHERS:
