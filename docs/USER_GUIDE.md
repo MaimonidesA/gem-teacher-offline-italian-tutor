@@ -596,9 +596,20 @@ included in the existing export. A later digital-text import can replace a paper
 lesson; replacing saved notes or discussions requires the replacement checkbox.
 
 The bundled Little Prince's **27 chapters** are included as chapter lessons, divided into **112 short
-reading sections**. Each section has a passage-specific comprehension question,
-a vocabulary prompt and a discussion prompt; each chapter ends with two further
-questions. Written answers, teacher feedback, reading position and completion
+reading sections**. Each section has a precise question about the passage or its
+language, a vocabulary-in-context prompt and a short Italian sentence to invent.
+Chapter endings combine comprehension with practical Italian: asking politely,
+describing a place, expressing a need or using a useful verb form. Meaning questions
+allow French or English; sentence-writing tasks practise Italian. Literary discussion
+remains available through **Discuss** and **Ask**.
+
+These exercises also apply to the separately installed human-narrated edition
+(103 sections), with passage-specific questions matched to that edition's exact text.
+After a question revision, **My answers to earlier questions** keeps your previous
+answers and feedback beside their original prompts; these are also in the chapter
+notebook. Revised exercises have separate answer slots. Existing completion, notes,
+reading position, recordings and timing stay intact. No reimport or download is needed.
+Written answers, teacher feedback, reading position and completion
 are saved separately for each learner. Story completion is separate from the
 conversation lesson XP and daily-goal counters.
 
@@ -607,9 +618,16 @@ chapter and explain what to do. Listen to the narrator or read your paper copy,
 then answer one Italian question at a time by typing or using **Answer your
 teacher**. The guide waits for your answer and feedback; **Continue with your
 teacher** moves to the next question, unfinished section, or final chapter
-reflection. **Listen to your teacher again** replays the current step. Paper-book
+exercise. **Listen to your teacher again** replays the current step. Paper-book
 reading goals, chapter notes, language focus and French/English help also have
 listen buttons.
+
+Use **Previous / Next** just below the passage or in the floating bar to turn pages.
+The page counter shows your position within the chapter; these screen pages are
+the short reading sections, not page numbers in a printed edition. At a chapter
+boundary, the buttons name the previous or next chapter. Paper-book lessons move
+between chapters. Turning a page saves written answer drafts and pauses audio;
+it does not mark the page or chapter complete.
 
 Starting or replaying a step explicitly plays its voice. Automatic questions after
 narration and spoken feedback follow **Listen to teacher replies** in settings

@@ -191,6 +191,28 @@ function wav(seconds) {
     await page.locator('[data-word="17"]').tap();
     await page.waitForFunction(() => !document.querySelector('.story-selection'));
 
+    // Deterministic Chrome case: touch events can retain an unchanged native
+    // range. Preserve an inside/handle tap, but dismiss a short outside tap.
+    const unchangedSelection = await selectWords(4);
+    const retainedTap = async kind => page.evaluate(kind => {
+      const selection = getSelection(), range = selection.getRangeAt(0), bounds = [...range.getClientRects()].filter(rect => rect.width && rect.height);
+      let target = document.querySelector('[data-word="4"]'), x, y;
+      if (kind === 'inside') { x = (bounds[0].left + bounds[0].right) / 2; y = (bounds[0].top + bounds[0].bottom) / 2; }
+      else if (kind === 'handle') { x = bounds.at(-1).right; y = bounds.at(-1).bottom + 10; }
+      else { target = document.querySelector('[data-word="17"]'); const r = target.getBoundingClientRect(); x = r.left + r.width / 2; y = r.top + r.height / 2; }
+      const options = { bubbles: true, pointerId: 81, pointerType: 'touch', clientX: x, clientY: y, button: 0 };
+      target.dispatchEvent(new PointerEvent('pointerdown', options));
+      target.dispatchEvent(new PointerEvent('pointerup', options));
+      return selection.toString();
+    }, kind);
+    assert.equal(await retainedTap('inside'), unchangedSelection);
+    await page.waitForTimeout(150); assert.equal(await page.locator('.story-selection blockquote').textContent(), unchangedSelection);
+    assert.equal(await retainedTap('handle'), unchangedSelection);
+    await page.waitForTimeout(150); assert.equal(await page.locator('.story-selection blockquote').textContent(), unchangedSelection);
+    assert.equal(await retainedTap('outside'), unchangedSelection, 'Synthetic touch preserves the native range until the application dismisses it');
+    await page.waitForFunction(() => !document.querySelector('.story-selection'));
+    assert.equal(await page.evaluate(() => getSelection().toString()), '');
+
     // Missing a single word uses the nearest aligned point and discloses the approximation.
     timing = 'sparse';
     await page.locator('[data-story="chapter"][data-number="3"]').click(); await page.locator('.story-passage').waitFor();
@@ -237,7 +259,7 @@ function wav(seconds) {
     }
     assert.deepEqual(await page.evaluate(() => window.__overlaps), []);
     assert.deepEqual(errors, []); assert.deepEqual(external, []);
-    console.log(JSON.stringify({ passed: true, realAudioHTTP: true, audioRangeResponses: mediaResponses.filter(response => response.range && response.status === 206).length, initialSeekBeforePlay: true, partialWordAndSentence: true, reusedPausedAndPlayingNarrator: true, teacherStopped: true, slowMediaTimeline: true, outsideAndPassageTapsDismiss: true, editorRetainsQuote: true, fourTouchActionsAt320: true, nearestWordDisclosed: true, clampedSeekStaysSilent: true, failedSeekCanRetry: true, untimedStaysSilent: true, noAudioOverlap: true, errors }));
+    console.log(JSON.stringify({ passed: true, realAudioHTTP: true, audioRangeResponses: mediaResponses.filter(response => response.range && response.status === 206).length, initialSeekBeforePlay: true, partialWordAndSentence: true, reusedPausedAndPlayingNarrator: true, teacherStopped: true, slowMediaTimeline: true, outsideAndPassageTapsDismiss: true, retainedNativeRangeDismissal: true, insideTextAndHandlesRetained: true, editorRetainsQuote: true, fourTouchActionsAt320: true, nearestWordDisclosed: true, clampedSeekStaysSilent: true, failedSeekCanRetry: true, untimedStaysSilent: true, noAudioOverlap: true, errors }));
   } catch (error) {
     if (browser) for (const context of browser.contexts()) for (const page of context.pages()) console.error(await page.evaluate(() => ({ selection: document.querySelector('.story-selection')?.textContent, audio: document.querySelector('.story-audio-status')?.textContent, error: document.querySelector('.story-error')?.textContent, playback: window.__playStarts })).catch(() => null));
     console.error(logs.slice(-1500)); throw error;

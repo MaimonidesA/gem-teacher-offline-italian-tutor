@@ -8,6 +8,7 @@ import threading
 import unicodedata
 from datetime import datetime, timezone
 from . import config, engine
+from .story_curriculum import apply_language_curriculum
 
 BOOK_ID = 'little-prince'
 BOOKS = {
@@ -353,8 +354,8 @@ class StoryLibrary:
         questions = chapter_questions(book, n) if sections else []
         if content.get('mode') == 'paper':
             questions = [{**question, 'id': f'c{n}-reflection-q{i}'} for i, question in enumerate(questions, 1)]
-        return {**content, 'mode': content.get('mode', 'reading'), 'book_id': book, 'ready': bool(sections),
-                'progress': progress, 'history': history, 'questions': questions}
+        return apply_language_curriculum({**content, 'mode': content.get('mode', 'reading'), 'book_id': book,
+                'ready': bool(sections), 'progress': progress, 'history': history, 'questions': questions})
 
     def notebook(self, book=BOOK_ID, chapter=None):
         book_id(book)
@@ -425,6 +426,10 @@ class StoryLibrary:
             if type(completed) is not bool or (completed and set(complete) != set(ids)):
                 raise ValueError('Complete every section before finishing the chapter.')
             questions = {q['id'] for s in chapter['sections'] for q in s['questions']} | {q['id'] for q in chapter['questions']}
+            questions.update(q['id'] for q in chapter.get('previous_questions', []))
+            # A client can repost the whole answer dictionary, including old
+            # empty drafts that need no visible archive entry.
+            questions.update(previous['answers'])
             updates = data.get('answers', {})
             if not isinstance(updates, dict) or set(updates) - questions:
                 raise ValueError('Unknown question.')
@@ -462,6 +467,8 @@ class StoryLibrary:
         text = string(data.get('text', ''), 'Learner text', empty=True)
         questions = {q['id']: q['prompt'] for s in chapter['sections'] for q in s['questions']}
         questions.update({q['id']: q['prompt'] for q in chapter['questions']})
+        previous_questions = chapter.get('previous_questions', [])
+        questions.update({q['id']: q['prompt'] for q in previous_questions})
         qid = data.get('question_id')
         if qid is not None and (not isinstance(qid, str) or qid not in questions):
             raise ValueError('Unknown question.')
@@ -517,6 +524,20 @@ class StoryLibrary:
             'discuss': 'Respond to the learner idea, then ask one approachable Italian follow-up question about this passage. If there is no comment, begin the discussion.',
             'read': 'At this reading breakpoint, compare the learner reading with the passage. Respond as a teacher with feedback, NOT a translation of the recording. If the learner read a different sentence, say that the words differ and suggest the first sentence to practise. Give up to two useful corrections and a short Italian phrase to try again. A learner may read only the beginning of a section; do not treat unread trailing text as mistakes.',
         }
+        if chapter['book_id'] == BOOK_ID and not paper:
+            instructions['answer'] = ('Give feedback directly to the learner on THEIR ANSWER. First say whether the answer fits '
+                'the question; if it does, clearly confirm it is correct. Do not describe or classify the exercise instead of '
+                'evaluating the answer. For an incorrect answer, always give the correct meaning or a corrected example '
+                'with one short explanation. Never give only a negative verdict. '
+                'Ground text-comprehension answers in the passage; do not require literary interpretation. '
+                'Accept accurate meanings or translations in French or English. For a task asking for an original Italian sentence, '
+                'evaluate its Italian and use of the expression, not whether its invented events happened in the book. '
+                'Never confuse the learner\'s own example with a claim about a character. If the answer is correct, clearly say it is correct. '
+                'Never invent a misunderstanding or correction just to give feedback. Suggest at most one useful Italian improvement, '
+                'only when needed. Accept reasonable personal opinions. Refer to the narrator as the narrator, never as the learner.')
+            instructions['discuss'] = ('Respond to the learner idea, then ask one approachable Italian follow-up that practises '
+                'a useful word or expression from this passage in an everyday situation. Focus on language and concrete comprehension, '
+                'not literary symbolism. If there is no comment, begin the discussion.')
         if selected_text:
             instructions['explain'] = ('Explain the selected Italian word or phrase using its meaning and grammar in section_context. '
                 'Answer learner_question about that selection when supplied; give one brief Italian example if useful. '
@@ -590,7 +611,9 @@ class StoryLibrary:
             user['content'] += f'<audio_observation>\n{observation}\n</audio_observation>\n'
         if followup:
             user['content'] += f'<follow_up_question>\n{followup["prompt"]}\n</follow_up_question>\n'
-        if not paper and qid in {q['id'] for q in chapter['questions']}:
+        chapter_question_ids = {q['id'] for q in chapter['questions']}
+        chapter_question_ids.update(q['id'] for q in previous_questions if q.get('section_id') is None)
+        if not paper and qid in chapter_question_ids:
             context = '\n\n'.join(s['text'] for s in chapter['sections'])
             # Imported chapters can be much longer than the bundled edition.
             if len(context) > 12000:

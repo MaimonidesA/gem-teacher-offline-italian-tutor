@@ -55,9 +55,11 @@ jobs:
           node scripts/browser_settings_health.cjs
           node scripts/browser_story_phone.cjs
           node scripts/browser_story_guided.cjs
+          node scripts/browser_story_language.cjs
           node scripts/browser_story_selection.cjs
           node scripts/browser_story_selection_seek.cjs
           node scripts/browser_story_floating.cjs
+          node scripts/browser_story_navigation.cjs
           node scripts/browser_phone_qr.cjs
 
   container:

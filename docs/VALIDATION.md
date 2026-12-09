@@ -15,7 +15,7 @@ cached starts, updates, CPU/GPU choices, resource defaults, phone sharing, stop,
 and failures. They do **not** install Docker Desktop or simulate its WSL backend.
 A Linux container cannot simulate Windows desktop behavior.
 
-The verified suite contains 232 Python tests and 156 Windows PowerShell
+The verified suite contains 241 Python tests and 156 Windows PowerShell
 assertions. Browser regressions also cover teacher-guided chapters, selected
 passage questions and mobile layouts.
 
@@ -69,6 +69,22 @@ The seek browser fixture serves real WAV files through the app's byte-range
 handler. An additional native check sought the saved human narration to exactly
 17.2 seconds at normal and 0.8 speed, with no learner-history writes. Audio is
 streamed in bounded chunks instead of loading the whole recording into memory.
+
+Language-curriculum checks cover 215 passage-specific prompts across both Little
+Prince editions, the 27 chapter question pairs, exact bundled-text quotations,
+and preservation of original answers under revised questions. Isolated browser
+tests verify the answer archive, notebook, guided sequence and French/English
+layouts. Four checks with the installed `gemma4:latest` confirm correct French
+and English meanings, an original Italian example, and correction of a wrong
+meaning; they use disposable learner data.
+
+Page-navigation tests use real temporary storage. They cover previous/next pages,
+chapter boundaries, paper-book chapters, answer drafts and bookmarks, failed-save
+recovery, disabled audio controls during a pending save, and cancellation of old
+audio requests. Turning pages does not award completion. The controls fit 320px
+and 390px mobile viewports. Touch-selection tests also cover browsers retaining
+an unchanged native text selection after a tap elsewhere, while preserving taps
+on the selected text and its adjustment handles.
 
 ## Performance sample
 
