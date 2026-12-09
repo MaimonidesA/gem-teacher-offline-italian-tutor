@@ -3,6 +3,8 @@ import ipaddress
 import json
 import logging
 import os
+import re
+from functools import lru_cache
 from pathlib import Path
 import ssl
 import subprocess
@@ -11,6 +13,26 @@ import tempfile
 from . import config
 
 PRIVATE = tuple(ipaddress.ip_network(n) for n in ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16"))
+
+
+@lru_cache(maxsize=1)
+def local_name():
+    """The name actually advertised by Avahi, including conflict suffixes.
+
+    Optional: IP addresses still work when the machine has no mDNS service.
+    Ask once at launch, never on the audio or request path.
+    """
+    try:
+        result = subprocess.check_output(
+            ["busctl", "--system", "call", "org.freedesktop.Avahi", "/",
+             "org.freedesktop.Avahi.Server", "GetHostNameFqdn"],
+            stderr=subprocess.DEVNULL, timeout=2).decode().strip()
+        name = json.loads(result.split(" ", 1)[1]).lower()
+        if re.fullmatch(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.local", name):
+            return name
+    except (OSError, ValueError, IndexError, AttributeError, subprocess.SubprocessError):
+        pass
+    return ""
 
 
 def enabled():
@@ -80,6 +102,8 @@ def prepare_tls(local_interfaces, context=None):
     ca, ca_key = folder / "phone-ca.crt", folder / "ca.key"
     cert, key = folder / "server.crt", folder / "server.key"
     hosts = sorted({"127.0.0.1", *(str(i.ip) for i in local_interfaces)})
+    name = local_name()
+    identities = hosts + ([name] if name else [])
 
     def openssl(*args):
         return subprocess.check_output(["openssl", *map(str, args)], stderr=subprocess.PIPE, timeout=30)
@@ -99,7 +123,7 @@ def prepare_tls(local_interfaces, context=None):
         recorded = folder / "addresses.json"
         renew = not (cert.exists() and key.exists() and recorded.exists())
         if not renew:
-            renew = json.loads(recorded.read_text()) != hosts
+            renew = json.loads(recorded.read_text()) != identities
             if not renew:
                 renew = subprocess.run(["openssl", "x509", "-checkend", "86400", "-noout", "-in", str(cert)],
                                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=10).returncode != 0
@@ -108,14 +132,16 @@ def prepare_tls(local_interfaces, context=None):
                     "-keyout", tmp / "server.key", "-out", tmp / "server.csr")
             extensions = tmp / "extensions.cnf"
             extensions.write_text("basicConstraints=critical,CA:FALSE\nkeyUsage=critical,digitalSignature,keyEncipherment\n"
-                                  "extendedKeyUsage=serverAuth\nsubjectAltName=DNS:localhost," + ",".join("IP:" + h for h in hosts) + "\n")
+                                  "extendedKeyUsage=serverAuth\nsubjectAltName=DNS:localhost,"
+                                  + (f"DNS:{name}," if name else "")
+                                  + ",".join("IP:" + h for h in hosts) + "\n")
             openssl("x509", "-req", "-in", tmp / "server.csr", "-CA", ca, "-CAkey", ca_key,
                     "-set_serial", "0x" + os.urandom(16).hex(), "-days", "365", "-sha256",
                     "-extfile", extensions, "-out", tmp / "server.crt")
             (tmp / "server.key").chmod(0o600)
             (tmp / "server.key").replace(key)
             (tmp / "server.crt").replace(cert)
-            recorded.write_text(json.dumps(hosts))
+            recorded.write_text(json.dumps(identities))
         key.chmod(0o600)
     if context is None:
         context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)

@@ -47,8 +47,9 @@ python3 scripts/install_teacher_voices.py
 This explicit installation step needs internet access. It downloads a pinned ONNX
 model and its matching configuration, checks both SHA-256 hashes, and saves attribution under
 `runtime/voices/`. Normal teacher switching and playback work entirely offline.
-Unavailable voices are disabled in the teacher bar. All speech runs on CPU in
-one worker, with at most three loaded voices and a shared 150 MB audio cache.
+Unavailable voices are disabled in the teacher bar. During normal app use, speech runs on CPU in
+one worker, with at most three loaded voices and a shared 150 MB conversation
+audio cache. Story Time narration is retained separately for offline reading.
 Gemma remains the single shared GPU model.
 Previously downloaded `serena.onnx`, `serena.onnx.json`, and `serena-MODEL_CARD.md`
 can instead be installed offline using `--source-dir /path/to/files`.
@@ -191,6 +192,18 @@ interfaces are excluded. Host and Origin checks still apply. Profiles are shared
 with devices on that network, without account passwords. No router port forwarding
 is needed. Keep the computer awake and both devices on the same non-guest Wi-Fi.
 If a host firewall is enabled, allow TCP 8765 and 9443 from your Wi-Fi subnet.
+
+When Avahi is available, Preferences and phone setup also show a stable
+`https://COMPUTER_NAME.local:9443` bookmark. This name follows DHCP/router address
+changes, and is included in the existing locally signed certificate; the trusted
+CA is preserved. No extra model, server, or GPU memory is used. On networks that
+block mDNS, use the current numeric address displayed alongside it. Start the
+desktop app before connecting, keep the computer awake, and avoid guest/client
+isolation or VPN settings that block local devices. An old numeric bookmark
+cannot follow a change of router.
+If a browser sends ordinary HTTP to the secure port, the server redirects GET/HEAD
+navigation to HTTPS instead of dropping the connection. Learning data and
+microphone access continue to use the secure connection.
 
 Both listeners run in one process, sharing one speech worker and the same Ollama
 model. No second model or extra GPU allocation is created. Model calls are
@@ -548,3 +561,198 @@ retain their own licenses and are not distributed in this repository.
 Related projects by the same author:
 [GemRadio](https://github.com/MaimonidesA/gemradio-offline-ai-radio) and
 [Voice Typing / Voice Studio](https://github.com/MaimonidesA/open-source-voice-typing-and-text-to-speech-linux-ubuntu22-gui).
+
+## Story Time · Lire ensemble
+
+Open **Lire ensemble / Story Time** beside the coffee room and choose between
+*Il piccolo principe* and *Guida galattica per gli autostoppisti* by Douglas Adams,
+in **Italian**, with French support and optional English. Book selections,
+chapter positions, answers, discussion history and recordings are independent
+for each book and learner. Changing books stops the reader, teacher and microphone.
+Hitchhiker includes **35 paper-book lessons**, aimed at **B1+/B2**, for reading from
+your own Italian copy. Each has an original preparation prompt, a short chapter
+context, questions about comprehension and interpretation, and a language exercise.
+No novel text or audiobook is bundled for it. The lessons follow the standard first
+novel's numbered chapters; compare chapter numbers with your printed edition.
+
+In a paper lesson, read one or two sentences aloud to the teacher, pause for
+feedback, answer by typing or speaking, and discuss what you read. French support
+and optional English apply to questions and explanations. The teacher listens to
+your actual recording; it has no digital book passage to compare against and does
+not grade missing words against the short teaching summary. Pronunciation feedback
+requires actual audio evidence; transcription-only feedback concerns words and
+meaning. Brief context is available separately after reading to limit spoilers.
+
+Your chapter answers, teacher exchanges, completion and **notebook notes** are
+saved locally for the active learner. Save notes before leaving; print the current
+lesson or the whole notebook from the paper lesson to keep a worksheet or PDF with
+your questions, answers and feedback. Printing does not complete lessons. The
+notebook works without requesting a new model response, and its stored data is
+included in the existing export. A later digital-text import can replace a paper
+lesson; replacing saved notes or discussions requires the replacement checkbox.
+
+The bundled Little Prince's **27 chapters** are included as chapter lessons, divided into **112 short
+reading sections**. Each section has a passage-specific comprehension question,
+a vocabulary prompt and a discussion prompt; each chapter ends with two further
+questions. Written answers, teacher feedback, reading position and completion
+are saved separately for each learner. Story completion is separate from the
+conversation lesson XP and daily-goal counters.
+
+Use **Listen**, pause/repeat, or slow reading. The selected local teacher voice
+reads the exact transcript. Audio and word timing are prepared on the first
+listen and retained in `data/story/`, separate from the limited conversation
+audio cache. Slow reading reuses the same recording and timings at a slower
+playback speed. The optional local Whisper runtime plus `ffmpeg` measure word
+times from the recording; highlighting follows only words that match the text.
+These are automatic timestamps, not verified phonetic alignment. If the runtime
+is absent, matching is poor, or alignment fails, listening still works with a
+visible notice that reliable word timing is unavailable. Words are never assigned
+uniform, guessed timings. No network request is needed for lessons or playback.
+
+To prepare the entire book before reading, using only the installed local models:
+
+```bash
+python3 scripts/prepare_story_audio.py --all-profiles --workers 3
+python3 scripts/prepare_story_audio.py --all-profiles --verify-only
+```
+
+For an imported digital Hitchhiker edition, add `--book hitchhikers-guide` to both commands.
+Its preparation report is `data/story/offline-preparation-hitchhikers-guide.json`.
+Offline status in the library describes the selected book only. Paper lessons use
+the physical book: audio preparation skips them, and they are never counted as
+downloaded narration or timed text. Their original questions and lesson notes are
+available locally; the teacher still uses the installed local models.
+
+This prepares each learner's edition with their selected teacher and speed,
+sharing identical recordings across profiles. It is safe to rerun: existing audio
+and word timings are reused. The preparation report is saved to
+`data/story/offline-preparation.json`; `data/story/audio/` and `data/story/timings/`
+retain the actual files. The book panel shows the number of stored recordings
+and sections with measured word timing. If a voice, reading speed, or edition
+changes, new recordings can still be generated entirely offline; rerun the
+command to prepare them ahead of time. Keep Parliamo and local Ollama running
+for translations, questions, and feedback. No internet connection is required
+once the local model and voices are installed.
+
+Each listening section stops at a breakpoint. Translate the passage or questions
+into French/English, ask for an explanation, answer the questions, or discuss the
+passage with the local teacher. Questions and discussion accept typed or spoken
+answers. Select a phrase to translate or explain just that part. Feedback follows
+your automatic speech setting; translations follow the separate translation
+speech setting. **Read aloud** records one or two sentences,
+stopping after a pause or 29 seconds. Native audio first transcribes the actual recording and gathers any clear sound
+observations, then a separate local text pass compares the reading with the passage; the Whisper fallback explicitly
+provides transcript comparison only. Neither path claims calibrated pronunciation
+scores. Microphone recordings remain in memory and are not saved. Feedback and
+heard words are retained as text. Stop/change sections or leave Story Time to
+release the microphone; backgrounding the page pauses it as well.
+
+The bundled text is **Franco Perini's 2016 translation**, credited to Italian Wikisource
+under **CC BY-SA 3.0**, with the linked Wikimedia permission record. It may differ
+from another printed Italian edition. The book resource has a separate license
+from this MIT application; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+Images and dedication are omitted. `scripts/import_prince_source.py` is an explicit
+online maintenance command that refreshes the 27 attributed chapter texts.
+`scripts/prepare_story_questions.py` prepares missing comprehension questions with
+the installed local model. Questions are saved with passage hashes, so a different
+imported edition does not inherit questions tied to the bundled wording.
+
+Human narration uses a separate reader; the selected teacher handles explanations,
+discussion and questions. **Ask your teacher** pauses the narrator without losing
+the playback position. Ask by typing or speaking in Italian, French or English,
+or select a phrase to translate/explain it; **Resume** continues the same recording.
+Teacher speech stops when narration resumes. Every section/chapter question has a
+listen button; when automatic speech is enabled, the teacher asks the first section
+question after the narration finishes. Automatic transcripts, when imported, are
+explicitly labeled.
+
+[Giuseppe Di Grande offers his own complete 27-chapter Italian narration](https://www.digrande.it/it/Blogs/audiobooks/antoine-de-saint-exupery-il-piccolo-principe-audiolibro-completo).
+Its wording differs from the bundled Perini translation, so a recorded edition
+needs its matching text, word timings and fresh questions. Downloaded originals,
+reference text, documented wording adjustments and prepared clips stay under
+ignored `data/story/`; they are not bundled with this application's source.
+The locally prepared Di Grande edition uses the **Nini Bompiani Bregoli**
+translation, with documented adjustments where the recording differs.
+To add an individual matching recording, open **Add a recording for this section**.
+Import MP3/WAV excerpts up to 15 MB and three minutes.
+Optional JSON word timings use `{text, index, start, end}`, with zero-based word
+indices and seconds; otherwise the local aligner attempts matching. The imported
+recording is retained locally. Choose **Teacher voice** to return to synthesis.
+
+For a complete prepared recording, first retain matching MP3 chapters locally as
+`chapter01.mp3` through `chapterNN.mp3`. The resumable local transcription command
+preserves full recognition evidence and checks hashes before reusing a chapter:
+
+```bash
+python3 scripts/transcribe_story_recording.py INPUT_MP3_DIRECTORY EDITION --workers 3
+```
+
+The default is 27 chapters for Little Prince; use `--chapters N` for another edition.
+Audio episodes must first be mapped to the matching text chapters. The tool does
+not assume that an audiobook's episode boundaries are the book's chapter boundaries.
+
+`scripts/prepare_story_recording.py EDITION`
+builds `book.json` and clips from checked reference text and retained chapter word
+timings. It partitions every original audio sample once, and stops on uncertain
+section boundaries. The edition directory also needs `canonical-text.json` and
+`corrections.json`, including the reference hash and review status. Run preparation
+once to write `book.json`; a pending report and exit code 1 are expected until
+review and question generation are complete. Then prepare matching questions:
+
+```bash
+python3 scripts/prepare_story_questions.py --source EDITION/book.json --output EDITION/questions.json
+python3 scripts/prepare_story_recording.py EDITION
+python3 scripts/import_story_recording.py EDITION/manifest.json --verify-only
+```
+
+Only a fully reviewed complete edition with all matching questions produces a
+final manifest. With the app stopped, `--all-profiles --install` activates it.
+Installation backs up each profile's database and resolved original chapters under
+`data/story/backups/` before replacing that edition's progress. Reinstalling the
+identical edition, or improving its audio/timing without changing lesson text and
+questions, preserves subsequent progress and discussions. A focused recognition
+retry can be recorded in `timing-supplements.json`; preparation verifies the exact
+section audio and reference text before using its measured word spans. Prepared audio
+is shared across profiles; their selected teacher and support language stay intact.
+For another book, `canonical-text.json` includes `book_id`, `edition_id` and
+`recording_source: {title, narrator, url, rights}` alongside `chapters`. The generated
+manifest declares the exact `chapter_count`; installation and backups are scoped
+to that book and preserve the other book's learning records.
+
+**Add an edition** accepts UTF-8 TXT or JSON, a whole book with standalone chapter
+headings in Roman or Arabic numerals, or individual chapter text. Little Prince has
+27 chapters; another imported book uses its own chapter count. JSON accepts
+`{book_id, chapters: [{number: 1, text: "…"}], source: {title, url, rights}}`.
+Replacing existing text requires the explicit replacement checkbox and resets
+that chapter's progress. Imports are validated together before saving.
+
+To prepare a purchased, unencrypted Italian EPUB locally:
+
+```bash
+python3 scripts/import_story_epub.py --book hitchhikers-guide --input /path/to/book.epub --output data/story/editions/hitchhikers-guide/book.json
+python3 scripts/prepare_story_questions.py --source data/story/editions/hitchhikers-guide/book.json --import-output data/story/editions/hitchhikers-guide/library-import.json
+```
+
+Review the converted chapters, then select Hitchhiker and load `library-import.json`
+in **Add an edition**. This includes passage-specific questions bound to the exact
+text. The converter reads EPUB navigation and spine order, refusing encrypted or
+ambiguous books; it does not fetch files or change learner data. Keep ebook files
+and converted copyrighted text under ignored `data/`, outside bundled resources.
+The [single-volume Kobo Italian edition](https://www.kobo.com/it/it/ebook/guida-galattica-per-gli-autostoppisti)
+is listed as EPUB3 DRM-Free, translated by Laura Serra. A separate digital file is
+needed for synchronized digital read-along, while the paper-book lessons need no
+ebook. A human narration by Valerio Aprea
+exists, but the historical official Rai download URLs returned access errors when
+checked on 2026-12-09; no Hitchhiker audiobook was downloaded. A matching locally
+supplied recording can use the preparation pipeline above; local speech works
+from imported text without one.
+
+Story Time text and progress, including references to imported narration, are included
+in **Export all my data**. Back up `data/story/audio/` and `data/story/timings/`
+separately to preserve imported recordings, prepared narration, and word timing. The browser check
+`scripts/browser_story.cjs` uses real isolated storage with deterministic model and
+narration responses; backend behavior is covered in `tests/test_story.py` and
+`tests/test_story_audio.py`. `scripts/browser_story_library.cjs` checks book switching,
+import, isolated learning state, delayed replies, media cleanup and mobile layout.
+`scripts/browser_story_paper.cjs` covers the paper lessons, saved notebook, teacher
+reading breakpoints, profile isolation, and printable lesson records.

@@ -2,17 +2,21 @@ import argparse
 import json
 import mimetypes
 import signal
+import socket
+import ssl
 import subprocess
 import threading
 import time
 import urllib.error
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import urlsplit
+from urllib.parse import urlsplit, parse_qs
 from . import config, engine, network, lessons
 from .curriculum import TOPICS, BY_ID
 from .speech import Speech, transcribe
 from .store import Store
 from .profiles import Profiles
+from .story import StoryLibrary
+from .story_audio import StoryAudio
 
 TURN_LOCK = threading.Lock()
 
@@ -75,6 +79,7 @@ class AppServer(ThreadingHTTPServer):
     allow_reuse_address = True
 
     def __init__(self, address, store=None, shared=None, local_interfaces=(), scheme="http"):
+        self.tls_context = None
         self.shared = shared
         self.store = shared.store if shared else store or Store()
         self.profiles = shared.profiles if shared else Profiles(self.store)
@@ -95,6 +100,51 @@ class AppServer(ThreadingHTTPServer):
             connection.settimeout(20)
         return connection, address
 
+    def process_request_thread(self, request, client_address):
+        if self.tls_context is None:
+            return super().process_request_thread(request, client_address)
+        try:
+            # Peek and handshake in a request thread. An idle phone must never
+            # stall the listener, and a missing "https://" should be recoverable.
+            if request.recv(5, socket.MSG_PEEK).startswith((b"GET ", b"HEAD ")):
+                UpgradeHandler(request, client_address, self)
+            else:
+                request = self.tls_context.wrap_socket(request, server_side=True)
+                self.finish_request(request, client_address)
+        except (OSError, ssl.SSLError):
+            # Browser preconnections and failed trust handshakes are common.
+            pass
+        finally:
+            self.shutdown_request(request)
+
+
+def allowed_hosts(server):
+    hosts = {f"127.0.0.1:{server.server_port}", f"localhost:{server.server_port}"}
+    hosts.update(f"{i.ip}:{server.server_port}" for i in server.local_interfaces)
+    name = network.local_name() if server.local_interfaces else ""
+    if name:
+        hosts.add(f"{name}:{server.server_port}")
+    return hosts
+
+
+class UpgradeHandler(BaseHTTPRequestHandler):
+    """Only redirect plain HTTP accidentally sent to the secure port."""
+    def do_GET(self):
+        host = self.headers.get("Host", "")
+        if (host not in allowed_hosts(self.server)
+                or not network.client_allowed(self.client_address[0], self.server.local_interfaces)
+                or not self.path.startswith("/") or self.path.startswith("//")
+                or any(c in self.path for c in "\r\n")):
+            self.send_error(403)
+            return
+        self.send_response(308)
+        self.send_header("Location", f"https://{host}{self.path}")
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+
+    do_HEAD = do_GET
+
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, fmt, *args):
         # Paths only: no transcripts, recordings or request bodies in logs.
@@ -104,8 +154,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def safe_request(self):
         local_interfaces = self.server.local_interfaces
-        allowed = {f"127.0.0.1:{self.server.server_port}", f"localhost:{self.server.server_port}"}
-        allowed.update(f"{i.ip}:{self.server.server_port}" for i in local_interfaces)
+        allowed = allowed_hosts(self.server)
         host = self.headers.get("Host", "")
         if host not in allowed or not network.client_allowed(self.client_address[0], local_interfaces):
             return False
@@ -136,7 +185,8 @@ class Handler(BaseHTTPRequestHandler):
         if "application/json" not in self.headers.get("Content-Type", ""):
             raise ValueError("Une requête JSON est nécessaire.")
         length = int(self.headers.get("Content-Length", "0"))
-        if not 0 < length <= 1_500_000:
+        limit = 22_000_000 if urlsplit(self.path).path == '/api/story/audio' else 1_500_000
+        if not 0 < length <= limit:
             raise ValueError("La requête est vide ou trop volumineuse.")
         data = json.loads(self.rfile.read(length))
         if not isinstance(data, dict):
@@ -158,8 +208,22 @@ class Handler(BaseHTTPRequestHandler):
                 return self.json({**store.dashboard(), "topics": TOPICS, "profile": profile, "network": self.server.phone, "teachers": config.teacher_catalog(), "teacher_names": config.TEACHER_NAMES})
             if path == "/api/health":
                 return self.json(health(store))
+            if path == '/api/story':
+                return self.json(StoryLibrary(store).catalog())
+            if path == '/api/story/offline':
+                query = parse_qs(urlsplit(self.path).query)
+                return self.json(StoryAudio(store, StoryLibrary(store), self.server.speech).readiness(query.get('book_id', [None])[0]))
+            if path == '/api/story/chapter':
+                query = parse_qs(urlsplit(self.path).query)
+                return self.json(StoryLibrary(store).chapter(query.get('book_id', ['little-prince'])[0],
+                                                           int(query.get('number', ['1'])[0])))
+            if path == '/api/story/notebook':
+                query = parse_qs(urlsplit(self.path).query)
+                return self.json(StoryLibrary(store).notebook(query.get('book_id', ['little-prince'])[0],
+                                                            query.get('chapter', [None])[0]))
             if path == "/api/export":
-                return self.json({**store.export(), "profile": profile})
+                query = parse_qs(urlsplit(self.path).query)
+                return self.json({**store.export(), "profile": profile, "story": StoryLibrary(store).export(query.get('book_id', [None])[0])})
             if path.startswith("/api/sessions/"):
                 return self.json(store.session(path.rsplit("/", 1)[1]))
             if path == "/phone-ca.crt" and self.server.phone["enabled"]:
@@ -169,6 +233,11 @@ class Handler(BaseHTTPRequestHandler):
                 if not __import__("re").fullmatch(r"[a-f0-9]{64}\.wav", filename):
                     return self.json({"error": "Introuvable"}, 404)
                 file = config.DATA / "speech" / filename
+            elif path.startswith('/story-audio/'):
+                filename = path.rsplit('/', 1)[1]
+                if not __import__('re').fullmatch(r'[a-f0-9]{64}\.wav', filename):
+                    return self.json({'error': 'Introuvable'}, 404)
+                file = config.DATA / 'story/audio' / filename
             else:
                 name = "index.html" if path == "/" else path.lstrip("/")
                 file = (config.ROOT / "web" / name).resolve()
@@ -191,6 +260,22 @@ class Handler(BaseHTTPRequestHandler):
             path = urlsplit(self.path).path
             self.profile, self.store = self.server.profiles.resolve(self.headers.get("X-Parliamo-Profile", "default"))
             store = self.store
+            if path.startswith('/api/story/'):
+                library = StoryLibrary(store)
+                if path == '/api/story/progress':
+                    return self.json(library.save_progress(data))
+                if path == '/api/story/speech':
+                    return self.json(StoryAudio(store, library, self.server.speech).speech_for(data))
+                if path == '/api/story/audio':
+                    return self.json(StoryAudio(store, library, self.server.speech).import_audio(data))
+                if path in ('/api/story/import', '/api/story/help'):
+                    if not TURN_LOCK.acquire(blocking=False):
+                        return self.json({'error': 'Le professeur répond déjà / The teacher is busy. Please retry.'}, 409)
+                    try:
+                        return self.json(library.import_book(data) if path.endswith('/import') else library.help(data))
+                    finally:
+                        TURN_LOCK.release()
+                return self.json({'error': 'Introuvable'}, 404)
             if path == "/api/profiles":
                 return self.json(self.server.profiles.create(data.get("name"), data.get("base", "fr")))
             if path == "/api/profiles/rename":
@@ -420,6 +505,9 @@ def refresh_phone(server, secure, local_interfaces, context=None):
     phone = {"enabled": True,
         "urls": [f"https://{i.ip}:{secure.server_port}" for i in local_interfaces],
         "setup_urls": [f"http://{i.ip}:{server.server_port}/phone.html" for i in local_interfaces]}
+    name = network.local_name() if local_interfaces else ""
+    phone["stable_url"] = f"https://{name}:{secure.server_port}" if name else ""
+    phone["stable_setup_url"] = f"http://{name}:{server.server_port}/phone.html" if name else ""
     server.local_interfaces = secure.local_interfaces = local_interfaces
     server.phone = secure.phone = phone
 
@@ -444,7 +532,7 @@ def main():
             secure = AppServer(("0.0.0.0", config.HTTPS_PORT), shared=server, local_interfaces=local_interfaces, scheme="https")
             # Handshake in each request thread, so an idle phone connection
             # cannot stall other clients while the listener accepts sockets.
-            secure.socket = context.wrap_socket(secure.socket, server_side=True, do_handshake_on_connect=False)
+            secure.tls_context = context
             refresh_phone(server, secure, local_interfaces)
             threading.Thread(target=secure.serve_forever, daemon=True).start()
             network_thread = threading.Thread(target=network.watch_interfaces,

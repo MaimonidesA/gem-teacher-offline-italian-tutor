@@ -26,7 +26,7 @@ const paths = {
 const icon = name => `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="${paths[name] || paths.spark}"/></svg>`;
 const flags = {it:'🇮🇹',fr:'🇫🇷',en:'🇬🇧'};
 const names = {it:'italien',fr:'français',en:'anglais'};
-const labels = {learn:'MON PARCOURS',conversation:'CONVERSATION',coffee:'LE SALON CAFÉ',notebook:'MON CARNET',progress:'MES PROGRÈS',settings:'MES PRÉFÉRENCES'};
+const labels = {learn:'MON PARCOURS',conversation:'CONVERSATION',coffee:'LE SALON CAFÉ',story:'LIRE ENSEMBLE',notebook:'MON CARNET',progress:'MES PROGRÈS',settings:'MES PRÉFÉRENCES'};
 const state = {profileId:localStorage.getItem('parliamo-profile')||'default',data:null,health:null,view:'learn',unit:1,session:null,busy:false,controller:null,review:null,search:'',lastRequest:null,handsfree:false,recorder:null,lastResult:null,translating:false};
 let toastTimer;
 function toast(text) { $('#toast').textContent = text; $('#toast').classList.add('visible'); clearTimeout(toastTimer); toastTimer = setTimeout(() => $('#toast').classList.remove('visible'), 4000); }
@@ -71,7 +71,7 @@ async function switchTeacher(id){
   if(state.busy||state.translating)return toast('Attendez la fin de la réponse pour changer de professeur.');
   if(id===state.data.settings.teacher)return;
   const draft=$('#chat-input')?.value, handsfree=state.handsfree;
-  state.busy=true;state.handsfree=false;await stopRecording(false);audioPlayer.stop();
+  state.busy=true;state.handsfree=false;window.StoryTime?.pause();await stopRecording(false);audioPlayer.stop();
   try{
     await api('/api/settings',{teacher:id});await refresh();render();
     if(draft!==undefined&&$('#chat-input'))$('#chat-input').value=draft;
@@ -93,7 +93,7 @@ async function switchProfile(profileId){
   const draft=$('#chat-input')?.value;
   if(state.session&&draft!==undefined)sessionStorage.setItem(draftKey(),draft);
   state.busy=true;state.handsfree=false;
-  await stopRecording(false);audioPlayer.stop();
+  window.StoryTime?.pause();await stopRecording(false);audioPlayer.stop();
   try{
     const data=await api('/api/state',undefined,profileId);
     const session=await savedSession(profileId,data.settings.target);
@@ -106,7 +106,7 @@ async function switchProfile(profileId){
 }
 async function profilesModal(){
   if(state.busy||state.translating)return toast('Attendez la fin de la réponse pour changer de profil.');
-  state.handsfree=false;await stopRecording(false);audioPlayer.stop();if($('#handsfree'))$('#handsfree').checked=false;
+  state.handsfree=false;window.StoryTime?.pause();await stopRecording(false);audioPlayer.stop();if($('#handsfree'))$('#handsfree').checked=false;
   const {profiles}=await api('/api/profiles');
   showModal(`<div class="eyebrow">CHACUN SON PARCOURS</div><h2>Qui apprend aujourd’hui ?</h2><p>Chaque profil garde ses conversations, ses progrès, son carnet et ses préférences.</p>
     <div class="learner-list" aria-label="Profils sur cet ordinateur">${profiles.map(p=>`<button class="learner-choice ${p.id===state.profileId?'selected':''}" data-switch-profile="${esc(p.id)}" ${p.id===state.profileId?'disabled aria-current="true"':''}><span class="profile-avatar" data-verbatim>${esc(Array.from(p.name)[0].toLocaleUpperCase())}</span><strong data-verbatim>${esc(p.name)}</strong><span>${p.id===state.profileId?'Profil actuel':icon('arrow')}</span></button>`).join('')}</div>
@@ -123,10 +123,10 @@ async function profilesModal(){
     catch(error){toast(errorText(error));button.disabled=false;}
   };
 }
-function render() { updateChrome(); ({learn:renderLearn,conversation:renderConversation,coffee:renderCoffee,notebook:renderNotebook,progress:renderProgress,settings:renderSettings}[state.view] || renderLearn)(); }
+function render() { updateChrome(); if(state.view!=='story')window.StoryTime?.stop(); ({learn:renderLearn,conversation:renderConversation,coffee:renderCoffee,story:()=>StoryTime.render(),notebook:renderNotebook,progress:renderProgress,settings:renderSettings}[state.view] || renderLearn)(); }
 function setView(view) {
   if (state.busy||state.translating) return toast('Attendez la réponse, ou utilisez Arrêter pour changer de page.');
-  stopRecording(false); audioPlayer.stop(); state.handsfree = false; state.view = labels[view] ? view : 'learn';
+  window.StoryTime?.stop();stopRecording(false); audioPlayer.stop(); state.handsfree = false; state.view = labels[view] ? view : 'learn';
   if (state.view !== 'notebook') state.review = null;
   render(); window.scrollTo({top:0,behavior:'instant'});
 }
@@ -213,7 +213,7 @@ function renderPhonePanel(panel,network){
   const snapshot=JSON.stringify(network);
   if(panel.dataset.network===snapshot)return;
   panel.dataset.network=snapshot;
-  panel.innerHTML=`<h3>Sur mon téléphone</h3><p>Même Wi-Fi, même professeur, mêmes profils.</p>${network?.enabled&&network.urls.length?`<p>Installez une fois le certificat local sur le téléphone pour parler avec Sofia.</p>${network.setup_urls.map(url=>`<a class="phone-link" href="${esc(url)}" target="_blank" rel="noreferrer" data-verbatim>${esc(url)}</a>`).join('')}<small>Adresse pour les conversations avec le microphone :</small>${network.urls.map(url=>`<a class="phone-link" href="${esc(url)}" target="_blank" rel="noreferrer" data-verbatim>${esc(url)}</a>`).join('')}<p>Un seul modèle est partagé. Les appareils de ce Wi-Fi peuvent accéder aux profils.</p>`:network?.enabled?'<p>Partage activé. Connectez l’ordinateur au Wi-Fi : l’adresse apparaîtra automatiquement en quelques secondes.</p>':'<p>Sur l’ordinateur, arrêtez le service puis lancez <code>./start_teacher.sh --lan</code> pour activer le partage Wi-Fi.</p>'}`;
+  panel.innerHTML=`<h3>Sur mon téléphone</h3><p>Même Wi-Fi, même professeur, mêmes profils.</p>${network?.enabled&&network.urls.length?`<p>Installez une fois le certificat local sur le téléphone pour parler avec Sofia.</p>${[network.stable_setup_url,...network.setup_urls].filter(Boolean).map(url=>`<a class="phone-link" href="${esc(url)}" target="_blank" rel="noreferrer" data-verbatim>${esc(url)}</a>`).join('')}<small>Adresse pour les conversations avec le microphone :</small>${[network.stable_url,...network.urls].filter(Boolean).map(url=>`<a class="phone-link" href="${esc(url)}" target="_blank" rel="noreferrer" data-verbatim>${esc(url)}</a>`).join('')}<p>Gardez Gem Teacher ouvert sur l’ordinateur et celui-ci éveillé. L’adresse <strong>.local</strong> reste la même après un changement de routeur. Si elle ne fonctionne pas, utilisez l’adresse chiffrée actuelle ci-dessus. Évitez le Wi-Fi invité.</p><p>Un seul modèle est partagé. Les appareils de ce Wi-Fi peuvent accéder aux profils.</p>`:network?.enabled?'<p>Partage activé. Connectez l’ordinateur au Wi-Fi : l’adresse apparaîtra automatiquement en quelques secondes.</p>':'<p>Sur l’ordinateur, arrêtez le service puis lancez <code>./start_teacher.sh --lan</code> pour activer le partage Wi-Fi.</p>'}`;
 }
 async function updatePhonePanel(panel){
   if(!panel.isConnected)return;
@@ -262,7 +262,7 @@ async function startCoffee(subject='') {
   if(state.busy||state.translating)return;
   state.busy=true;
   try {
-    await stopRecording(false);audioPlayer.stop();state.handsfree=false;
+    window.StoryTime?.pause();await stopRecording(false);audioPlayer.stop();state.handsfree=false;
     state.session=await api('/api/sessions',{mode:'coffee',subject});
     localStorage.setItem(sessionKey(),state.session.id);state.view='coffee';render();
   } finally {state.busy=false;}
@@ -365,7 +365,7 @@ async function resumeLesson(id) {
 }
 async function sendTurn(action,text='',audio=null) {
   if(state.busy||state.translating||!state.session)return;
-  await stopRecording(false);audioPlayer.stop();busyUI(true);
+  window.StoryTime?.pause();await stopRecording(false);audioPlayer.stop();busyUI(true);
   state.lastRequest={action,text,audio};const controller=new AbortController();state.controller=controller;
   const live=$('#live-response');let segments=[],userNode=null,done=false;
   if(!['start','continue'].includes(action)){userNode=document.createElement('div');userNode.innerHTML=`<article class="message user"><div class="message-label">${action==='topic'?'NOUVEAU SUJET':'VOUS'}</div><div class="bubble">${esc(audio?'Message vocal…':text||({english:'Help in English',simplify:'Plus simple, s’il vous plaît',hint:'Un petit indice'}[action]))}</div></article>`;live.before(userNode);}
@@ -404,7 +404,7 @@ async function finishLesson() {
   if(state.busy||state.translating)return;
   if(state.session.finished)return openLessonRecap(state.session.id);
   busyUI(true);state.handsfree=false;if($('#handsfree'))$('#handsfree').checked=false;
-  await stopRecording(false);audioPlayer.stop();
+  window.StoryTime?.pause();await stopRecording(false);audioPlayer.stop();
   let summary;
   if($('#turn-status'))$('#turn-status').textContent=lessonCopy('Préparation du résumé de la leçon…','Preparing the lesson summary…');
   try {state.session=await api('/api/finish',{session_id:state.session.id});if(state.session.summary_created)summary=state.session.lesson.teacher_summary;await refresh();render();}
@@ -414,7 +414,7 @@ async function finishLesson() {
 }
 async function playTranslation(button) {
   if(state.busy||state.translating)return toast('Un instant, Sofia termine sa réponse.');
-  state.translating=true;busyUI(true);await stopRecording(false);audioPlayer.stop();
+  state.translating=true;busyUI(true);window.StoryTime?.pause();await stopRecording(false);audioPlayer.stop();
   const generation=audioPlayer.generation;
   const label=button.textContent;button.disabled=true;button.textContent='Traduction…';
   try {
@@ -529,7 +529,7 @@ document.addEventListener('click',async event=>{
     if(button.dataset.teacherSelect)return await switchTeacher(button.dataset.teacherSelect);
     if(button.dataset.teacherPreview){
       if(state.busy||state.translating)return;
-      await stopRecording(false);audioPlayer.stop();
+      window.StoryTime?.pause();await stopRecording(false);audioPlayer.stop();
       audioPlayer.enqueue({text:'Buongiorno! Vorrei un caffè, per favore. Puoi parlare più lentamente?',language:'it',teacher:button.dataset.teacherPreview});return;
     }
     if(button.dataset.view){event.preventDefault();return setView(button.dataset.view);}
@@ -542,9 +542,9 @@ document.addEventListener('click',async event=>{
     if(button.id==='mic-button'){if(state.recorder)return await stopRecording(true);return await startRecording(false);}
     if(button.dataset.translation)return await playTranslation(button);
     if(button.dataset.explanation)return await playExplanation(button);
-    if(button.dataset.segmentPlay){if(state.busy||state.translating)return;const m=state.session.messages.find(m=>m.id===button.dataset.segmentPlay);await stopRecording(false);audioPlayer.stop();audioPlayer.enqueue({...m.payload.segments[Number(button.dataset.index)],teacher:button.dataset.voice||replayTeacher(m.payload.teacher||'sofia'),slow:button.dataset.slow==='true'});return;}
-    if(button.dataset.correction){if(state.busy||state.translating)return;const m=state.session.messages.find(m=>m.id===button.dataset.correction);await stopRecording(false);audioPlayer.stop();audioPlayer.enqueue({language:state.session.target,text:m.payload.assessment.corrected,teacher:button.dataset.voice||replayTeacher(m.payload.teacher||'sofia'),slow:button.dataset.slow==='true'});return;}
-    if(button.dataset.replay){if(state.busy||state.translating)return;const m=state.session.messages.find(m=>m.id===button.dataset.replay);await stopRecording(false);audioPlayer.stop();for(const s of m.payload.segments)if(shouldSpeak(s,m.payload.action))audioPlayer.enqueue({...s,teacher:replayTeacher(m.payload.teacher||'sofia')});return;}
+    if(button.dataset.segmentPlay){if(state.busy||state.translating)return;const m=state.session.messages.find(m=>m.id===button.dataset.segmentPlay);window.StoryTime?.pause();await stopRecording(false);audioPlayer.stop();audioPlayer.enqueue({...m.payload.segments[Number(button.dataset.index)],teacher:button.dataset.voice||replayTeacher(m.payload.teacher||'sofia'),slow:button.dataset.slow==='true'});return;}
+    if(button.dataset.correction){if(state.busy||state.translating)return;const m=state.session.messages.find(m=>m.id===button.dataset.correction);window.StoryTime?.pause();await stopRecording(false);audioPlayer.stop();audioPlayer.enqueue({language:state.session.target,text:m.payload.assessment.corrected,teacher:button.dataset.voice||replayTeacher(m.payload.teacher||'sofia'),slow:button.dataset.slow==='true'});return;}
+    if(button.dataset.replay){if(state.busy||state.translating)return;const m=state.session.messages.find(m=>m.id===button.dataset.replay);window.StoryTime?.pause();await stopRecording(false);audioPlayer.stop();for(const s of m.payload.segments)if(shouldSpeak(s,m.payload.action))audioPlayer.enqueue({...s,teacher:replayTeacher(m.payload.teacher||'sofia')});return;}
     if(button.dataset.saveMessage){const m=state.session.messages.find(m=>m.id===button.dataset.saveMessage);return wordModal({...phraseForBase(m.payload),target:state.session.target});}
     if(button.dataset.feedback){showModal(`<h2>Une idée pour mieux apprendre ?</h2><p>Ce retour sera conservé avec la conversation pour améliorer vos futures leçons.</p><form id="feedback-form"><div class="field"><label for="feedback-note">Votre remarque</label><textarea class="input" id="feedback-note" required maxlength="2000" placeholder="L’explication était trop longue. J’aimerais un autre exemple…"></textarea></div><button class="button" type="submit">Garder ce retour</button></form>`);const mid=button.dataset.feedback;$('#feedback-form').onsubmit=async e=>{e.preventDefault();try{await api('/api/feedback',{session_id:state.session.id,message_id:mid,note:$('#feedback-note').value});$('#modal').close();toast('Votre retour est sauvegardé.');}catch(error){toast(errorText(error));}};return;}
     if(button.dataset.speakBook){const b=state.data.bookmarks.find(b=>b.id===button.dataset.speakBook);audioPlayer.stop();audioPlayer.enqueue({text:b.text,language:b.target});return;}
@@ -567,11 +567,11 @@ document.addEventListener('click',async event=>{
       case 'save-phrase':return wordModal({...phraseForBase(state.lastResult),target:state.session.target});
       case 'coffee-open':return await startCoffee();
       case 'coffee-topic':return coffeeTopicModal();
-      case 'coffee-lobby':if(state.busy||state.translating)return;state.handsfree=false;await stopRecording(false);audioPlayer.stop();state.session=null;await refresh();return renderCoffee();
+      case 'coffee-lobby':if(state.busy||state.translating)return;state.handsfree=false;window.StoryTime?.pause();await stopRecording(false);audioPlayer.stop();state.session=null;await refresh();return renderCoffee();
       case 'finish':return await finishLesson();
       case 'keep-chatting':$('#chat-input')?.focus();return;
-      case 'choose-topic':if(state.busy)return toast('Attendez la réponse ou arrêtez-la.');state.handsfree=false;await stopRecording(false);audioPlayer.stop();state.session=null;return renderConversation();
-      case 'stop-audio':state.handsfree=false;if($('#handsfree'))$('#handsfree').checked=false;await stopRecording(false);audioPlayer.stop();state.controller?.abort();return;
+      case 'choose-topic':if(state.busy)return toast('Attendez la réponse ou arrêtez-la.');state.handsfree=false;window.StoryTime?.pause();await stopRecording(false);audioPlayer.stop();state.session=null;return renderConversation();
+      case 'stop-audio':state.handsfree=false;if($('#handsfree'))$('#handsfree').checked=false;window.StoryTime?.pause();await stopRecording(false);audioPlayer.stop();state.controller?.abort();return;
       case 'retry':{const r=state.lastRequest;if(r)return await sendTurn(r.action,r.text,r.audio);return;}
       case 'back-to-path':$('#modal').close();return setView('learn');
     }
@@ -582,7 +582,7 @@ $('#support-language').addEventListener('change',async event=>{
   if(state.busy||state.translating){updateChrome();return;}
   const draft=$('#chat-input')?.value,wasHandsfree=state.handsfree;
   state.busy=true;$('#support-language').disabled=true;$('#target-language').disabled=true;
-  state.handsfree=false;await stopRecording(false);audioPlayer.stop();
+  state.handsfree=false;window.StoryTime?.pause();await stopRecording(false);audioPlayer.stop();
   try {
     await api('/api/settings',{base});await refresh();
     if(state.session)state.session=await api('/api/sessions/'+encodeURIComponent(state.session.id));
@@ -592,10 +592,10 @@ $('#support-language').addEventListener('change',async event=>{
   } catch(error){toast(errorText(error));updateChrome();}
   finally {state.busy=false;$('#support-language').disabled=false;$('#target-language').disabled=false;if(state.handsfree)maybeListen();}
 });
-$('#target-language').addEventListener('change',async event=>{try{state.handsfree=false;await stopRecording(false);audioPlayer.stop();await api('/api/settings',{target:event.target.value});state.session=null;state.lastResult=null;state.review=null;state.search='';await refresh();render();toast(`Votre parcours en ${names[event.target.value]} est prêt.`);}catch(error){toast(errorText(error));updateChrome();}});
+$('#target-language').addEventListener('change',async event=>{try{state.handsfree=false;window.StoryTime?.pause();await stopRecording(false);audioPlayer.stop();await api('/api/settings',{target:event.target.value});state.session=null;state.lastResult=null;state.review=null;state.search='';await refresh();render();toast(`Votre parcours en ${names[event.target.value]} est prêt.`);}catch(error){toast(errorText(error));updateChrome();}});
 $('#modal').addEventListener('click',event=>{if(event.target===$('#modal'))$('#modal').close();});
-window.addEventListener('pagehide',()=>{state.handsfree=false;stopRecording(false);audioPlayer.stop();state.controller?.abort();});
-document.addEventListener('visibilitychange',()=>{if(document.hidden){state.handsfree=false;stopRecording(false);if($('#handsfree'))$('#handsfree').checked=false;}});
+window.addEventListener('pagehide',()=>{window.StoryTime?.stop();state.handsfree=false;stopRecording(false);audioPlayer.stop();state.controller?.abort();});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){window.StoryTime?.pause();state.handsfree=false;stopRecording(false);if($('#handsfree'))$('#handsfree').checked=false;}});
 async function init(){
   $$('[data-icon]').forEach(el=>el.innerHTML=icon(el.dataset.icon));
   try{

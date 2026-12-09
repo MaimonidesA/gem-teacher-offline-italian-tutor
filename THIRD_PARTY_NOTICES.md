@@ -59,3 +59,63 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+# Story Time: Il piccolo principe
+
+`resources/story/little-prince.json` contains the Italian translation by **Franco
+Perini (2016)** of Antoine de Saint-Exupéry's *Le Petit Prince*, obtained from
+[Italian Wikisource](https://it.wikisource.org/wiki/Il_piccolo_principe).
+The [edition's permission record](https://it.wikisource.org/wiki/Discussione:Il_piccolo_principe)
+identifies **CC BY-SA 3.0**, with Wikimedia VRTS permission ticket
+2016111410012419. [License and legal code](https://creativecommons.org/licenses/by-sa/3.0/).
+Credit also belongs to the Wikisource contributors listed in each linked chapter's
+history. The JSON preserves source URLs, revision identifiers where supplied,
+and checksums. The source refresh script is an explicit online maintenance tool.
+
+Changes: chapter paragraphs were extracted as plain text; dedication, artwork,
+site navigation and fonts are omitted. The app divides the text into short
+learning sections. This text and adaptations of it retain CC BY-SA 3.0;
+they are **not covered by the application's MIT license**. Original-work rights
+vary by jurisdiction; the translation's license does not remove those rights.
+Locally synthesized narration is derived from this credited text and uses the
+separately attributed Piper voices below. No human audiobook is bundled.
+
+Edisco provides [chapter audio downloads](https://www.edisco.it/i-coriandoli/configurazione/il-piccolo-principe/audiolibro/)
+for its own edition. Its text/recording permissions and correspondence with the
+Perini translation have not been established here, so those recordings are not
+downloaded or redistributed by the application. Users can import matching
+authorized section recordings locally.
+
+The separately downloaded local edition under `data/story/downloads/digrande/`
+comes from [Giuseppe Di Grande's audiobook page](https://www.digrande.it/it/Blogs/audiobooks/antoine-de-saint-exupery-il-piccolo-principe-audiolibro-completo).
+The archive's README credits Giuseppe Di Grande for voice, interpretation and
+postproduction. Its original 27 MP3 chapters and download metadata are retained.
+The corresponding local reference PDF credits **Nini Bompiani Bregoli** as
+translator and was obtained from
+[Ferdinando Pellegrino's public book resource](https://www.ferdinandopellegrino.com/images/piccolo-principe/Il-piccolo-principe.pdf).
+This personal imported edition is separate from the bundled Perini resource:
+neither the application's MIT license nor that translation's CC BY-SA license
+applies to it. Original files, references, documented recording variants and
+prepared excerpts remain in ignored local data, outside the distributed source.
+
+# Story Time: Guida galattica per gli autostoppisti
+
+The library includes original paper-book teaching materials for all 35 chapters
+of Douglas Adams's first Hitchhiker novel in
+`resources/story/hitchhikers-guide-paper.json`. Its short context notes and questions
+are independently written; per-chapter references identify the sources used to check
+events and chapter boundaries. The teaching materials are not the novel's text or
+an abridged translation, and readers use their own Italian paper copy. Original
+lesson content is part of this MIT application; the novel and linked third-party
+sources retain their own rights.
+
+No novel text, cover art or recording of this work is bundled. Users may supply their own
+digital edition for synchronized read-along; converted EPUB text and imported audio remain
+under ignored `data/story/`. These materials retain their own copyright and are
+not licensed under this application's MIT license.
+
+The [Kobo single-volume Italian ebook](https://www.kobo.com/it/it/ebook/guida-galattica-per-gli-autostoppisti)
+credits Laura Serra's translation, Mondadori, ISBN 9788852022562, and is listed as
+EPUB3 DRM-Free. A listing is not a copy of the book: the application does not
+download purchased content or bypass DRM. Historical Rai metadata identifies a
+Valerio Aprea narration, but its official audio URLs were inaccessible during the
+2026-12-09 check. No such recording is included or claimed to be available offline.

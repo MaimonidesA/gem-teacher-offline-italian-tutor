@@ -176,6 +176,29 @@ class NetworkTest(StoreCase):
         subprocess.run(["openssl", "verify", "-CAfile", str(folder / "phone-ca.crt"), "-verify_ip", "192.168.1.6", str(folder / "server.crt")], check=True, capture_output=True)
         ssl.create_default_context(cafile=str(folder / "phone-ca.crt"))
 
+    def test_stable_local_name_is_validated_and_keeps_existing_ca(self):
+        import subprocess
+        network.local_name.cache_clear()
+        try:
+            with patch.object(network.subprocess, "check_output", return_value=b's "teacher-2.local"\n'):
+                self.assertEqual(network.local_name(), "teacher-2.local")
+            network.local_name.cache_clear()
+            with patch.object(network.subprocess, "check_output", return_value=b's "unsafe.example.com"\n'):
+                self.assertEqual(network.local_name(), "")
+        finally:
+            network.local_name.cache_clear()
+        interface = ipaddress.ip_interface("192.168.1.5/24")
+        with patch.object(network, "local_name", return_value=""):
+            network.prepare_tls([interface])
+        folder = config.DATA / "tls"
+        ca = (folder / "phone-ca.crt").read_bytes()
+        with patch.object(network, "local_name", return_value="teacher-2.local"):
+            network.prepare_tls([interface])
+        self.assertEqual((folder / "phone-ca.crt").read_bytes(), ca)
+        subprocess.run(["openssl", "verify", "-CAfile", str(folder / "phone-ca.crt"),
+                        "-verify_hostname", "teacher-2.local", str(folder / "server.crt")],
+                       check=True, capture_output=True)
+
 class ProfilesTest(StoreCase):
     def test_existing_history_is_preserved_and_new_profiles_are_independent(self):
         sid = self.store.new_session("hello")["id"]
@@ -443,6 +466,41 @@ class HTTPTest(StoreCase):
         request = urllib.request.Request(self.base + path, json.dumps(data).encode() if data is not None else None,
             headers={"Content-Type": "application/json", **(headers or {})})
         return self.opener.open(request)
+    def test_secure_port_redirects_plain_http_and_still_serves_verified_tls(self):
+        import http.client, socket, ssl
+        with patch.object(network, "local_name", return_value="teacher.local"):
+            context = network.prepare_tls([])
+            secure = AppServer(("127.0.0.1", 0), shared=self.server, scheme="https")
+            secure.tls_context = context
+            thread = threading.Thread(target=secure.serve_forever, daemon=True)
+            thread.start()
+            idle = socket.create_connection(secure.server_address, timeout=2)
+            try:
+                refresh_phone(self.server, secure, [ipaddress.ip_interface("192.168.1.5/24")])
+                self.assertEqual(secure.phone["stable_url"], f"https://teacher.local:{secure.server_port}")
+                client = http.client.HTTPConnection(*secure.server_address, timeout=2)
+                client.request("GET", "/phone.html", headers={"Host": f"teacher.local:{secure.server_port}"})
+                response = client.getresponse()
+                self.assertEqual(response.status, 308)
+                self.assertEqual(response.getheader("Location"), f"https://teacher.local:{secure.server_port}/phone.html")
+                self.assertEqual(response.read(), b"")
+                client.close()
+                client = http.client.HTTPConnection(*secure.server_address, timeout=2)
+                client.request("GET", "/", headers={"Host": "evil.example"})
+                self.assertEqual(client.getresponse().status, 403)
+                client.close()
+                verified = ssl.create_default_context(cafile=str(config.DATA / "tls/phone-ca.crt"))
+                with socket.create_connection(secure.server_address, timeout=2) as raw:
+                    with verified.wrap_socket(raw, server_hostname="teacher.local") as conn:
+                        conn.sendall(f"GET /api/network HTTP/1.0\r\nHost: teacher.local:{secure.server_port}\r\n\r\n".encode())
+                        response = http.client.HTTPResponse(conn)
+                        response.begin()
+                        self.assertEqual(response.status, 200)
+                        self.assertEqual(json.load(response), secure.phone)
+            finally:
+                idle.close()
+                secure.shutdown(); secure.server_close(); thread.join()
+
     def test_static_and_state_are_served(self):
         with self.call("/") as response:
             self.assertIn(b"Parliamo", response.read())
@@ -489,7 +547,8 @@ class HTTPTest(StoreCase):
             refresh_phone(self.server, secure, [], context)
             self.assertEqual(secure.local_interfaces, ())
             with self.call("/api/network") as response:
-                self.assertEqual(json.load(response), {"enabled": True, "urls": [], "setup_urls": []})
+                self.assertEqual(json.load(response), {"enabled": True, "urls": [], "setup_urls": [],
+                                                      "stable_url": "", "stable_setup_url": ""})
             with self.assertRaises(urllib.error.HTTPError):
                 self.call("/", headers={"Host": f"{second.ip}:{self.server.server_port}"})
         finally:

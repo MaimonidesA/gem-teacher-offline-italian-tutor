@@ -1,0 +1,327 @@
+/* Offline Story Time. Audio and drafts are stopped/scoped when leaving a profile. */
+'use strict';
+(() => {
+  const DEFAULT_BOOK='little-prince',drafts=new Map(),lastChapter=new Map(),lastBook=new Map(),importDrafts=new Map();
+  let root=null,m=null,profile=null,generation=0,chapterTicket=0,speechTicket=0,teacherTicket=0,narrationTicket=0,offlineTimer=0,printDialog=null;
+  let player=null,timings=[],frame=0,wordIndex=-1,recorder=null,handlers=null,saveQueue=Promise.resolve();
+  const copy={
+    editionNote:['Ces leçons suivent les 35 chapitres du premier roman. Vérifiez le numéro dans votre édition italienne.','These lessons follow the first novel’s 35 numbered chapters. Check the numbering in your Italian edition.'],notebookNote:['Repères de lecture originaux, à utiliser avec votre propre exemplaire.','Original learning notes to read alongside your own copy.'],paper:['Livre papier','Paper book'],paperReady:['chapitres avec guide de lecture','chapters with a reading guide'],paperTitle:['Lisez dans votre livre papier','Read from your paper book'],paperIntro:['Ouvrez ce chapitre dans votre édition italienne. Faites une pause ici quand vous voulez lire à voix haute, poser une question ou garder une note.','Open this chapter in your Italian edition. Pause here whenever you want to read aloud, ask a question or keep a note.'],beforeReading:['Avant de lire','Before you read'],afterReading:['Après la lecture · repères du chapitre','After reading · chapter notes'],lessonNotes:['Repères et exercices préparés pour cette leçon.','Notes and exercises prepared for this lesson.'],languageFocus:['Un point de langue à observer','Language to notice'],paperReadHint:['Choisissez une ou deux phrases dans votre livre. Lisez-les, puis faites une pause pour écouter le retour du professeur et une question.','Choose a sentence or two from your book. Read them, then pause for your teacher’s feedback and a question.'],paperRecordNote:['Maximum 29 secondes. Le professeur s’appuie sur ce qu’il entend ; une transcription seule ne permet pas de confirmer la prononciation.','Up to 29 seconds. Your teacher uses what they hear; a transcript alone cannot confirm pronunciation.'],paperAskHint:['Posez votre question sur le chapitre, le sens d’un mot ou la façon de le prononcer. Vous pouvez aussi lire une courte phrase à votre professeur.','Ask about the chapter, a word’s meaning or how to pronounce it. You can also read a short sentence to your teacher.'],notes:['Mes notes de lecture','My reading notes'],notesHint:['Mots nouveaux, exemples, idées et questions à garder avec votre livre.','New words, examples, ideas and questions to keep with your book.'],saveNotes:['Enregistrer mes réponses et notes','Save my answers and notes'],savedNotes:['Réponses et notes enregistrées sur cet ordinateur.','Answers and notes saved on this computer.'],unsavedNotes:['Modifications à enregistrer.','Changes to save.'],savingNotes:['Enregistrement…','Saving…'],history:['Nos échanges sur ce chapitre','Our chapter conversation'],learner:['Vous','You'],notebookChapter:['Carnet de ce chapitre','Chapter notebook'],notebookBook:['Carnet du livre','Book notebook'],notebook:['Carnet de lecture','Reading notebook'],print:['Imprimer / enregistrer en PDF','Print / save as PDF'],printHint:['Imprimez ces pages pour les garder dans votre livre, ou choisissez « Enregistrer en PDF ».','Print these pages to keep in your book, or choose “Save as PDF”.'],notebookBlank:['Mes réponses et notes','My answers and notes'],lessonSources:['Références de préparation','Lesson references'],
+    title:['Lire ensemble','Story Time'],intro:['Une histoire en italien, une section à la fois.','An Italian story, one section at a time.'],
+    library:['La bibliothèque','Your library'],chooseBook:['Choisir un livre','Choose a book'],textNeeded:['Texte à ajouter','Add text to begin'],chaptersReady:['chapitres prêts','chapters ready'],emptyHint:['Ajoutez votre édition italienne pour préparer les chapitres, écouter, traduire et discuter avec le professeur.','Add your Italian edition to prepare chapters, listen, translate and discuss with your teacher.'],importFor:['Importer pour','Import into'],single:['Un chapitre','One chapter'],chapterNumber:['Numéro du chapitre','Chapter number'],headings:['Le livre entier accepte des titres de chapitres en chiffres arabes ou romains, ou un fichier JSON avec une liste de chapitres.','A whole book can use Arabic or Roman chapter headings, or a JSON file containing a chapter list.'],
+    chapters:['Les chapitres','Chapters'],chapter:['Chapitre','Chapter'],section:['Section','Section'],ready:['À lire','Ready to read'],done:['Terminé','Completed'],
+    loading:['Ouverture du livre…','Opening your book…'],retry:['Réessayer','Try again'],import:['Ajouter une édition','Add an edition'],
+    importTitle:['Importer un texte italien','Import Italian text'],whole:['Livre entier','Whole book'],text:['Texte italien','Italian text'],
+    source:['Source du texte','Text source'],rights:['Licence ou autorisation','License or permission'],replace:['Remplacer ces chapitres et réinitialiser leur progression','Replace these chapters and reset their progress'],
+    load:['Importer','Import'],missing:['Ajoutez le texte de ce chapitre pour commencer.','Add this chapter’s text to begin.'],support:['Langue d’aide','Help language'],
+    listen:['Écouter','Listen'],pause:['Pause','Pause'],resume:['Reprendre','Resume'],repeat:['Réécouter','Listen again'],slow:['Lecture lente','Read slowly'],
+    preparing:['Préparation de la voix et du suivi des mots…','Preparing narration and word timing…'],
+    offlineReady:['Audio prêt hors connexion','Audio ready offline'],offlineLocal:['Lecture avec la voix locale','Reading with the local voice'],
+    offlineAudio:['enregistrements conservés sur cet ordinateur','recordings stored on this computer'],offlineTiming:['sections avec suivi des mots','sections with word timing'],
+    auto:['Narrateur enregistré, sinon voix locale','Recorded narrator, otherwise local voice'],teacherVoice:['Voix du professeur','Teacher voice'],narration:['Narration','Narration'],
+    narrator:['Narrateur','Narrator'],localNarrator:['Voix locale','Local voice'],
+    automaticTranscript:['Transcription automatique de l’enregistrement : certains mots peuvent être inexacts.','Automatic transcript of the recording: some words may be inaccurate.'],
+    askTeacher:['Une question au professeur','Ask your teacher'],askHint:['Le narrateur attend ici. Demandez le sens d’un mot, une prononciation ou une explication, puis reprenez la lecture au même endroit.','The narrator will wait here. Ask about a word, pronunciation or meaning, then resume reading from the same place.'],
+    askPlaceholder:['Que signifie ce mot ? Comment le prononcer ?','What does this word mean? How do I pronounce it?'],ask:['Demander','Ask'],askAloud:['Poser la question à voix haute','Ask aloud'],stopQuestion:['Terminer la question','Finish question'],
+    aligned:['Suivi automatique des mots reconnus ; quelques mots peuvent ne pas être repérés.','Automatic timing follows recognized words; some words may not be matched.'],
+    untimed:['Audio disponible sans minutage fiable des mots.','Audio available without reliable word timing.'],ended:['Une pause pour comprendre, lire et échanger.','Time to understand, read and discuss.'],
+    translate:['Traduire','Translate'],explain:['Expliquer le passage','Explain the passage'],thinking:['Le professeur prépare sa réponse…','Your teacher is preparing a response…'],
+    yourTurn:['À vous de lire','Your turn to read'],readHint:['Lisez une ou deux phrases. Une pause ouvre le retour du professeur.','Read a sentence or two. Pause for your teacher’s feedback.'],
+    record:['Lire à voix haute','Read aloud'],stopRecord:['Terminer et corriger','Finish and get feedback'],starting:['Ouverture du micro…','Opening the microphone…'],
+    recordNote:['Maximum 29 secondes. Retour vocal si le modèle écoute l’audio ; sinon comparaison de transcription.','Up to 29 seconds. Audio feedback when supported; otherwise transcript comparison.'],
+    heard:['Ce que le professeur a entendu','What your teacher heard'],teacher:['Le professeur','Your teacher'],feedbackListen:['Écouter le retour','Listen to feedback'],
+    checkpoint:['Faisons une pause','Let’s take a moment'],answer:['Votre réponse en italien','Your answer in Italian'],check:['Recevoir un retour','Get feedback'],
+    translateQuestion:['Traduire la question','Translate question'],listenQuestion:['Écouter la question','Listen to the question'],discuss:['Parlons de ce passage','Let’s discuss this passage'],discussionHint:['Une idée, une question, un détail qui vous touche…','An idea, a question, a detail that stays with you…'],send:['En parler','Discuss'],
+    previous:['Précédent','Previous'],next:['Section suivante','Next section'],completeSection:['J’ai terminé cette section','Complete this section'],sectionDone:['Section terminée','Section completed'],
+    finish:['À la fin du chapitre','At the end of the chapter'],finishHint:['Prenons du recul sur notre lecture.','Reflect on what we have read.'],completeChapter:['Terminer le chapitre','Complete chapter'],
+    finishSections:['Terminez les sections avant de valider le chapitre.','Complete every section before finishing the chapter.'],chapterDone:['Chapitre terminé. Bravo pour cette lecture !','Chapter completed. Well done on your reading!'],
+    progress:['sections terminées','sections completed'],saveError:['Progression non enregistrée.','Progress could not be saved.'],save:['Enregistrer à nouveau','Save again'],
+    addAudio:['Ajouter un enregistrement de cette section','Add a recording for this section'],audioHint:['Le texte doit correspondre exactement. WAV ou MP3, 15 Mo et 3 minutes maximum.','Use a matching transcript. WAV or MP3, up to 15 MB and 3 minutes.'],
+    timing:['Repères JSON facultatifs','Optional timing JSON'],timingHint:['Repères de mots : text, index, start et end (secondes).','Word markers: text, index, start and end (seconds).'],audioAdded:['Enregistrement prêt.','Recording ready.'],
+    wrongBook:['Ce fichier correspond à un autre livre. Choisissez le livre indiqué dans le fichier avant de l’importer.','This file belongs to another book. Select the book named in the file before importing it.'],
+    error:['Cette action a échoué. Réessayez.','That action failed. Please try again.'],noText:['Ajoutez du texte.','Add some text.'],noAnswer:['Écrivez votre réponse.','Write an answer.'],
+    noAudio:['Choisissez un audio de 15 Mo maximum.','Choose an audio file of up to 15 MB.'],mic:['Autorisez le microphone dans votre navigateur.','Allow microphone access in your browser.'],noSpeech:['Aucune voix détectée. Réessayez une phrase courte.','No voice detected. Try one short sentence.'],
+    speakAnswer:['Répondre à voix haute','Answer aloud'],speakDiscussion:['Discuter à voix haute','Talk aloud'],close:['Fermer','Close'],read:['Lecture','Reading']
+  };
+  const tr=k=>copy[k]?.[state.data?.settings.base==='en'?1:0]||k;
+  const e=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const live=t=>t===generation&&root&&m&&profile===state.profileId&&state.view==='story';
+  const section=()=>m?.chapter?.sections?.[m.active];
+  const bookKey=()=>`${profile}:${m.bookId}`;
+  const key=(n=m?.chapter?.number)=>`${bookKey()}:${n}`;
+  const stored=(name,fallback)=>{try{return localStorage.getItem('parliamo.story.'+name)||fallback;}catch{return fallback;}};
+  function remember(name,value){try{localStorage.setItem('parliamo.story.'+name,String(value));}catch{/* Memory retains the selection when storage is disabled. */}}
+  const request=(url,data,p=profile)=>api(url,data,p);
+  const button=(action,label,attrs='')=>`<button type="button" data-story="${action}" ${attrs}>${e(label)}</button>`;
+  const busy=k=>m.busy.has(k);
+  function url(value){try{const u=new URL(value);return ['http:','https:'].includes(u.protocol)?u.href:'';}catch{return '';}}
+  function source(s={}){
+    const link=url(s.url),license=url(s.license_url);
+    return `<div class="story-source">${e(tr('source'))}: ${link?`<a href="${e(link)}" target="_blank" rel="noopener noreferrer">${e(s.title)}</a>`:e(s.title||'')}${s.translator?` · ${e(s.translator)}`:''} ${license?` · <a href="${e(license)}" target="_blank" rel="noopener noreferrer">${e(s.rights)}</a>`:e(s.rights||'')}</div>`;
+  }
+  function feedback(result,resultKey){
+    if(!result)return '';
+    return `<div class="story-feedback" data-verbatim>${result.heard?`<small>${e(tr('heard'))}</small><p lang="it">${e(result.heard)}</p>`:''}<small>${e(tr('teacher'))} · ${e(teacherInfo().name)} · ${e((result.language||m.support).toUpperCase())}</small><p lang="${result.language==='en'?'en':'fr'}">${e(result.text)}</p>${button('feedback-play',tr('feedbackListen'),`class="story-text-button" data-result="${e(resultKey)}"`)}</div>`;
+  }
+  function askTeacher(){
+    if(!m.askOpen)return '';
+    const k='ask:'+section().id,recording=recorder?.key===k;
+    return `<section class="story-ask"><h3>${e(tr('askTeacher'))} · ${e(teacherInfo().name)}</h3><p>${e(tr(m.chapter.mode==='paper'?'paperAskHint':'askHint'))}</p><form data-story-form="ask"><label class="story-visually-hidden" for="story-ask">${e(tr('askTeacher'))}</label><textarea id="story-ask" rows="2" maxlength="2500" data-draft="${k}" placeholder="${e(tr('askPlaceholder'))}" required>${e(m.drafts[k]||'')}</textarea><button ${busy(k)||m.recording?'disabled':''}>${e(tr(busy(k)?'thinking':'ask'))}</button></form>${button('ask-record',tr(recording?'stopQuestion':'askAloud'),`${busy(k)||m.recording==='starting'?'disabled':''}`)}${feedback(m.results[k],k)}</section>`;
+  }
+  function narrationLabel(){return m.speechLoading?'preparing':player&&!player.paused?'pause':player&&player.currentTime>0&&!player.ended?'resume':'listen';}
+  function narratorName(){return m.narration&&m.narration!=='imported'?teacherInfo(m.narration).name:m.voice==='teacher'?teacherInfo().name:m.chapter.source?.narrator||tr('localNarrator');}
+  function question(q,scope){
+    const k=`answer:${q.id}`,saved=m.answers[q.id],answer=typeof saved==='string'?saved:saved?.answer||'';
+    const result=m.results[k]||(saved?.feedback?{text:saved.feedback,language:saved.language}:null);
+    return `<article class="story-question"><p class="story-question-prompt" lang="it">${e(q.prompt)}</p>${button('question-play',tr('listenQuestion'),`class="story-text-button" data-question="${e(q.id)}" data-scope="${scope}"`)}${button('question-translation',tr('translateQuestion'),`class="story-text-button" data-question="${e(q.id)}" data-scope="${scope}" ${busy('question:'+q.id)?'disabled':''}`)}${feedback(m.results['question:'+q.id],'question:'+q.id)}<form data-story-form="answer" data-question="${e(q.id)}" data-scope="${scope}"><label>${e(tr('answer'))}<textarea rows="2" lang="it" maxlength="2500" data-draft="${e(k)}" required>${e(m.drafts[k]??answer)}</textarea></label><button ${busy(k)?'disabled':''}>${e(tr(busy(k)?'thinking':'check'))}</button></form>${button('answer-record',tr(recorder?.qid===q.id?'stopRecord':'speakAnswer'),`data-question="${e(q.id)}" ${busy(k)?'disabled':''}`)}${feedback(result,k)}</article>`;
+  }
+  function importer(){
+    const d=m.importDraft;
+    return `<section class="story-card story-import"><div class="story-card-heading"><div><p class="story-eyebrow">${e(tr('importFor'))} · ${e(m.book?.title||'')}</p><h2>${e(tr('importTitle'))}</h2></div>${button('import-toggle',tr('close'))}</div><form data-story-form="import"><label>${e(tr('chapter'))}<select data-field="import-target"><option value="book" ${d.target==='book'?'selected':''}>${e(tr('whole'))}</option><option value="chapter" ${d.target==='chapter'?'selected':''}>${e(tr('single'))}</option></select></label>${d.target==='chapter'?`<label>${e(tr('chapterNumber'))}<input type="number" min="1" max="${m.book?.chapter_limit||1000}" required data-field="import-number" value="${e(d.number)}"></label>`:`<p class="story-import-hint">${e(tr('headings'))}</p>`}<label>TXT / JSON<input type="file" accept=".txt,.json" data-field="text-file"></label><label>${e(tr('text'))}<textarea rows="6" data-field="import-text" maxlength="1000000">${e(d.text)}</textarea></label><div class="story-form-grid"><label>${e(tr('source'))}<input data-field="source-title" value="${e(d.title)}"></label><label>URL<input type="url" data-field="source-url" value="${e(d.url)}"></label></div><label>${e(tr('rights'))}<input data-field="source-rights" value="${e(d.rights)}"></label><label class="story-check"><input type="checkbox" data-field="replace" ${d.replace?'checked':''}>${e(tr('replace'))}</label><button class="story-primary" ${busy('import')?'disabled':''}>${e(tr('load'))}</button></form></section>`;
+  }
+  function offlinePanel(){const o=m.offline;if(m.chapter?.mode==='paper'||m.book?.paper_chapters===m.book?.chapter_count&&m.book?.chapter_count)return '';return o?`<div class="story-offline" role="status"><strong>${e(tr(!o.sections?'textNeeded':o.ready?'offlineReady':'offlineLocal'))}</strong><span>${o.audio_ready} / ${o.sections} ${e(tr('offlineAudio'))}</span><span>${o.timings_ready} / ${o.sections} ${e(tr('offlineTiming'))}</span></div>`:'';}
+  const offlineFinished=()=>m.book?.paper_chapters===m.book?.chapter_count&&m.book?.chapter_count||m.offline&&(!m.offline.sections||(m.offline.ready&&m.offline.timings_checked>=m.offline.sections));
+  async function refreshOffline(token){
+    if(!live(token))return;
+    if(!document.hidden){try{const result=await request(`/api/story/offline?book_id=${encodeURIComponent(m.bookId)}`);if(!live(token))return;m.offline=result;const panel=root.querySelector('.story-offline');if(panel)panel.outerHTML=offlinePanel();else root.querySelector('.story-book-cover')?.insertAdjacentHTML('afterend',offlinePanel());}catch{/* Reading remains available if a status refresh fails. */}}
+    if(live(token)&&!offlineFinished())offlineTimer=setTimeout(()=>void refreshOffline(token),30000);
+  }
+  function bookChooser(){
+    return m.books.length?`<section class="story-books" aria-label="${e(tr('chooseBook'))}"><h2 class="story-visually-hidden">${e(tr('library'))}</h2>${m.books.map(b=>`<button type="button" class="story-book-choice ${b.id===m.bookId?'is-selected':''}" data-story="book" data-book="${e(b.id)}" aria-pressed="${b.id===m.bookId}"><span class="story-book-symbol" aria-hidden="true">${b.id==='hitchhikers-guide'?'◎':'✦'}</span><span><strong>${e(b.title)}</strong><small>${e(b.author)}</small><span class="story-book-readiness">${b.paper_chapters?`${b.paper_chapters} ${e(tr('paperReady'))}${b.ready_chapters>b.paper_chapters?` · ${b.ready_chapters-b.paper_chapters} ${e(tr('chaptersReady'))}`:''}`:b.ready_chapters?`${b.ready_chapters} / ${b.chapter_count} ${e(tr('chaptersReady'))}`:e(tr('textNeeded'))}</span></span></button>`).join('')}</section>`:'';
+  }
+  function library(){
+    const offline=offlinePanel();
+    return `<aside class="story-library story-card"><div class="story-book-cover" data-book="${e(m.bookId)}"><span class="story-cover-star" aria-hidden="true">${m.bookId==='hitchhikers-guide'?'◎':'✦'}</span><span class="story-cover-title">${e(m.book.title)}</span><small>${e(m.book.author)}</small><span class="story-orbit" aria-hidden="true"></span></div>${offline}${m.book.chapters.length?`<h2>${e(tr('chapters'))}</h2><nav class="story-chapter-list" aria-label="${e(tr('chapters'))}">${m.book.chapters.map(c=>`<button type="button" data-story="chapter" data-number="${c.number}" class="story-chapter ${m.selected===c.number?'is-selected':''}" ${m.selected===c.number?'aria-current="page"':''}><span class="story-chapter-number">${c.number}</span><span class="story-chapter-copy"><span>${e(c.title)}</span><small>${e(tr(c.completed?'done':c.mode==='paper'?'paper':c.ready?'ready':'missing'))}</small></span>${c.completed?'✓':''}</button>`).join('')}</nav>`:''}</aside>`;
+  }
+  function passage(text){let n=0;return text.split(/(\s+)/).map(w=>/^\s+$/.test(w)||!w?e(w):`<span class="story-word" data-word="${n++}">${e(w)}</span>`).join('');}
+  function lessonText(value){return Array.isArray(value)?value.join('\n'):typeof value==='string'?value:'';}
+  function languageSelect(){return `<label class="story-language-select">${e(tr('support'))}<select data-field="support"><option value="fr" ${m.support==='fr'?'selected':''}>Français</option><option value="en" ${m.support==='en'?'selected':''}>English</option></select></label>`;}
+  function historyPanel(){
+    const history=m.chapter.history||[];
+    return history.length?`<details class="story-paper-history"><summary>${e(tr('history'))} · ${history.length}</summary>${history.map(item=>`<article class="story-history-item ${item.role==='assistant'?'is-teacher':''}"><small>${e(tr(item.role==='assistant'?'teacher':'learner'))}</small><p>${e(item.content)}</p></article>`).join('')}</details>`:'';
+  }
+  function paperReader(){
+    const c=m.chapter,s=section(),lesson=c.paper_lesson,support=lesson.support?.[m.support];
+    return `<div class="story-reader-column story-paper-column"><section class="story-card story-reader story-paper-reader"><div class="story-reader-heading"><div><p class="story-eyebrow">${e(tr('paper'))} · ${e(tr('chapter'))} ${c.number} · B1+ / B2</p><h2>${e(c.title)}</h2></div>${languageSelect()}</div><div class="story-paper-instruction"><h3>${e(tr('paperTitle'))}</h3><p>${e(tr('paperIntro'))}</p><small>${e(tr('editionNote'))}</small></div><section class="story-paper-before"><h3>${e(tr('beforeReading'))}</h3><p lang="it">${e(lessonText(lesson.pre_read))}</p></section><details class="story-paper-context"><summary>${e(tr('afterReading'))}</summary><small>${e(tr('lessonNotes'))}</small><p lang="it">${e(lessonText(lesson.context))}</p>${support?`<p class="story-paper-support" lang="${e(m.support)}">${e(lessonText(support))}</p>`:''}<h3>${e(tr('languageFocus'))}</h3><p lang="it">${e(lessonText(lesson.language_focus))}</p></details><div class="story-paper-teacher">${button('ask-teacher',tr('askTeacher'))}<span>${e(tr('teacher'))} · ${e(teacherInfo().name)}</span></div>${askTeacher()}<div class="story-read-aloud"><div><h3>${e(tr('yourTurn'))}</h3><p>${e(tr('paperReadHint'))}</p></div>${button('record',tr(m.recording==='starting'?'starting':m.recording?'stopRecord':'record'),`${m.recording==='starting'||busy('read:'+s.id)?'disabled':''} class="${m.recording?'story-recording':''}"`)}<small>${e(tr('paperRecordNote'))}</small>${busy('read:'+s.id)?`<p role="status">${e(tr('thinking'))}</p>`:''}${feedback(m.results['read:'+s.id],'read:'+s.id)}</div></section><section class="story-card story-checkpoint"><p class="story-eyebrow">${e(tr('checkpoint'))}</p>${s.questions.map(q=>question(q,'section')).join('')}<div class="story-discussion"><h3>${e(tr('discuss'))}</h3><form data-story-form="discuss"><label class="story-visually-hidden" for="story-discuss">${e(tr('discuss'))}</label><textarea id="story-discuss" rows="3" maxlength="2500" data-draft="discuss:${s.id}" placeholder="${e(tr('discussionHint'))}" required>${e(m.drafts['discuss:'+s.id]||'')}</textarea><button ${busy('discuss:'+s.id)?'disabled':''}>${e(tr(busy('discuss:'+s.id)?'thinking':'send'))}</button></form>${button('discuss-record',tr(recorder?.action==='discuss'?'stopRecord':'speakDiscussion'),busy('discuss:'+s.id)?'disabled':'')}${feedback(m.results['discuss:'+s.id],'discuss:'+s.id)}</div></section><section class="story-card story-paper-notes"><h2>${e(tr('notes'))}</h2><p>${e(tr('notesHint'))}</p><form data-story-form="notes"><label class="story-visually-hidden" for="story-notes">${e(tr('notes'))}</label><textarea id="story-notes" rows="6" maxlength="12000" data-draft="notes">${e(m.notes)}</textarea><button class="story-primary" ${busy('notes')?'disabled':''}>${e(tr(busy('notes')?'savingNotes':'saveNotes'))}</button><p class="story-notes-status" data-notes-status role="status">${e(m.savedMessage)}</p></form><div class="story-notebook-actions">${button('notebook-chapter',tr('notebookChapter'),busy('notebook')?'disabled':'')}${button('notebook-book',tr('notebookBook'),busy('notebook')?'disabled':'')}</div>${historyPanel()}</section><section class="story-card story-chapter-finish"><p class="story-eyebrow">${e(tr('finish'))}</p>${c.questions.map(q=>question(q,'chapter')).join('')}${m.completed?`<p class="story-success">${e(tr('chapterDone'))}</p>`:button('complete-paper',tr('completeChapter'),'class="story-primary"')}</section></div>`;
+  }
+  function reader(){
+    const c=m.chapter,s=section();
+    if(m.chapterLoading)return `<div class="story-card story-empty" role="status">${e(tr('loading'))}</div>`;
+    if(!c||!s)return `<div class="story-card story-empty"><h2>${e(m.book.title)}</h2><p>${e(m.chapterError||(m.book.chapters.length?tr('missing'):tr('emptyHint')))}</p>${button(m.chapterError?'retry-chapter':'import-toggle',tr(m.chapterError?'retry':'load'),'class="story-primary"')}</div>`;
+    if(c.mode==='paper')return paperReader();
+    const completed=m.completedSections.includes(s.id),all=c.sections.every(x=>m.completedSections.includes(x.id)),last=m.active===c.sections.length-1;
+    return `<div class="story-reader-column"><section class="story-card story-reader"><div class="story-reader-heading"><div><p class="story-eyebrow">${e(tr('chapter'))} ${c.number}</p><h2>${e(c.title)}</h2></div><label class="story-language-select">${e(tr('support'))}<select data-field="support"><option value="fr" ${m.support==='fr'?'selected':''}>Français</option><option value="en" ${m.support==='en'?'selected':''}>English</option></select></label></div><div class="story-progress-label"><span>${e(tr('section'))} ${m.active+1} / ${c.sections.length}</span><span>${m.completedSections.length} / ${c.sections.length} ${e(tr('progress'))}</span></div><progress value="${m.completedSections.length}" max="${c.sections.length}" aria-label="${e(tr('progress'))}"></progress><div class="story-listen-toolbar"><div>${button('play',tr(narrationLabel()),`class="story-primary" ${m.speechLoading||m.recording?'disabled':''}`)} ${button('repeat',tr('repeat'),m.speechLoading||m.recording?'disabled':'')} ${button('ask-teacher',tr('askTeacher'))}</div><label class="story-check"><input type="checkbox" data-field="slow" ${m.slow?'checked':''}>${e(tr('slow'))}</label></div><label class="story-narration">${e(tr('narration'))}<select data-field="voice"><option value="auto" ${m.voice==='auto'?'selected':''}>${e(tr('auto'))}</option><option value="teacher" ${m.voice==='teacher'?'selected':''}>${e(tr('teacherVoice'))}</option></select></label><p class="story-voice-roles">${e(tr('narrator'))}: ${e(narratorName())} · ${e(tr('teacher'))}: ${e(teacherInfo().name)}</p>${c.source?.transcript_kind==='automatic'?`<p class="story-transcript-note">${e(tr('automaticTranscript'))}</p>`:''}<div class="story-passage ${player&&!player.paused?'is-speaking':''}" lang="it" aria-label="${e(tr('read'))}">${passage(s.text)}</div><p class="story-audio-status" role="status">${e(m.audioMessage)}${m.timing?`<br>${e(tr(m.timing==='aligned'?'aligned':'untimed'))}`:''}</p><div class="story-help-buttons">${button('translate',tr('translate')+' · '+m.support.toUpperCase(),busy('translate:'+s.id)?'disabled':'')}${button('explain',tr('explain'),busy('explain:'+s.id)?'disabled':'')}</div>${busy('translate:'+s.id)||busy('explain:'+s.id)?`<p role="status">${e(tr('thinking'))}</p>`:''}${feedback(m.results['translate:'+s.id],'translate:'+s.id)}${feedback(m.results['explain:'+s.id],'explain:'+s.id)}${askTeacher()}<div class="story-read-aloud"><div><h3>${e(tr('yourTurn'))}</h3><p>${e(tr('readHint'))}</p></div>${button('record',tr(m.recording==='starting'?'starting':m.recording?'stopRecord':'record'),`${m.recording==='starting'||busy('read:'+s.id)?'disabled':''} class="${m.recording?'story-recording':''}"`)}<small>${e(tr('recordNote'))}</small>${busy('read:'+s.id)?`<p role="status">${e(tr('thinking'))}</p>`:''}${feedback(m.results['read:'+s.id],'read:'+s.id)}</div><details class="story-audio-import"><summary>${e(tr('addAudio'))}</summary><p>${e(tr('audioHint'))}</p><form data-story-form="audio-import"><input type="file" accept=".wav,.mp3,audio/wav,audio/mpeg" data-field="audio-file" aria-label="${e(tr('addAudio'))}">${m.audioFiles[s.id]?.audio?`<small>${e(m.audioFiles[s.id].audio.name)}</small>`:''}<label>${e(tr('timing'))}<input type="file" accept=".json" data-field="timing-file"></label><small>${e(tr('timingHint'))}</small><button ${busy('upload:'+s.id)?'disabled':''}>${e(tr('load'))}</button></form></details>${source(c.source)}</section><section class="story-card story-checkpoint"><p class="story-eyebrow">${e(tr('checkpoint'))}</p>${s.questions.map(q=>question(q,'section')).join('')}<div class="story-discussion"><h3>${e(tr('discuss'))}</h3><form data-story-form="discuss"><label class="story-visually-hidden" for="story-discuss">${e(tr('discuss'))}</label><textarea id="story-discuss" rows="3" maxlength="2500" data-draft="discuss:${s.id}" placeholder="${e(tr('discussionHint'))}" required>${e(m.drafts['discuss:'+s.id]||'')}</textarea><button ${busy('discuss:'+s.id)?'disabled':''}>${e(tr(busy('discuss:'+s.id)?'thinking':'send'))}</button></form>${button('discuss-record',tr(recorder?.action==='discuss'?'stopRecord':'speakDiscussion'),busy('discuss:'+s.id)?'disabled':'')}${feedback(m.results['discuss:'+s.id],'discuss:'+s.id)}</div><div class="story-section-navigation">${button('previous',tr('previous'),m.active===0?'disabled':'')}${button('complete-section',tr(completed?'sectionDone':'completeSection'),`class="story-primary" ${completed?'disabled':''}`)}${button('next',tr('next'),last?'disabled':'')}</div></section>${last||all?`<section class="story-card story-chapter-finish"><p class="story-eyebrow">${e(tr('finish'))}</p><h2>${e(tr('finishHint'))}</h2>${c.questions.map(q=>question(q,'chapter')).join('')}${m.completed?`<p class="story-success">${e(tr('chapterDone'))}</p>`:`${!all?`<p>${e(tr('finishSections'))}</p>`:''}${button('complete-chapter',tr('completeChapter'),`class="story-primary" ${!all?'disabled':''}`)}`}</section>`:''}</div>`;
+  }
+  function draw(){
+    if(!live(generation))return;
+    root.innerHTML=`<div class="story-root" data-verbatim><header class="story-header"><div><p class="story-eyebrow">LEGGIAMO INSIEME</p><h1>${e(tr('title'))}</h1><p>${e(tr('intro'))}</p></div>${button('import-toggle',tr('import'),'class="story-text-button"')}</header>${m.error?`<div class="story-error" role="alert">${e(m.error)}${!m.book?button('retry',tr('retry')):''}</div>`:''}${m.saveError?`<div class="story-error">${e(tr('saveError'))}${button('save',tr('save'))}</div>`:''}${bookChooser()}${m.importOpen?importer():''}${m.loading?`<div class="story-card story-empty" role="status">${e(tr('loading'))}</div>`:m.book?`<div class="story-layout">${library()}${reader()}</div>`:''}</div>`;
+    wordIndex=-1;highlight();
+  }
+  function stopTeacher(){teacherTicket++;audioPlayer.stop();}
+  function pauseNarration(){
+    speechTicket++;cancelAnimationFrame(frame);
+    player?.pause();if(m)m.speechLoading=false;
+    updateNarration();
+  }
+  function updateNarration(){
+    if(!root||!m)return;
+    const b=root.querySelector('[data-story="play"]');
+    if(b){b.textContent=tr(narrationLabel());b.disabled=!!(m.speechLoading||m.recording);}
+    root.querySelector('.story-passage')?.classList.toggle('is-speaking',!!player&&!player.paused);
+    highlight();
+  }
+  function speakResult(result){if(!result?.text||recorder)return;pauseNarration();stopTeacher();const teacher=state.data.settings.teacher;for(let start=0;start<result.text.length;start+=1500)audioPlayer.enqueue({text:result.text.slice(start,start+1500),language:result.language||m.support,teacher});}
+  function stopAudio(){
+    speechTicket++;teacherTicket++;cancelAnimationFrame(frame);
+    if(player){player.onplay=player.onpause=player.onended=player.onerror=null;player.pause();player.removeAttribute('src');player.load();player=null;}
+    timings=[];wordIndex=-1;
+    if(m){m.speechLoading=false;m.audioMessage='';m.timing='';m.narration='';}
+  }
+  function highlight(){
+    if(!root)return;
+    const index=player&&!player.paused?(timings.find(w=>player.currentTime>=w.start&&player.currentTime<w.end)?.index??-1):-1;
+    if(index!==wordIndex){root.querySelectorAll('.story-word.is-current').forEach(w=>{w.classList.remove('is-current');w.removeAttribute('aria-current');});if(index>=0){const w=root.querySelector(`[data-word="${index}"]`);w?.classList.add('is-current');w?.setAttribute('aria-current','true');}wordIndex=index;}
+    if(player&&!player.paused){cancelAnimationFrame(frame);frame=requestAnimationFrame(highlight);}
+  }
+  async function play(repeat=false){
+    if(!section()||recorder||m.chapter.mode==='paper')return;
+    stopTeacher();
+    if(player){
+      if(repeat)player.currentTime=0;else if(!player.paused){player.pause();draw();return;}
+      const p=player;m.audioMessage='';narrationTicket=teacherTicket;draw();
+      try{await p.play();}catch(error){if(player===p&&error.name!=='AbortError')throw error;}return;
+    }
+    stopAudio();audioPlayer.stop();const token=generation,ticket=speechTicket,c=m.chapter,s=section();
+    m.speechLoading=true;m.error='';draw();
+    try{
+      const r=await request('/api/story/speech',{book_id:m.bookId,chapter:c.number,section_id:s.id,slow:m.slow,voice:m.voice});
+      if(!live(token)||ticket!==speechTicket||m.chapter!==c||section()?.id!==s.id)return;
+      if(!r.url||!/^\/(audio|story-audio)\/[a-f0-9]{64}\.wav$/.test(r.url))throw Error(tr('error'));
+      timings=r.timing==='aligned'&&Array.isArray(r.words)?r.words.filter(w=>Number.isInteger(w.index)&&w.index>=0&&w.index<s.text.split(/\s+/).length&&Number.isFinite(w.start)&&Number.isFinite(w.end)&&w.start>=0&&w.end>w.start):[];
+      m.timing=timings.length?'aligned':'unavailable';m.narration=r.narration||'';player=new Audio(r.url);const p=player;
+      p.playbackRate=r.playback_rate||1;
+      p.onplay=p.onpause=()=>{if(live(token)&&player===p)updateNarration();};
+      p.onended=()=>{if(live(token)&&player===p&&p.ended){m.audioMessage=tr('ended');draw();if(narrationTicket===teacherTicket&&state.data.settings.auto_speak&&s.questions[0])speakResult({text:s.questions[0].prompt,language:'it'});}};
+      p.onerror=()=>{if(live(token)&&player===p){stopAudio();m.error=tr('error');draw();}};
+      m.speechLoading=false;draw();narrationTicket=teacherTicket;await p.play();
+    }catch(error){if(live(token)&&ticket===speechTicket){m.speechLoading=false;m.error=error.message;draw();}}
+  }
+  function saveProgress(){
+    if(!m?.chapter)return Promise.resolve(false);
+    const token=generation,c=m.chapter,p=profile;
+    for(const q of [...c.sections.flatMap(s=>s.questions),...c.questions]){const value=m.drafts['answer:'+q.id];if(value!==undefined){const old=m.answers[q.id];if(value!==(typeof old==='string'?old:old?.answer||''))m.answers[q.id]={answer:value,feedback:'',language:m.support};}}
+    const notes=m.notes,answerDrafts=JSON.stringify(Object.entries(m.drafts).filter(([k])=>k.startsWith('answer:')));
+    const payload={book_id:m.bookId,chapter:c.number,section_id:section()?.id,completed_sections:[...m.completedSections],completed:m.completed,answers:JSON.parse(JSON.stringify(m.answers)),notes};
+    saveQueue=saveQueue.catch(()=>{}).then(async()=>{try{await request('/api/story/progress',payload,p);if(live(token)&&m.chapter===c){m.saveError=false;if(m.notes===notes&&answerDrafts===JSON.stringify(Object.entries(m.drafts).filter(([k])=>k.startsWith('answer:'))))m.savedMessage=tr('savedNotes');if(c.mode==='paper')draw();}return true;}catch(error){if(live(token)&&m.chapter===c){m.saveError=true;m.error=error.message;draw();}return false;}});
+    return saveQueue;
+  }
+  async function loadChapter(n){
+    const token=generation,ticket=++chapterTicket;stopAudio();audioPlayer.stop();cancelRecording();
+    m.selected=Number(n);m.chapter=null;m.chapterLoading=true;m.chapterError='';m.error='';m.results={};m.busy=new Set();lastChapter.set(bookKey(),Number(n));remember('chapter.'+bookKey(),Number(n));draw();
+    try{
+      const c=await request(`/api/story/chapter?book_id=${encodeURIComponent(m.bookId)}&number=${Number(n)}`);
+      if(!live(token)||ticket!==chapterTicket)return;
+      m.chapter=c;m.answers=c.progress.answers||{};m.completedSections=c.progress.completed_sections||[];m.completed=!!c.progress.completed;
+      m.drafts=drafts.get(key(c.number))||{};drafts.set(key(c.number),m.drafts);m.notes=m.drafts.notes??c.progress.notes??'';m.savedMessage=m.notes===(c.progress.notes||'')?'':tr('unsavedNotes');m.active=Math.max(0,c.sections.findIndex(s=>s.id===c.progress.section_id));m.chapterLoading=false;m.saveError=false;draw();
+    }catch(error){if(live(token)&&ticket===chapterTicket){m.chapterLoading=false;m.chapterError=error.message;draw();}}
+  }
+  async function loadLibrary(){
+    const token=generation;clearTimeout(offlineTimer);m.loading=true;m.error='';draw();
+    try{
+      const [r,offline]=await Promise.all([request('/api/story'),request(`/api/story/offline?book_id=${encodeURIComponent(m.bookId)}`).catch(()=>null)]);
+      if(!live(token))return;
+      m.books=r.books;m.book=r.books.find(b=>b.id===m.bookId);
+      if(!m.book){lastBook.set(profile,DEFAULT_BOOK);remember('book.'+profile,DEFAULT_BOOK);return render();}
+      m.offline=offline;m.loading=false;
+      const previous=lastChapter.get(bookKey())||Number(stored('chapter.'+bookKey(),0));
+      const c=m.book.chapters.find(c=>c.number===previous)||m.book.chapters.find(c=>!c.completed)||m.book.chapters[0];
+      if(c)await loadChapter(c.number);else{m.chapter=null;m.selected=null;m.chapterLoading=false;draw();}
+      if(live(token)&&!offlineFinished())offlineTimer=setTimeout(()=>void refreshOffline(token),30000);
+    }catch(error){if(live(token)){m.loading=false;m.error=error.message;draw();}}
+  }
+  async function selectBook(id){
+    if(id===m.bookId||!m.books.some(b=>b.id===id))return;
+    const books=m.books;lastBook.set(profile,id);remember('book.'+profile,id);await render(books);
+  }
+  async function help(action,options={}){
+    const c=m?.chapter,s=section();if(!c||!s)return;
+    const token=generation,k=options.key||`${action}:${s.id}`,language=m.support;
+    if(busy(k))return;
+    pauseNarration();stopTeacher();const replyTicket=teacherTicket,teacher=state.data.settings.teacher;
+    const payload={book_id:m.bookId,chapter:c.number,section_id:s.id,action,language,...(options.questionId?{question_id:options.questionId}:{}),...(options.text!==undefined?{text:options.text}:{}),...(options.audio?{audio:options.audio}:{})};
+    // Save the answer before model evaluation so a timeout cannot lose it.
+    if(action==='answer'&&!options.audio){m.answers[options.questionId]={answer:options.text,feedback:'',language};await saveProgress();if(!live(token)||m.chapter!==c)return;}
+    m.busy.add(k);m.error='';draw();
+    try{const r=await request('/api/story/help',payload);if(!live(token)||m.chapter!==c)return;m.results[k]=r;if(c.mode==='paper'){const when=new Date().toISOString();c.history||=[];c.history.push({role:'user',content:options.text||r.heard||action,created:when},{role:'assistant',content:r.text,created:when});}if(replyTicket===teacherTicket&&teacher===state.data.settings.teacher&&section()?.id===s.id&&state.data.settings.auto_speak&&(action!=='translate'||state.data.settings.auto_translate))speakResult(r);
+      if(action==='answer'){m.answers[options.questionId]={answer:options.text||r.heard||'',feedback:r.text,language:r.language};m.drafts['answer:'+options.questionId]=options.text||r.heard||'';void saveProgress();}
+    }catch(error){if(live(token)&&m.chapter===c)m.error=error.message;}
+    finally{if(live(token)&&m.chapter===c){m.busy.delete(k);draw();}}
+  }
+  function move(delta){const next=m.active+delta;if(next<0||next>=m.chapter.sections.length)return;stopAudio();audioPlayer.stop();cancelRecording();m.active=next;m.error='';draw();void saveProgress();root.querySelector('.story-reader')?.scrollIntoView({block:'start',behavior:'smooth'});}
+  async function importText(){
+    const d=m.importDraft,token=generation;if(!d.text.trim())throw Error(tr('noText'));
+    const source=Object.fromEntries(Object.entries({title:d.title,url:d.url,rights:d.rights}).filter(([,v])=>v.trim()));
+    let payload={book_id:m.bookId,language:'it',source,replace:d.replace};
+    if(d.format==='json'){const parsed=JSON.parse(d.text);if(!parsed||typeof parsed!=='object'||Array.isArray(parsed))throw Error(tr('error'));if(Object.hasOwn(parsed,'book_id')&&parsed.book_id!==m.bookId)throw Error(tr('wrongBook'));payload={...payload,...(Object.hasOwn(parsed,'language')?{language:parsed.language}:{}),source:{...(parsed.source||{}),...source},...(parsed.chapters?{chapters:parsed.chapters}:{text:parsed.text}),...(Object.hasOwn(parsed,'questions')?{questions:parsed.questions}:{})};}
+    else if(d.target==='book')payload.text=d.text;else payload.chapters=[{number:Number(d.number),text:d.text}];
+    m.busy.add('import');draw();try{await request('/api/story/import',payload);if(!live(token))return;m.importOpen=false;d.text='';await loadLibrary();}finally{if(live(token)){m.busy.delete('import');draw();}}
+  }
+  async function saveNotes(){const token=generation,c=m.chapter;m.busy.add('notes');draw();try{return await saveProgress();}finally{if(live(token)&&m.chapter===c){m.busy.delete('notes');draw();}}}
+  function closeNotebook(){if(printDialog){document.title=printDialog.dataset.previousTitle||document.title;printDialog.close();printDialog.remove();printDialog=null;}}
+  function notebookChapter(c){
+    const lesson=c.paper_lesson,answers=c.progress.answers||{};
+    const questions=[...c.sections.flatMap(s=>s.questions),...c.questions];
+    return `<article class="story-notebook-chapter"><p class="story-eyebrow">${e(tr('chapter'))} ${c.number}${lesson?' · B1+ / B2':''}</p><h2>${e(c.title)}</h2>${lesson?`<h3>${e(tr('beforeReading'))}</h3><p>${e(lessonText(lesson.pre_read))}</p><h3>${e(tr('afterReading'))}</h3><p>${e(lessonText(lesson.context))}</p><p>${e(lessonText(lesson.support?.[m.support]))}</p><h3>${e(tr('languageFocus'))}</h3><p>${e(lessonText(lesson.language_focus))}</p>`:''}${questions.map(q=>{const a=answers[q.id],answer=typeof a==='string'?a:a?.answer||'';return `<section class="story-notebook-question"><h3>${e(q.prompt)}</h3><p class="${answer?'':'story-notebook-blank'}">${e(answer)||' '}</p>${a?.feedback?`<small>${e(tr('teacher'))}</small><p>${e(a.feedback)}</p>`:''}</section>`;}).join('')}<h3>${e(tr('notes'))}</h3><p class="${c.progress.notes?'':'story-notebook-blank'}">${e(c.progress.notes)||' '}</p>${c.history?.length?`<h3>${e(tr('history'))}</h3>${c.history.map(item=>`<section class="story-notebook-exchange"><small>${e(tr(item.role==='assistant'?'teacher':'learner'))}</small><p>${e(item.content)}</p></section>`).join('')}`:''}${lesson?.sources?.length?`<small>${e(tr('lessonSources'))}: ${lesson.sources.map(item=>{const link=url(typeof item==='string'?item:item.url);return link?`<a href="${e(link)}">${e(link)}</a>`:'';}).filter(Boolean).join(' · ')}</small>`:''}</article>`;
+  }
+  async function openNotebook(all){
+    const token=generation,c=m.chapter,p=profile,book=m.bookId;pauseNarration();stopTeacher();cancelRecording();m.busy.add('notebook');draw();
+    try{
+      if(!await saveProgress()||!live(token)||m.chapter!==c)return;
+      const notebook=await request(`/api/story/notebook?book_id=${encodeURIComponent(book)}${all?'':'&chapter='+c.number}`,undefined,p);
+      if(!live(token)||m.chapter!==c)return;
+      closeNotebook();const dialog=document.createElement('dialog');printDialog=dialog;dialog.className='story-print-dialog';dialog.dataset.previousTitle=document.title;document.title=notebook.title+' · '+tr('notebook');dialog.setAttribute('aria-label',tr('notebook'));
+      const learner=state.data.profile?.name||document.querySelector('.profile-name')?.textContent||p;
+      dialog.innerHTML=`<div class="story-print-toolbar"><div><strong>${e(tr('notebook'))}</strong><p>${e(tr('printHint'))}</p></div><button type="button" data-notebook-print>${e(tr('print'))}</button><button type="button" data-notebook-close>${e(tr('close'))}</button></div><header class="story-notebook-heading"><h1>${e(notebook.title)}</h1><p>${e(notebook.author)} · ${e(learner)} · ${e(new Date().toLocaleDateString(state.data.settings.base==='en'?'en-GB':'fr-FR'))}</p><p>${e(tr('notebookNote'))} ${e(tr('editionNote'))}</p></header>${notebook.chapters.map(notebookChapter).join('')}`;
+      dialog.querySelector('[data-notebook-print]').addEventListener('click',()=>{if(live(token)&&m.chapter===c)window.print();});dialog.querySelector('[data-notebook-close]').addEventListener('click',closeNotebook);dialog.addEventListener('cancel',event=>{event.preventDefault();closeNotebook();});document.body.append(dialog);dialog.showModal();
+    }finally{if(live(token)&&m.chapter===c){m.busy.delete('notebook');draw();}}
+  }
+  function base64(buffer){const bytes=new Uint8Array(buffer);let binary='';for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode(...bytes.subarray(i,i+8192));return btoa(binary);}
+  async function uploadAudio(){
+    const c=m.chapter,s=section(),files=m.audioFiles[s.id],token=generation,k='upload:'+s.id;
+    if(!files?.audio||files.audio.size>15*1024*1024)throw Error(tr('noAudio'));
+    m.busy.add(k);draw();try{let timing;if(files.timing){if(files.timing.size>1024*1024)throw Error('Timing file too large');const v=JSON.parse(await files.timing.text());timing=Array.isArray(v)?v:v.words;}
+      const audio=base64(await files.audio.arrayBuffer());if(!live(token)||m.chapter!==c)return;
+      await request('/api/story/audio',{book_id:m.bookId,chapter:c.number,section_id:s.id,filename:files.audio.name,audio,...(timing?{timings:timing}:{})});
+      if(live(token)&&m.chapter===c){if(section().id===s.id)stopAudio();delete m.audioFiles[s.id];toast(tr('audioAdded'));}
+    }finally{if(live(token)&&m.chapter===c){m.busy.delete(k);draw();}}
+  }
+  function dispose(rec){clearTimeout(rec.timer);if(rec.node?.port)rec.node.port.onmessage=null;try{rec.node?.disconnect();rec.source?.disconnect();rec.gain?.disconnect();}catch{}rec.stream?.getTracks().forEach(t=>t.stop());if(rec.context&&rec.context.state!=='closed')void rec.context.close().catch(()=>{});}
+  function cancelRecording(){const r=recorder;recorder=null;if(r){dispose(r);r.frames=[];}if(m)m.recording='';}
+  async function finishRecording(){
+    const r=recorder;if(!r||!r.rate)return;recorder=null;dispose(r);
+    if(!live(r.token)||m.chapter!==r.chapter||section()?.id!==r.sid)return;
+    m.recording='';if(r.voiced<.2){m.error=tr('noSpeech');draw();return;}
+    const samples=new Float32Array(r.samples);let offset=0;for(const f of r.frames){samples.set(f,offset);offset+=f.length;}r.frames=[];
+    await help(r.action,{audio:encodeWav(samples,r.rate),...(r.qid?{questionId:r.qid}:{}),key:r.key||(r.action==='answer'?'answer:'+r.qid:r.action+':'+r.sid)});
+  }
+  async function record(action='read',qid=null,resultKey=null){
+    if(recorder)return finishRecording();if(!navigator.mediaDevices?.getUserMedia)throw Error(tr('mic'));
+    pauseNarration();stopTeacher();const r={token:generation,chapter:m.chapter,sid:section().id,action,qid,key:resultKey,frames:[],samples:0,voiced:0,lastVoice:0,noise:.002};recorder=r;m.recording='starting';draw();
+    const valid=()=>recorder===r&&live(r.token)&&m.chapter===r.chapter&&section()?.id===r.sid;
+    try{r.stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true,...(state.data.settings.mic_device?{deviceId:{ideal:state.data.settings.mic_device}}:{})}});if(!valid()){dispose(r);return;}
+      r.context=new AudioContext();r.rate=r.context.sampleRate;await r.context.audioWorklet.addModule('/capture.js');await r.context.resume();if(!valid()){dispose(r);return;}
+      r.source=r.context.createMediaStreamSource(r.stream);r.node=new AudioWorkletNode(r.context,'pcm-recorder');r.gain=r.context.createGain();r.gain.gain.value=0;r.source.connect(r.node);r.node.connect(r.gain);r.gain.connect(r.context.destination);
+      r.node.port.onmessage=event=>{if(!valid())return;const f=event.data,remaining=Math.max(0,Math.floor(r.rate*29)-r.samples);if(!remaining){void finishRecording();return;}const part=f.slice(0,remaining);r.frames.push(part);r.samples+=part.length;let power=0;for(const x of part)power+=x*x;const rms=Math.sqrt(power/part.length);
+        if(rms>Math.max(.007,r.noise*3)){r.voiced+=part.length/r.rate;r.lastVoice=r.samples;}else if(!r.voiced)r.noise=r.noise*.98+Math.min(rms,.015)*.02;
+        if(r.voiced>.25&&(r.samples-r.lastVoice)/r.rate>Math.max(1.2,state.data.settings.pause_ms/1000))void finishRecording();};
+      r.timer=setTimeout(()=>void finishRecording(),29000);m.recording='recording';draw();
+    }catch(error){const report=valid();if(recorder===r)recorder=null;dispose(r);if(report){m.recording='';m.error=error.name==='NotAllowedError'?tr('mic'):error.message;draw();}}
+  }
+  async function click(event){
+    const b=event.target.closest('[data-story]');if(!b||b.disabled)return;const action=b.dataset.story;
+    if(action==='book')return selectBook(b.dataset.book);
+    if(action==='chapter')return loadChapter(Number(b.dataset.number));
+    if(action==='notebook-chapter'||action==='notebook-book')return openNotebook(action==='notebook-book');
+    if(action==='complete-paper'&&m.chapter.mode==='paper'){m.completedSections=m.chapter.sections.map(s=>s.id);m.completed=true;m.book.chapters.find(c=>c.number===m.chapter.number).completed=true;draw();return saveProgress();}
+    if(action==='retry')return loadLibrary();if(action==='retry-chapter')return loadChapter(m.selected);
+    if(action==='import-toggle'){m.importOpen=!m.importOpen;draw();return;}
+    if(action==='ask-teacher'){pauseNarration();stopTeacher();m.askOpen=true;draw();root.querySelector('#story-ask')?.focus();return;}
+    if(action==='ask-record')return record('explain',null,'ask:'+section().id);
+    if(action==='play'||action==='repeat')return play(action==='repeat');if(action==='record')return record();if(action==='answer-record')return record('answer',b.dataset.question);if(action==='discuss-record')return record('discuss');
+    if(action==='translate'||action==='explain'){const selection=window.getSelection(),passage=root.querySelector('.story-passage');const selected=selection&&passage?.contains(selection.anchorNode)&&passage.contains(selection.focusNode)?selection.toString().trim():'';return help(action,selected?{text:selected}:{});}
+    if(action==='question-translation'||action==='question-play'){const list=b.dataset.scope==='chapter'?m.chapter.questions:section().questions;const q=list.find(q=>q.id===b.dataset.question);if(!q)return;if(action==='question-play'){speakResult({text:q.prompt,language:'it'});return;}return help('translate',{key:'question:'+q.id,questionId:q.id,text:q.prompt});}
+    if(action==='feedback-play'){let r=m.results[b.dataset.result];if(!r&&b.dataset.result.startsWith('answer:')){const a=m.answers[b.dataset.result.slice(7)];r={text:a?.feedback,language:a?.language};}if(r?.text){speakResult(r);draw();}return;}
+    if(action==='previous'||action==='next')return move(action==='next'?1:-1);
+    if(action==='complete-section'){if(!m.completedSections.includes(section().id))m.completedSections.push(section().id);draw();return saveProgress();}
+    if(action==='complete-chapter'&&m.chapter.sections.every(s=>m.completedSections.includes(s.id))){m.completed=true;m.book.chapters.find(c=>c.number===m.chapter.number).completed=true;draw();return saveProgress();}
+    if(action==='save')return saveProgress();
+  }
+  async function submit(event){
+    const f=event.target.closest('[data-story-form]');if(!f)return;
+    if(f.dataset.storyForm==='notes')return saveNotes();
+    if(f.dataset.storyForm==='import')return importText();if(f.dataset.storyForm==='audio-import')return uploadAudio();
+    if(f.dataset.storyForm==='answer'){const id=f.dataset.question,saved=m.answers[id],text=(m.drafts['answer:'+id]??(typeof saved==='string'?saved:saved?.answer)??'').trim();if(!text)throw Error(tr('noAnswer'));return help('answer',{questionId:id,text,key:'answer:'+id});}
+    if(f.dataset.storyForm==='ask'){const k='ask:'+section().id,text=(m.drafts[k]||'').trim();if(!text)throw Error(tr('noAnswer'));return help('explain',{text,key:k});}
+    if(f.dataset.storyForm==='discuss'){const k='discuss:'+section().id,text=(m.drafts[k]||'').trim();if(!text)throw Error(tr('noAnswer'));return help('discuss',{text,key:k});}
+  }
+  function input(event){const x=event.target;if(x.dataset.draft){m.drafts[x.dataset.draft]=x.value;if(x.dataset.draft==='notes')m.notes=x.value;if(m.chapter?.mode==='paper'){m.savedMessage=tr('unsavedNotes');const status=root.querySelector('[data-notes-status]');if(status)status.textContent=m.savedMessage;}return;}const d=m.importDraft;const fields={'import-text':'text','source-title':'title','source-url':'url','source-rights':'rights','import-number':'number'};if(fields[x.dataset.field]){d[fields[x.dataset.field]]=x.value;if(x.dataset.field==='import-text')d.format='text';}}
+  async function change(event){
+    const x=event.target,f=x.dataset.field;
+    if(f==='support'){stopTeacher();if(player&&!player.paused)narrationTicket=teacherTicket;m.support=x.value;draw();}
+    if(f==='voice'||f==='slow'){stopAudio();stopTeacher();m[f]=f==='slow'?x.checked:x.value;draw();}
+    if(f==='import-target'){m.importDraft.target=x.value;draw();}if(f==='import-number')m.importDraft.number=Number(x.value);if(f==='replace')m.importDraft.replace=x.checked;
+    if(f==='text-file'&&x.files[0]){const file=x.files[0],token=generation;if(file.size>1500000)throw Error('Text file exceeds 1.5 MB.');const text=await file.text();if(live(token)){m.importDraft.text=text;m.importDraft.format=file.name.endsWith('.json')?'json':'text';draw();}}
+    if((f==='audio-file'||f==='timing-file')&&section()){m.audioFiles[section().id]||={};m.audioFiles[section().id][f==='audio-file'?'audio':'timing']=x.files[0];}
+  }
+  function guard(handler){return event=>{const token=generation;if(!live(token))return;if(event.type==='click'&&event.target.closest('[data-story]')||event.type==='submit'&&event.target.closest('[data-story-form]')){event.preventDefault();event.stopPropagation();}try{Promise.resolve(handler(event)).catch(error=>{if(live(token)){m.error=error.message||tr('error');draw();}});}catch(error){if(live(token)){m.error=error.message;draw();}}};}
+  function stop(){closeNotebook();if(m)audioPlayer.stop();clearTimeout(offlineTimer);generation++;chapterTicket++;stopAudio();cancelRecording();if(root&&handlers)for(const [name,fn]of Object.entries(handlers))root.removeEventListener(name,fn);root=null;m=null;handlers=null;}
+  async function render(books=[]){
+    stop();root=document.getElementById('app');profile=state.profileId;
+    const bookId=lastBook.get(profile)||stored('book.'+profile,DEFAULT_BOOK),draftKey=`${profile}:${bookId}`;
+    let importDraft=importDrafts.get(draftKey);
+    if(!importDraft){importDraft={text:'',target:'book',number:1,title:'',url:'',rights:'',replace:false,format:'text'};importDrafts.set(draftKey,importDraft);}
+    m={bookId,books,book:null,chapter:null,selected:null,loading:true,chapterLoading:false,active:0,answers:{},drafts:{},notes:'',savedMessage:'',completedSections:[],completed:false,results:{},busy:new Set(),error:'',saveError:false,support:state.data.settings.base,slow:false,voice:'auto',recording:'',speechLoading:false,audioMessage:'',timing:'',audioFiles:{},askOpen:false,importOpen:false,importDraft};
+    handlers={click:guard(click),submit:guard(submit),input:guard(input),change:guard(change)};for(const[name,fn]of Object.entries(handlers))root.addEventListener(name,fn);await loadLibrary();
+  }
+  function pause(){pauseNarration();cancelRecording();if(m){stopTeacher();draw();}}
+  window.StoryTime={render,stop,pause};
+})();

@@ -1,0 +1,450 @@
+{
+  "c1-s1": {
+    "sha256": "7a1193e8f95955b08e8a366a69855ecd083fb9ac2d2fb121fa66fc2873f429a6",
+    "prompt": "Secondo il libro che ha ispirato il primo disegno, cosa succede ai serpenti boa dopo aver ingoiato una preda intera?"
+  },
+  "c1-s2": {
+    "sha256": "6c349960c6b3ab47e4049b53ba156153356b0cec272d14f05db99945c2584cbc",
+    "prompt": "Quale materia gli adulti suggerirono di studiare invece dei disegni sui serpenti boa?"
+  },
+  "c1-s3": {
+    "sha256": "1a67025d436cf0d582d18ecb34f505229de8fde8dff8c14310ed936c796ba7af",
+    "prompt": "In che modo la geografia si è rivelata utile per il narratore durante i suoi viaggi in aereo?"
+  },
+  "c1-s4": {
+    "sha256": "ab9c924b5becf3478e94a58bc67ccaf2a8b26803d517eb8188638978207cc5d6",
+    "prompt": "Come metteva alla prova il narratore un adulto che gli sembrava sveglio?"
+  },
+  "c2-s1": {
+    "sha256": "bbf034dcb7b217d1f4cb56222c1684fa6c91d59e3cf59ab7bdd6738cb5449e39",
+    "prompt": "Perché il narratore deve riparare il motore da solo e quanta acqua gli resta?"
+  },
+  "c2-s2": {
+    "sha256": "82cd2e754b969b6d984827991b28a6424955f0dcccd7f389c7cc4dc64073177e",
+    "prompt": "Cosa ricordava il narratore di aver studiato prima che gli venisse detto di disegnare una pecora?"
+  },
+  "c2-s3": {
+    "sha256": "a9904d6386ec4a9168783224b47ec2950b05c5f82ceb875ebfa0c0c7ebdc7762",
+    "prompt": "Secondo il narratore, come appariva l'ometto riguardo alla sua condizione fisica nel deserto?"
+  },
+  "c2-s4": {
+    "sha256": "d2aecc2cf3fd2242c6e489b916720b0eacc04690a1f8d466beeba105899c259a",
+    "prompt": "Quale animale ha rifiutato l'ometto quando il narratore gli ha disegnato un boa con un elefante dentro?"
+  },
+  "c2-s5": {
+    "sha256": "01b8436ed4870c143e8881f571ee4f03672a96295373a1cfbf228231d8ab6ca5",
+    "prompt": "Per quale motivo l'ometto ha apprezzato il disegno della pecora racchiusa in una scatola?"
+  },
+  "c2-s6": {
+    "sha256": "99d8546e697cc10ea9d3439a4b9717652055c73c675149daf62e5953355cd955",
+    "prompt": "Che cosa presenta il narratore dopo aver raccontato il suo primo incontro con il piccolo principe?"
+  },
+  "c3-s1": {
+    "sha256": "6d9f04b2a3a6faa62aaafb4f49a888044dbe054d5e6c2d6885ba775c6f4c9528",
+    "prompt": "Quando il piccolo principe vide l'aereo per la prima volta, cosa gli chiese?"
+  },
+  "c3-s2": {
+    "sha256": "ed4fd3e06bbf6e39cc10d4327708e96f92438e66df1c60189094bc7654ea5ba4",
+    "prompt": "Che cosa pensa il piccolo principe dell’aereo e della distanza da cui viene il pilota?"
+  },
+  "c3-s3": {
+    "sha256": "24cf2e0c0e953da2db040820373242085af984b0f95b9fab443bb5bdcb42f8b6",
+    "prompt": "Cosa disse il piccolo principe quando gli fu suggerito di tenere legata la pecora?"
+  },
+  "c4-s1": {
+    "sha256": "4584343ab84a10a235d0c5db401608bbc0e280232dffab76e97bdfd102911f06",
+    "prompt": "Quale asteroide l'autore ipotizza fosse il pianeta del piccolo principe?"
+  },
+  "c4-s2": {
+    "sha256": "adbeb136da14bc19107e732f88051bbae9b6864bd22d13aff739bcfc7ea64e83",
+    "prompt": "Perché i colleghi non presero sul serio la prima scoperta dell'astronomo riguardo all'asteroide B 612?"
+  },
+  "c4-s3": {
+    "sha256": "999c0b761b3775e16b5e4e30cd254d6537fb45becbe8a3cc561d8084d7e3ad6d",
+    "prompt": "Secondo l'autore, cosa chiedono gli adulti quando si parla di un nuovo amico invece di chiedere dettagli essenziali?"
+  },
+  "c4-s4": {
+    "sha256": "9a8549a650cdf1946e17afce0e9dbcdefd91278475eed6a2de1b0df5835e4ff9",
+    "prompt": "Cosa faranno gli adulti se viene detto loro che la prova dell'esistenza del piccolo principe è il fatto che era meraviglioso e rideva?"
+  },
+  "c4-s5": {
+    "sha256": "02f640b80172fba09f3212167a8f0eec91e3b88f00401f7e758c2d0d79edbc54",
+    "prompt": "Per quale motivo l'autore ha acquistato una scatola di colori e delle matite dopo sei anni dall'addio del suo amico?"
+  },
+  "c4-s6": {
+    "sha256": "25aee04255a8191bafd82d8dde28e1b0530040a4d8b8f80a84ce1198fac8eec0",
+    "prompt": "Quale difficoltà specifica menziona l'autore riguardo alla rappresentazione del piccolo principe nei suoi disegni?"
+  },
+  "c5-s1": {
+    "sha256": "34e7d615aebc82b72948f38742f3adbc601ed657acec60be2797e292b4d9420a",
+    "prompt": "Secondo il piccolo principe, perché le pecore dovrebbero mangiare anche i baobab?"
+  },
+  "c5-s2": {
+    "sha256": "9f0066db120942b87f17946e3c44a2ef13aaaf492ad5364ad7409f7eb006ed1a",
+    "prompt": "Cosa ha fatto ridere il piccolo principe quando l'autore ha menzionato la mandria di elefanti rispetto ai baobab?"
+  },
+  "c5-s3": {
+    "sha256": "cec7108f5e332b89d92767ac259a4b6461fe6707f8f5f8b5fd7be2e64756a5a6",
+    "prompt": "Secondo il testo, cosa si deve fare con un germoglio che si rivela essere un'infestante come i semi di baobab?"
+  },
+  "c5-s4": {
+    "sha256": "d3bc31cef5d83d9823e8ce5a7a8e205da9c9ada9781045117698cf5044e3da14",
+    "prompt": "Qual è l'azione che bisogna compiere regolarmente per evitare problemi sul pianeta del piccolo principe?"
+  },
+  "c5-s5": {
+    "sha256": "857604cfc9091d8914aeb5b580582c1312936f43d47fde62e22e58e6cd700749",
+    "prompt": "Perché il piccolo principe chiede al narratore un disegno sui baobab?"
+  },
+  "c5-s6": {
+    "sha256": "117462c1d96d88faf08126af44a0f9886657eb6e01e36bdf0294b86d739b42a1",
+    "prompt": "Quale sentimento ha animato l'autore quando ha disegnato i baobab per avvertire i bambini?"
+  },
+  "c6-s1": {
+    "sha256": "532803cb9834795380b3b3ed89dd33dd85f20a6ed3316321889a95ebce1225f8",
+    "prompt": "Quale attività piaceva al piccolo principe fare per passare il tempo?"
+  },
+  "c6-s2": {
+    "sha256": "9a34a12062e1530951e8fefe139c29c58b44f1220a88a2b910ed8890a05286e6",
+    "prompt": "Secondo il testo, cosa era necessario sul pianeta del piccolo principe per vedere tramontare il sole quando voleva?"
+  },
+  "c7-s1": {
+    "sha256": "56c02b323870b0aac98078528c9901f4c49ae80380039cc033870cd22041684a",
+    "prompt": "Che cosa vuole sapere il piccolo principe sulle pecore e i fiori con le spine?"
+  },
+  "c7-s2": {
+    "sha256": "e4a123c76735df2e83b544411b3aeba1d835b9d4bf1c9979432322630b399c15",
+    "prompt": "Dopo aver risposto in modo casuale sulla funzione delle spine, cosa ha esclamato il piccolo principe riguardo all'ingenuità dei fiori?"
+  },
+  "c7-s3": {
+    "sha256": "c0fff696019d7b54426b1cab5d447d0e45229ee20f7d51c4affea15724ca5d59",
+    "prompt": "Che cosa fa continuamente il Signor cremisi invece di osservare i fiori e le stelle?"
+  },
+  "c7-s4": {
+    "sha256": "66022bfb7e9514602edbb48a893bdc811f17d808d960b1949fa629f3659bf669",
+    "prompt": "Secondo il piccolo principe, cosa rende importante la conoscenza di un fiore unico sul proprio pianeta rispetto ai conteggi del Signor rosso?"
+  },
+  "c7-s5": {
+    "sha256": "891e516f43d70d886f2b337a2f1970466be766ea9df711774cf6d9e76ba8afab",
+    "prompt": "Cosa accadrebbe per il piccolo principe se una pecora mangiasse l'unico esemplare di un fiore che ama tra milioni di stelle?"
+  },
+  "c7-s6": {
+    "sha256": "7cc11d55aafd56b8cecfc9a0976a2ceeedcebb6f186313d97fc6888bd029fd36",
+    "prompt": "Quando ha preso il piccolo principe tra le braccia, cosa ha deciso di disegnare per rassicurarlo riguardo al suo fiore?"
+  },
+  "c8-s1": {
+    "sha256": "94596229e2dc480cf7f474505b36674d1d84800591de09e1d64df80d0bea384d",
+    "prompt": "Secondo il testo, cosa facevano i fiori semplici sul pianeta del piccolo principe?"
+  },
+  "c8-s2": {
+    "sha256": "c904059a3e6e279094c58e7ce1a27f8e57cf468760d566ca2f55c0380d426266",
+    "prompt": "Quale dettaglio specifico ha notato il piccolo principe quando il fiore è apparso al sorgere del sole?"
+  },
+  "c8-s3": {
+    "sha256": "febd3e19ba76ea34abade2d9b2fac2a131afa2d5e0986352d793501b68509520",
+    "prompt": "Di quale elemento, oltre alle tigri, si lamentava il fiore riguardo all'ambiente circostante e cosa chiedeva in risposta?"
+  },
+  "c8-s4": {
+    "sha256": "098e428dfe5a095bd5422633b028ccd706f8d0d79e2925b2a50006d15da649dc",
+    "prompt": "Quale oggetto ha fatto menzionare il fiore per far sentire il piccolo principe in colpa per averlo fermato a parlare?"
+  },
+  "c8-s5": {
+    "sha256": "2beec4fdf66a54fe438c377039052c7518eea5aaf838fe19769d53e8871e256a",
+    "prompt": "Come avrebbe dovuto giudicare il piccolo principe il suo fiore: dalle parole o dalle azioni? Perché?"
+  },
+  "c9-s1": {
+    "sha256": "66a92cacb76116dac57bd19ebad78f0d0db5539374ad207ab5a221a41280eeef",
+    "prompt": "Secondo il narratore, quale attività era particolarmente piacevole al mattino per chi viveva in quel pianeta?"
+  },
+  "c9-s2": {
+    "sha256": "a9f74e7b3625465a61a878f680b021b6ae382e4979dbafe8c5f630408642842b",
+    "prompt": "Quale azione ha compiuto il piccolo principe dopo aver annaffiato il fiore per l'ultima volta?"
+  },
+  "c9-s3": {
+    "sha256": "e2e5ddcf9ae1bf8d1484acb55b82bf3f16a2152d965653a76ed20b5744b72f18",
+    "prompt": "Che cosa dice il fiore al piccolo principe riguardo alla palla di vetro?"
+  },
+  "c10-s1": {
+    "sha256": "e20c5cbe6cc343b372ba0cb7732521319e79fe2466c8c3af5d550235931b5444",
+    "prompt": "Qual era lo scopo del piccolo principe nel visitare i pianeti?"
+  },
+  "c10-s2": {
+    "sha256": "0e6b5d71db69ed69bd9ba119a57c3679fbe6e3fe82aab46d072a3e466967f200",
+    "prompt": "Cosa ordinò il Re al piccolo principe riguardo allo sbadigliare?"
+  },
+  "c10-s3": {
+    "sha256": "9c37ec898a26806192667b8a5e842bc4835e2a2eaee0ca84227ca994860c4c98",
+    "prompt": "Quando chiese su cosa regnasse il Re, quale risposta gli fu data?"
+  },
+  "c10-s4": {
+    "sha256": "43649ffaee87c598742023c4efa562ddf4117af28f6b69dc480b9db21025b142",
+    "prompt": "Quale richiesta fece il piccolo principe riguardante un evento naturale?"
+  },
+  "c10-s5": {
+    "sha256": "25aba4bbc4ced66ab4b87227430ea4321fb289b576165ebf00cfbf9253d2b905",
+    "prompt": "Secondo il Re, su cosa si basa l'autorità per poter dare ordini?"
+  },
+  "c10-s6": {
+    "sha256": "fdcc30fd60d74ba3cb48f02d838932d8842cc52bf21a350b8157e063f845b05d",
+    "prompt": "Quale incarico offre il re al piccolo principe per convincerlo a restare?"
+  },
+  "c10-s7": {
+    "sha256": "1b026f3be81dbadbdb1062f5fcaa0edbcc27ae154bef5cff707f9906d4858dbe",
+    "prompt": "Cosa dovette fare il piccolo principe secondo il Re riguardo a un vecchio topo?"
+  },
+  "c10-s8": {
+    "sha256": "c0baf9c77293e3bee518cee8009a83f75e1a288961579373c6a3fceb4382d757",
+    "prompt": "Che cosa chiese il piccolo principe per poter partire senza creare dispiacere al Re?"
+  },
+  "c11-s1": {
+    "sha256": "31a287482b71abab67315abb9ecb392ad3ed279b890a9dedff9834d67eb2d61d",
+    "prompt": "Quale azione suggerì il vanitoso al piccolo principe per attirare l'attenzione?"
+  },
+  "c11-s2": {
+    "sha256": "f304ea296d5e671dab1078283acaa2504a38fee69b373ded7c128c7858104a10",
+    "prompt": "Secondo il vanitoso, cosa significa ammirare?"
+  },
+  "c12-s1": {
+    "sha256": "8a3af509ec932b88e85e289517328b2c3d7f70b7d8b605c6f6c6b32f2d2ff5ab",
+    "prompt": "Secondo il beone, cosa provava e cercava di dimenticare bevendo?"
+  },
+  "c13-s1": {
+    "sha256": "83ca99212a6304f942c67563bdb515f40b5134d97355a9e8392cb6f673f3b1aa",
+    "prompt": "Perché l’uomo d’affari non alza la testa quando arriva il piccolo principe?"
+  },
+  "c13-s2": {
+    "sha256": "a9c4f97f64d010ae8397cc5cf4e7e3fcf14f33b90d988f691451748c5f962f62",
+    "prompt": "Secondo l'uomo d'affari, quali sono state le tre occasioni in cui è stato disturbato nel suo pianeta?"
+  },
+  "c13-s3": {
+    "sha256": "b15004422cb3c0b6911049ff5d2df2dfb9df08085a6f329c2aecd60a96e8256c",
+    "prompt": "Quale motivo principale fa affermare l'uomo d'affari di possedere le stelle?"
+  },
+  "c13-s4": {
+    "sha256": "85369641f0a08a165f5ebb789d5557688d0e2e5a0879b0de21b201c7aa474605",
+    "prompt": "In che modo l'uomo d'affari afferma di poter gestire la sua proprietà stellare, secondo il piccolo principe?"
+  },
+  "c13-s5": {
+    "sha256": "2a52d8b59a4d50b89295025b7ed54f1f2223ca0c17daf1f47bfd41c7857f94d5",
+    "prompt": "Quale attività specifica fa notare il piccolo principe per dimostrare la propria utilità rispetto alle stelle?"
+  },
+  "c14-s1": {
+    "sha256": "eb2e83bb21fd81fda68bc64d4f06ea342e538d971a44fd5b61306cf08d6cb922",
+    "prompt": "Secondo il piccolo principe, cosa è un lavoro molto bello e utile per il lampionaio?"
+  },
+  "c14-s2": {
+    "sha256": "fca10f2e56698334ad4a3c9c0e2d684a13655aa78a52e8ca4d2bdfdabecb89e8",
+    "prompt": "Quale cambiamento ha subito la routine del lampionaio a causa dell'accelerazione del pianeta?"
+  },
+  "c14-s3": {
+    "sha256": "87469fe9c57e29e43306b76fcc69b4233676419f27171f63b9a80d91650e4ece",
+    "prompt": "Quanto tempo fa, secondo il dialogo, che il piccolo principe e il lampionaio hanno iniziato a conversare?"
+  },
+  "c14-s4": {
+    "sha256": "45bdc9d5391b60bb2be16e115ab28b937b2129592918d8f34c18fd0cc93edb1a",
+    "prompt": "Qual è la richiesta principale del lampionaio riguardo al suo lavoro, nonostante i suggerimenti del piccolo principe?"
+  },
+  "c14-s5": {
+    "sha256": "9043ad6ed1f430025427985c572981a1e773d55fcc3383812cbff3d3548f0001",
+    "prompt": "Che cosa rimpiange il piccolo principe del pianeta del lampionaio?"
+  },
+  "c15-s1": {
+    "sha256": "3ca2818103db7fc77e6120edf33c65b2ba87ab08015055bc3adbfc370671156c",
+    "prompt": "Secondo il vecchio signore, cosa sa un geografo riguardo alla posizione di mari e fiumi?"
+  },
+  "c15-s2": {
+    "sha256": "0aae152dc13532728a2ac3d3a40aeffa3893a96251a81b2fdaed6af295dc0796",
+    "prompt": "Perché il geografo vuole sapere se un esploratore dice la verità?"
+  },
+  "c15-s3": {
+    "sha256": "7cf5f758e2818c1040777f61c234c50753842a28288e7b896e7c6ef90164bfb6",
+    "prompt": "In caso di scoperta di una grande montagna, cosa è richiesto all'esploratore per procedere con un'inchiesta sulla sua scoperta?"
+  },
+  "c15-s4": {
+    "sha256": "f82823c1c74d6fcdc0051eae17187d953b2710fd11efd45ddde1db7b24513121",
+    "prompt": "Secondo il geografo, perché non vengono annotate le informazioni sui fiori nei testi di geografia?"
+  },
+  "c15-s5": {
+    "sha256": "a245950bd6047e9a76b53f584a36a447b345ac8e2281d38456ce6195c0490a58",
+    "prompt": "Che cosa significa essere effimeri, secondo la spiegazione del geografo?"
+  },
+  "c15-s6": {
+    "sha256": "b06b519d38c090ca61c559ccb1a185419eab03ec8c2d00331bcf35dd8d552b78",
+    "prompt": "Dove va il piccolo principe dopo aver ricevuto un consiglio dal geografo?"
+  },
+  "c16-s1": {
+    "sha256": "05e19473c7574601f457441df411b7ebd29895f26e16fc14bc44bbe0bd726a31",
+    "prompt": "Quali erano i gruppi di lampionai che iniziavano il balletto dopo quelli della Nuova Zelanda e dell'Australia?"
+  },
+  "c16-s2": {
+    "sha256": "0c6a498c95571b18ead09071a77f66b1266d1c8b5bc252728d6e94ef59162f3d",
+    "prompt": "In quale ordine venivano eseguiti i turni dei lampionai, secondo la descrizione del testo?"
+  },
+  "c17-s1": {
+    "sha256": "2bd3e8878fb643c5f7d901d2802c48f52afb669f8ffc43493887f1e003ee41a8",
+    "prompt": "Secondo il narratore, se tutte le persone che popolano la Terra fossero accorpate in piedi, quale area sarebbe sufficiente per contenerle?"
+  },
+  "c17-s2": {
+    "sha256": "46b8893fa6246ebb6f6b355be7b3ffcadd25be508da518f499164fb7e8fe144e",
+    "prompt": "Quando il piccolo principe chiede al serpente dove si trova sulla Terra, qual è la prima informazione geografica che riceve riguardo alla sua posizione?"
+  },
+  "c17-s3": {
+    "sha256": "5c20345bc0fdd82639373b8ccfcb77ea3b0466a31c4e58b07ccfab79dfe0a550",
+    "prompt": "Perché il piccolo principe dubita che il serpente sia potente?"
+  },
+  "c17-s4": {
+    "sha256": "df8f12f9925306be9b7fc25fe68e97db5fbfb3c50bdeaf30ff895e170a5a024b",
+    "prompt": "Quando il serpente promette di aiutare il piccolo principe?"
+  },
+  "c18-s1": {
+    "sha256": "e8853e1a899eb831fd100a799b5610f3a6fff790b69339c31171f9be0a7bc5b2",
+    "prompt": "Perché il fiore pensa che gli uomini siano difficili da trovare?"
+  },
+  "c19-s1": {
+    "sha256": "c31dff52e144aa9f7e9ae7d846c9c88ea2bdeb456930128173eaf62ae96738e2",
+    "prompt": "Come interpreta il piccolo principe le parole ripetute dall’eco?"
+  },
+  "c20-s1": {
+    "sha256": "de516965ed332a87866d1dfc84cbbf87308949df2b1b14e8ec97df78234bcbe1",
+    "prompt": "Quale cosa fece sentire il piccolo principe improvvisamente infelice?"
+  },
+  "c20-s2": {
+    "sha256": "44fab7c057f6cf68bc2f4cefcb5bd0eff4e9a2a6c59ee0fc674182d2e97997b6",
+    "prompt": "Perché il piccolo principe non si sente più un grande principe?"
+  },
+  "c21-s1": {
+    "sha256": "bb017b353ac64191684e59514f5f9501bfcbd3bfd285f5d22a98ba9716b39ef7",
+    "prompt": "Perché la volpe dice che non può giocare con il piccolo principe?"
+  },
+  "c21-s2": {
+    "sha256": "fff9fa00e2a0e2b73adea144389299b94a5ccd593dfc2af3c9df4ace66ff284a",
+    "prompt": "Cosa significa 'addomesticare', secondo la volpe, quando si crea un legame tra due persone?"
+  },
+  "c21-s3": {
+    "sha256": "6443b5b7eab2ce31dd5149f35a45f34ea7a42ada6c5901ec3e5c457a7c85ac58",
+    "prompt": "Quale cosa la volpe nota come assente nel pianeta visitato dal piccolo principe?"
+  },
+  "c21-s4": {
+    "sha256": "f27fd9cd9aef5c860dd5b2c2da48f03658bb0d713efb3cdbcd1d5fbcd7113e28",
+    "prompt": "Perché il colore del frumento farà pensare la volpe al piccolo principe?"
+  },
+  "c21-s5": {
+    "sha256": "5eba10bc4e3d755dc78b4f6e2d8e36d533a48a3b5126084c248a2315af1c4db4",
+    "prompt": "Come suggerisce la volpe che il piccolo principe inizi ad avvicinarsi a lei per addomesticarla?"
+  },
+  "c21-s6": {
+    "sha256": "04f63bc4d72ce748da5bddcca286ba7894e1949ac144156c9a3eb148ac39821e",
+    "prompt": "Secondo la volpe, cosa è necessario per preparare il suo cuore all'arrivo del piccolo principe?"
+  },
+  "c21-s7": {
+    "sha256": "27c719072c5bab9464a38ec2dad13660d18a860982cbae8e2e2a98865b36ad0d",
+    "prompt": "Quale evento fa sì che i giorni non siano tutti uguali secondo la volpe?"
+  },
+  "c21-s8": {
+    "sha256": "5d01052f559df53fe3c3aa5dccd03dbd7be65ed67d5cff385a7ac214413bef1b",
+    "prompt": "Perché la volpe invita il piccolo principe a tornare al roseto?"
+  },
+  "c21-s9": {
+    "sha256": "296e4827a1a35f2e0eaa8b0befa0e2411c712846ecd077840431a5bb867e3901",
+    "prompt": "Perché afferma il piccolo principe che la sua rosa è più importante di tutte le altre insieme?"
+  },
+  "c21-s10": {
+    "sha256": "60aedb92bc5938b8af772758b301ba969c94e3a3389bb98f4b772df7cda3053e",
+    "prompt": "Di cosa diventa per sempre responsabile il piccolo principe dopo aver ascoltato la volpe?"
+  },
+  "c22-s1": {
+    "sha256": "f9507fc8bfe33544c866104142e363229e6fd1121ac7e03afff6ccee555ffcf5",
+    "prompt": "Secondo il controllore, cosa fa quando raggruppa i viaggiatori in gruppi di mille?"
+  },
+  "c22-s2": {
+    "sha256": "11d3f507015c47bcf45fe3be26e60aa983d806c68efd07e8195a4ec03c57b5d7",
+    "prompt": "Che cosa fanno i bambini vicino ai finestrini, mentre gli altri dormono o sbadigliano?"
+  },
+  "c23-s1": {
+    "sha256": "7e52183b74e9209425ae7f5fc4a6d5c454aeb03514b8cc811cd726e8ff02b68f",
+    "prompt": "Secondo il mercante di pillole, quanti minuti si risparmiano alla settimana assumendo la medicina?"
+  },
+  "c24-s1": {
+    "sha256": "346b6af04b7ced1a9c27825e7bf619ddad84a65015a4054018cb2ee5d7552ba5",
+    "prompt": "Perché il pilota pensa che non sia più il momento di parlare della volpe?"
+  },
+  "c24-s2": {
+    "sha256": "ad8e842a175a78dc7a8d4aa974c296db3dee56234cecae6d9bfa60f00a77ec79",
+    "prompt": "Cosa ha detto il piccolo principe riguardo all'acqua e al cuore?"
+  },
+  "c24-s3": {
+    "sha256": "81e491aee757ac8f2f7cc362a54891a8d673d999c3ec03ae7160fab15a60229e",
+    "prompt": "Quale cosa secondo il piccolo principe rende più bello il deserto?"
+  },
+  "c24-s4": {
+    "sha256": "84aa4f02a4eb2bb5170aaa6889090e30d7f277551f395aec4706489005adcab8",
+    "prompt": "Perché il narratore paragona il piccolo principe addormentato a un fragile tesoro?"
+  },
+  "c25-s1": {
+    "sha256": "db921dd9b5b553c2593d40795afd2af3b4405881fee89afc96ed4aa209014023",
+    "prompt": "Secondo il piccolo principe, cosa fanno gli uomini nei treni rapidi?"
+  },
+  "c25-s2": {
+    "sha256": "e9fc595e4d9b2a7f2c4f9949a4e8687fede9970e91351bc3bebc23aeba534e01",
+    "prompt": "Quando il piccolo principe beve l'acqua dal secchio, quale gusto ne percepisce?"
+  },
+  "c25-s3": {
+    "sha256": "515a9534d3b57ae72942f92750915006a906c86cb81311e5a20edead8b64b84c",
+    "prompt": "Quale consiglio dà il piccolo principe riguardo al trovare ciò che si cerca tra le rose e l'acqua?"
+  },
+  "c25-s4": {
+    "sha256": "4b6c2349a8f96eaf7f1154fc27bb8fd4a4c73782cb42b1cf9cbe8eb83b04fea6",
+    "prompt": "Cosa nota il piccolo principe guardando i bozzetti del narratore, in particolare riguardo alla pecora?"
+  },
+  "c25-s5": {
+    "sha256": "79493d76a97feeef354c494a371a21c9b49c1a733514c069ecf475f071727bcc",
+    "prompt": "Quale cosa fa pensare il narratore quando il piccolo principe arrossisce di fronte alle domande?"
+  },
+  "c26-s1": {
+    "sha256": "1d0fdb97d8b40636a14f8c1a131d353a8bbfffdd9d47e4e55e5396d1d1206ff6",
+    "prompt": "Dove ha chiesto di incontrarsi il piccolo principe che si è seduto vicino al rudere del muro?"
+  },
+  "c26-s2": {
+    "sha256": "c54a0ba47f248986c6580395df79e667ca438664f4148f1752b44f9205d6915d",
+    "prompt": "Cosa ha fatto la serpe quando l'autore ha cercato di estrarre il revolver?"
+  },
+  "c26-s3": {
+    "sha256": "c59ee2809f67b698102b26b3d29b537f9d2c3ebdb9676c11431fb0f27d1140ce",
+    "prompt": "Perché il piccolo principe dice che il proprio ritorno a casa è più complicato?"
+  },
+  "c26-s4": {
+    "sha256": "cf84498d2bc7ae00341ab790a22c00f20ee59fa277f8fa39c73723a753cd582c",
+    "prompt": "Quali tre cose dice di avere il piccolo principe, e come sorride?"
+  },
+  "c26-s5": {
+    "sha256": "e2c2e6a7ed027786ddebbd845d8bc4db501adb85ad435fe0a7cf632f466cdea7",
+    "prompt": "Perché tutte le stelle possono diventare amiche per chi ama un fiore lontano?"
+  },
+  "c26-s6": {
+    "sha256": "63448f0750b4c27e47a6864c39937adc193f1beeb153896d4f799da064dde6eb",
+    "prompt": "Secondo il piccolo principe, cosa diventeranno le stelle per l'ascoltatore quando lui vivrà in una di esse?"
+  },
+  "c26-s7": {
+    "sha256": "8f42284ed1f82f96ef692d271bc3d2c12eea6021505efce8045a17082b5c21d5",
+    "prompt": "Quale avvertenza specifica fa il personaggio riguardo al serpente prima che l'altro lo segua?"
+  },
+  "c26-s8": {
+    "sha256": "b0f4bc95c5378656194c48e6e35c1e2bc188b3b4ceee32618764a99ca8ce94c6",
+    "prompt": "A che cosa paragona il piccolo principe il corpo che dice di non poter portare con sé?"
+  },
+  "c26-s9": {
+    "sha256": "6b4f612922c18beeee9cb47a8b971df57852033792b42bcf8dbf7bac0001eded",
+    "prompt": "Quale parte del corpo è stata avvolta da un lampo giallo stretto quando il piccolo principe si è fermato?"
+  },
+  "c27-s1": {
+    "sha256": "b1b9f67f41d1ea85a6f8448b86e104182b6554b38f299ef9316a131a1e623f19",
+    "prompt": "Quale dettaglio specifico ricorda il narratore di aver dimenticato nel disegno della museruola per il piccolo principe?"
+  },
+  "c27-s2": {
+    "sha256": "65fe91b21b4d401bb27c942e0c0bbc999ed8653dd761356b5c39bd45cb39aadc",
+    "prompt": "Cosa succede ai sonagli quando il narratore immagina che il piccolo principe si distragga e lasci fuori la palla di vetro?"
+  },
+  "c27-s3": {
+    "sha256": "35417001886db60978a3cb4e007d73692c7830ae16208588bfd3ff636895bb77",
+    "prompt": "Dove, secondo il narratore, è il luogo dove il piccolo principe apparve sulla Terra?"
+  }
+}

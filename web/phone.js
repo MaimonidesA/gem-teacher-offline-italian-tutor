@@ -9,7 +9,7 @@
       output.textContent='Sharing is enabled. Connect the computer to Wi-Fi; the address will appear automatically within a few seconds.';
       setTimeout(refreshAddresses,5000);return;
     }
-    for(const url of network.urls){
+    for(const url of [network.stable_url,...network.urls].filter(Boolean)){
       const link=document.createElement('a');link.className='button';link.href=url;link.textContent=url;output.append(link);
     }
   }catch(error){output.textContent=error.message;}

@@ -1,0 +1,1319 @@
+{
+  "book_id": "hitchhikers-guide",
+  "mode": "paper",
+  "language": "it",
+  "level": "B1+/B2",
+  "title": "Guida galattica per gli autostoppisti",
+  "author": "Douglas Adams",
+  "source": {
+    "title": "Percorso originale di lettura e conversazione per il primo romanzo",
+    "url": "https://www.kobo.com/it/it/ebook/guida-galattica-per-gli-autostoppisti",
+    "rights": "Original lesson content created for Parliamo. No novel text, quotations, or audiobook are included. Book and translation rights remain with their holders.",
+    "edition_note": "Percorso basato sui 35 capitoli numerati del primo romanzo, con traduzione italiana di Laura Serra. Prefazioni e impaginazione variano secondo l’edizione. Se gli eventi non corrispondono al tuo capitolo, indica al professore numero e pagine della tua copia; usa la lezione corrispondente agli eventi letti. I titoli delle lezioni sono originali, non titoli del romanzo.",
+    "chapter_count": 35,
+    "checked_at": "2026-12-09",
+    "bibliography": [
+      "https://www.kobo.com/it/it/ebook/guida-galattica-per-gli-autostoppisti",
+      "https://www.sparknotes.com/lit/hitchhikers-guide-to-the-galaxy/chapter-summaries/",
+      "https://www.coursehero.com/lit/The-Hitchhikers-Guide-to-the-Galaxy/summaries/"
+    ],
+    "method": "Chapter boundaries and concise factual teacher notes checked against individual public study-guide pages linked in each lesson. Context notes and all learning activities are independently written, with no quotations or translated passages from the novel or guides."
+  },
+  "chapters": [
+    {
+      "number": 1,
+      "title": "Una casa da difendere",
+      "context": "Arthur cerca di impedire la demolizione della propria casa. Le spiegazioni amministrative e l’arrivo di Ford mettono alla prova il suo controllo della situazione.",
+      "pre_read": "Osserva come cambia il tono quando qualcuno cerca di imporre una decisione.",
+      "questions": [
+        {
+          "id": "c1-paper-q1",
+          "kind": "comprehension",
+          "prompt": "Quali interessi opposti rappresentano Arthur e il signor Prosser?"
+        },
+        {
+          "id": "c1-paper-q2",
+          "kind": "inference",
+          "prompt": "Perché una procedura formalmente corretta può risultare assurda o ingiusta in questa scena?"
+        },
+        {
+          "id": "c1-paper-q3",
+          "kind": "language",
+          "prompt": "Riformula una richiesta di Arthur in italiano formale, mantenendo la stessa intenzione."
+        },
+        {
+          "id": "c1-paper-q4",
+          "kind": "discussion",
+          "prompt": "Quale strategia useresti per difendere la casa senza peggiorare il conflitto? Motiva la scelta."
+        }
+      ],
+      "language_focus": "Racconta la scena in quattro frasi: usa l’imperfetto per la situazione e il passato prossimo per gli eventi.",
+      "support": {
+        "fr": "Distinguer les faits, les intentions et le langage administratif.",
+        "en": "Separate events, intentions, and bureaucratic language."
+      },
+      "sources": [
+        "https://www.litcharts.com/lit/the-hitchhiker-s-guide-to-the-galaxy/chapter-1"
+      ],
+      "teacher_notes": "Arthur vuole salvare la casa; Prosser, incaricato dal comune, vuole demolirla per costruire una circonvallazione. I progetti erano formalmente consultabili, ma Arthur li ha trovati in un luogo difficilmente accessibile. Ford convince Prosser a sostituire Arthur davanti alla ruspa."
+    },
+    {
+      "number": 2,
+      "title": "Una notizia al pub",
+      "context": "Al pub, Ford comunica notizie straordinarie in un ambiente quotidiano. Arthur fatica a valutare quanto seriamente debba prenderle.",
+      "pre_read": "Distingui ciò che un personaggio dice da ciò che l’altro sembra capire.",
+      "questions": [
+        {
+          "id": "c2-paper-q1",
+          "kind": "comprehension",
+          "prompt": "Che cosa rivela Ford ad Arthur durante la conversazione al pub?"
+        },
+        {
+          "id": "c2-paper-q2",
+          "kind": "inference",
+          "prompt": "Quale contrasto rende comica la reazione di Arthur alla notizia?"
+        },
+        {
+          "id": "c2-paper-q3",
+          "kind": "language",
+          "prompt": "Riferisci l’annuncio di Ford senza dialogo diretto, usando spiega che e aggiunge che."
+        },
+        {
+          "id": "c2-paper-q4",
+          "kind": "discussion",
+          "prompt": "Come comunicheresti una notizia incredibile a una persona che non ti crede?"
+        }
+      ],
+      "language_focus": "Trasforma due affermazioni dirette in discorso indiretto; controlla i riferimenti a chi parla e a chi ascolta.",
+      "support": {
+        "fr": "Rapporter une conversation et interpréter les réactions.",
+        "en": "Report a conversation and interpret reactions."
+      },
+      "sources": [
+        "https://www.litcharts.com/lit/the-hitchhiker-s-guide-to-the-galaxy/chapter-2"
+      ],
+      "teacher_notes": "Ford annuncia che la Terra sta per essere distrutta e rivela di provenire dalle vicinanze di Betelgeuse, non da Guildford. Ordina birra per entrambi, presentandola come preparazione fisica. Arthur reagisce con incredulità e commenti quotidiani, senza afferrare subito la gravità."
+    },
+    {
+      "number": 3,
+      "title": "Due demolizioni",
+      "context": "La perdita della casa di Arthur precede una minaccia che riguarda l’intero pianeta. Il linguaggio delle autorità crea un parallelismo inquietante.",
+      "pre_read": "Cerca un legame tra un problema individuale e uno collettivo.",
+      "questions": [
+        {
+          "id": "c3-paper-q1",
+          "kind": "comprehension",
+          "prompt": "Quale giustificazione viene presentata per la distruzione della Terra?"
+        },
+        {
+          "id": "c3-paper-q2",
+          "kind": "inference",
+          "prompt": "Come cambia l’effetto della burocrazia quando il problema passa dalla casa al pianeta?"
+        },
+        {
+          "id": "c3-paper-q3",
+          "kind": "language",
+          "prompt": "Spiega il parallelismo usando mentre, allo stesso modo e invece."
+        },
+        {
+          "id": "c3-paper-q4",
+          "kind": "discussion",
+          "prompt": "Quando una comunicazione pubblica può dirsi davvero accessibile alle persone interessate?"
+        }
+      ],
+      "language_focus": "Scrivi un avviso chiaro di tre frasi: specifica decisione, conseguenza e possibilità di risposta.",
+      "support": {
+        "fr": "Comparer deux situations et reconnaître une justification insuffisante.",
+        "en": "Compare situations and identify an inadequate justification."
+      },
+      "sources": [
+        "https://www.litcharts.com/lit/the-hitchhiker-s-guide-to-the-galaxy/chapter-3"
+      ],
+      "teacher_notes": "I Vogon dichiarano necessaria la demolizione della Terra per realizzare una via di comunicazione iperspaziale. Sostengono che i progetti fossero consultabili da decenni su Alpha Centauri. Come per la casa, una procedura formalmente annunciata non garantisce un’informazione realmente accessibile."
+    },
+    {
+      "number": 4,
+      "title": "Il potere in scena",
+      "context": "Zaphod partecipa alla presentazione della Cuore d’Oro. La sua immagine pubblica e il suo comportamento trasformano la cerimonia in spettacolo.",
+      "pre_read": "Osserva la differenza tra apparire importante e prendere decisioni.",
+      "questions": [
+        {
+          "id": "c4-paper-q1",
+          "kind": "comprehension",
+          "prompt": "Quale ruolo ha Zaphod nella cerimonia e quale iniziativa prende?"
+        },
+        {
+          "id": "c4-paper-q2",
+          "kind": "inference",
+          "prompt": "Che cosa suggerisce il capitolo sulla distanza tra visibilità pubblica e potere reale?"
+        },
+        {
+          "id": "c4-paper-q3",
+          "kind": "language",
+          "prompt": "Descrivi Zaphod con due aggettivi e giustifica ciascuno con un comportamento."
+        },
+        {
+          "id": "c4-paper-q4",
+          "kind": "discussion",
+          "prompt": "Quali qualità cercheresti in un rappresentante pubblico oltre alla capacità di attirare attenzione?"
+        }
+      ],
+      "language_focus": "Formula un giudizio equilibrato usando da una parte e dall’altra, poi aggiungi un esempio concreto.",
+      "support": {
+        "fr": "Argumenter sur l’image publique et le pouvoir.",
+        "en": "Reason about public image and power."
+      },
+      "sources": [
+        "https://www.litcharts.com/lit/the-hitchhiker-s-guide-to-the-galaxy/chapter-4"
+      ],
+      "teacher_notes": "Zaphod è il presidente della Galassia e presenta la Cuore d’Oro davanti al pubblico. Annuncia di volerla rubare e lancia una bomba. La presidenza serve soprattutto ad attirare l’attenzione, distogliendola da chi esercita effettivamente il potere."
+    },
+    {
+      "number": 5,
+      "title": "Ospiti senza invito",
+      "context": "Arthur e Ford si ritrovano a bordo di una nave vogon. Ford spiega il passaggio ottenuto e introduce Arthur alla Guida.",
+      "pre_read": "Segui chi possiede le informazioni e chi deve fare domande.",
+      "questions": [
+        {
+          "id": "c5-paper-q1",
+          "kind": "comprehension",
+          "prompt": "Come sono riusciti Arthur e Ford a salire sulla nave?"
+        },
+        {
+          "id": "c5-paper-q2",
+          "kind": "inference",
+          "prompt": "Perché gli interessi dei diversi gruppi a bordo rendono possibile il loro passaggio?"
+        },
+        {
+          "id": "c5-paper-q3",
+          "kind": "language",
+          "prompt": "Spiega a un principiante che cos’è la Guida, evitando i nomi tecnici del romanzo."
+        },
+        {
+          "id": "c5-paper-q4",
+          "kind": "discussion",
+          "prompt": "Quali informazioni vorresti ricevere per prime arrivando in un ambiente completamente sconosciuto?"
+        }
+      ],
+      "language_focus": "Definisci tre oggetti o ruoli usando serve a, permette di e si occupa di.",
+      "support": {
+        "fr": "Expliquer un fonctionnement à une personne débutante.",
+        "en": "Explain how something works to a newcomer."
+      },
+      "sources": [
+        "https://www.litcharts.com/lit/the-hitchhiker-s-guide-to-the-galaxy/chapter-5"
+      ],
+      "teacher_notes": "Il passaggio viene facilitato dai Dentrassi, addetti alla ristorazione della nave: aiutare gli autostoppisti permette loro di irritare i Vogon. Ford dispone di uno strumento elettronico per chiedere passaggi. La Guida è un’opera digitale consultabile per argomento."
+    },
+    {
+      "number": 6,
+      "title": "Capire non basta",
+      "context": "Arthur può comprendere un annuncio ostile grazie al pesce traduttore. Cerca poi nella Guida una descrizione della Terra e rimane deluso.",
+      "pre_read": "Chiediti se capire le parole significa anche capire il punto di vista.",
+      "questions": [
+        {
+          "id": "c6-paper-q1",
+          "kind": "comprehension",
+          "prompt": "Quali due informazioni rendono questo capitolo particolarmente difficile per Arthur?"
+        },
+        {
+          "id": "c6-paper-q2",
+          "kind": "inference",
+          "prompt": "Perché la descrizione della Terra nella Guida può ferirlo, anche se è breve?"
+        },
+        {
+          "id": "c6-paper-q3",
+          "kind": "language",
+          "prompt": "Presenta lo stesso luogo prima in modo neutro e poi dal punto di vista di chi ci vive."
+        },
+        {
+          "id": "c6-paper-q4",
+          "kind": "discussion",
+          "prompt": "Quali aspetti di una cultura possono sfuggire anche a una traduzione linguisticamente corretta?"
+        }
+      ],
+      "language_focus": "Usa benché e anche se per distinguere una concessione da una semplice spiegazione causale.",
+      "support": {
+        "fr": "Distinguer traduction, information et point de vue.",
+        "en": "Distinguish translation, information, and perspective."
+      },
+      "sources": [
+        "https://www.litcharts.com/lit/the-hitchhiker-s-guide-to-the-galaxy/chapter-6"
+      ],
+      "teacher_notes": "Il capitano comunica che cercherà gli intrusi e li espellerà dalla nave. Arthur scopre poi che la Terra occupa nella Guida soltanto una descrizione insignificante; anche l’ampliamento proposto da Ford resta minimo. Il pesce nell’orecchio gli permette di comprendere l’annuncio."
+    },
+    {
+      "number": 7,
+      "title": "Parole per salvarsi",
+      "context": "La poesia del capitano diventa uno strumento di potere. Arthur e Ford tentano di usare l’apprezzamento e la persuasione per sottrarsi al pericolo.",
+      "pre_read": "Ascolta il ritmo delle risposte e osserva quanto sembrano sincere.",
+      "questions": [
+        {
+          "id": "c7-paper-q1",
+          "kind": "comprehension",
+          "prompt": "Quale strategia verbale provano Arthur e Ford davanti al capitano?"
+        },
+        {
+          "id": "c7-paper-q2",
+          "kind": "inference",
+          "prompt": "Come distingui un complimento sincero da una risposta dettata dalla paura?"
+        },
+        {
+          "id": "c7-paper-q3",
+          "kind": "language",
+          "prompt": "Rendi più semplice una valutazione complicata della poesia, senza cambiarne l’intenzione."
+        },
+        {
+          "id": "c7-paper-q4",
+          "kind": "discussion",
+          "prompt": "In quali situazioni la cortesia aiuta una trattativa, e quando rischia di sembrare falsa?"
+        }
+      ],
+      "language_focus": "Prepara due versioni di una critica: una diretta e una diplomatica. Confronta condizionale e attenuatori.",
+      "support": {
+        "fr": "Reconnaître la flatterie et formuler une critique nuancée.",
+        "en": "Recognize flattery and phrase a nuanced criticism."
+      },
+      "sources": [
+        "https://www.litcharts.com/lit/the-hitchhiker-s-guide-to-the-galaxy/chapter-7"
+      ],
+      "teacher_notes": "Arthur elogia la poesia del capitano per evitare l’espulsione; Ford sostiene l’improvvisata interpretazione. Tentano di attribuire sensibilità al poeta, ma il capitano rifiuta questa lettura. Anche la successiva persuasione della guardia fallisce: i due vengono gettati nello spazio."
+    },
+    {
+      "number": 8,
+      "title": "Il tempo e le probabilità",
+      "context": "Una digressione sulle dimensioni dello spazio accompagna il pericolo affrontato da Arthur e Ford. Il narratore insiste sulle possibilità quasi inesistenti di salvezza.",
+      "pre_read": "Nota come numeri e durata possono creare tensione oppure comicità.",
+      "questions": [
+        {
+          "id": "c8-paper-q1",
+          "kind": "comprehension",
+          "prompt": "Quale limite di tempo rende la situazione dei due personaggi urgente?"
+        },
+        {
+          "id": "c8-paper-q2",
+          "kind": "inference",
+          "prompt": "Come cambia l’effetto della scena quando il narratore quantifica una probabilità estrema?"
+        },
+        {
+          "id": "c8-paper-q3",
+          "kind": "language",
+          "prompt": "Spiega con parole comuni la differenza tra impossibile, improbabile e poco probabile."
+        },
+        {
+          "id": "c8-paper-q4",
+          "kind": "discussion",
+          "prompt": "Quando una possibilità molto piccola giustifica comunque un tentativo? Proponi un esempio."
+        }
+      ],
+      "language_focus": "Ordina cinque espressioni dalla certezza al dubbio e usale per commentare la stessa situazione.",
+      "support": {
+        "fr": "Exprimer des degrés de probabilité sans confondre risque et certitude.",
+        "en": "Express probability without confusing risk and certainty."
+      },
+      "sources": [
+        "https://www.litcharts.com/lit/the-hitchhiker-s-guide-to-the-galaxy/chapter-8"
+      ],
+      "teacher_notes": "Secondo la Guida, il margine di sopravvivenza nello spazio è di circa trenta secondi. Il narratore presenta come enormemente improbabile un salvataggio entro quel limite. Arthur e Ford vengono tuttavia raccolti dopo ventinove secondi, appena prima della scadenza annunciata."
+    },
+    {
+      "number": 9,
+      "title": "Quando cambia la normalità",
+      "context": "Dopo il salvataggio, Arthur e Ford osservano trasformazioni inspiegabili. Gli annunci di bordo cercano di presentare come gestibile una realtà profondamente instabile.",
+      "pre_read": "Separa ciò che viene osservato da ciò che viene spiegato.",
+      "questions": [
+        {
+          "id": "c9-paper-q1",
+          "kind": "comprehension",
+          "prompt": "Quali cambiamenti fanno capire ai personaggi che il nuovo ambiente non segue regole ordinarie?"
+        },
+        {
+          "id": "c9-paper-q2",
+          "kind": "inference",
+          "prompt": "Perché un annuncio rassicurante può risultare comico in mezzo al caos?"
+        },
+        {
+          "id": "c9-paper-q3",
+          "kind": "language",
+          "prompt": "Racconta una trasformazione usando prima, mentre e all’improvviso."
+        },
+        {
+          "id": "c9-paper-q4",
+          "kind": "discussion",
+          "prompt": "Come stabiliresti che una situazione è tornata normale se non conoscessi le regole del luogo?"
+        }
+      ],
+      "language_focus": "Descrivi un’esperienza insolita senza definirla subito assurda: distingui osservazione, ipotesi e reazione.",
+      "support": {
+        "fr": "Décrire une expérience en séparant observations et hypothèses.",
+        "en": "Describe an experience while separating observation from inference."
+      },
+      "sources": [
+        "https://www.litcharts.com/lit/the-hitchhiker-s-guide-to-the-galaxy/chapter-9"
+      ],
+      "teacher_notes": "Ford assume l’aspetto di un pinguino e Arthur vede separarsi parti del proprio corpo; anche l’ambiente cambia. Gli annunci promettono il ritorno alla normalità mentre diminuisce l’improbabilità. Ford riconosce il funzionamento del motore a improbabilità della Cuore d’Oro."
+    },
+    {
+      "number": 10,
+      "title": "Inventare l’improbabile",
+      "context": "Il narratore racconta l’origine del motore a improbabilità. Un problema considerato irrisolvibile viene affrontato cambiando il modo di formularlo.",
+      "pre_read": "Cerca il punto in cui un ragionamento apparentemente rigoroso cambia direzione.",
+      "questions": [
+        {
+          "id": "c10-paper-q1",
+          "kind": "comprehension",
+          "prompt": "Quale cambiamento di prospettiva permette di affrontare il problema del motore?"
+        },
+        {
+          "id": "c10-paper-q2",
+          "kind": "inference",
+          "prompt": "Come il capitolo mette in discussione l’autorità degli esperti?"
+        },
+        {
+          "id": "c10-paper-q3",
+          "kind": "language",
+          "prompt": "Spiega il ragionamento in tre passaggi, usando se, allora e quindi."
+        },
+        {
+          "id": "c10-paper-q4",
+          "kind": "discussion",
+          "prompt": "Può una domanda formulata diversamente rendere affrontabile un problema? Proponi un esempio quotidiano."
+        }
+      ],
+      "language_focus": "Presenta un’ipotesi e una conseguenza con il periodo ipotetico; chiarisci se parli di realtà o possibilità.",
+      "support": {
+        "fr": "Reformuler un problème et construire un raisonnement conditionnel.",
+        "en": "Reframe a problem and build conditional reasoning."
+      },
+      "sources": [
+        "https://www.litcharts.com/lit/the-hitchhiker-s-guide-to-the-galaxy/chapter-10"
+      ],
+      "teacher_notes": "Gli esperti sanno produrre improbabilità finita, ma giudicano irrealizzabile quella infinita. Uno studente considera tale impossibilità come un’improbabilità calcolabile e usa il generatore esistente per produrre il nuovo dispositivo. Il successo provoca l’ostilità degli scienziati invece del loro riconoscimento."
+    },
+    {
+      "number": 11,
+      "title": "Una macchina di cattivo umore",
+      "context": "Marvin accompagna i nuovi arrivati verso il ponte. Il suo atteggiamento contrasta con le promesse commerciali sulle personalità delle macchine di bordo.",
+      "pre_read": "Confronta le descrizioni promozionali con ciò che i personaggi sperimentano.",
+      "questions": [
+        {
+          "id": "c11-paper-q1",
+          "kind": "comprehension",
+          "prompt": "In che modo Marvin reagisce al compito che gli viene assegnato?"
+        },
+        {
+          "id": "c11-paper-q2",
+          "kind": "inference",
+          "prompt": "Che cosa rende ironico il contrasto tra il materiale pubblicitario e l’incontro con Marvin?"
+        },
+        {
+          "id": "c11-paper-q3",
+          "kind": "language",
+          "prompt": "Trasforma una promessa pubblicitaria del capitolo in una descrizione prudente e concreta."
+        },
+        {
+          "id": "c11-paper-q4",
+          "kind": "discussion",
+          "prompt": "Quale personalità vorresti in un assistente tecnologico, e quali comportamenti troveresti invadenti?"
+        }
+      ],
+      "language_focus": "Sostituisci tre giudizi assoluti con formulazioni più precise usando sembra, tende a e in questa situazione.",
+      "support": {
+        "fr": "Comparer une promesse commerciale à une expérience réelle.",
+        "en": "Compare a marketing promise with actual experience."
+      },
+      "sources": [
+        "https://www.litcharts.com/lit/the-hitchhiker-s-guide-to-the-galaxy/chapter-11"
+      ],
+      "teacher_notes": "Trillian incarica Marvin di accompagnare Arthur e Ford al ponte. Il robot si lamenta del compito, che ritiene indegno della propria intelligenza. La pubblicità promette personalità umane e porte allegre; l’incontro rivela invece una macchina profondamente scontenta."
+    },
+    {
+      "number": 12,
+      "title": "Dare un senso alle coincidenze",
+      "context": "Trillian esamina le coordinate del salvataggio. Il confronto con Zaphod mostra modi diversi di ragionare e di presentare la propria intelligenza.",
+      "pre_read": "Osserva chi chiede spiegazioni e come vengono accolte le domande.",
+      "questions": [
+        {
+          "id": "c12-paper-q1",
+          "kind": "comprehension",
+          "prompt": "Che cosa cerca di chiarire Trillian attraverso le coordinate?"
+        },
+        {
+          "id": "c12-paper-q2",
+          "kind": "inference",
+          "prompt": "Quali indizi permettono di distinguere sicurezza personale e ragionamento convincente in Zaphod?"
+        },
+        {
+          "id": "c12-paper-q3",
+          "kind": "language",
+          "prompt": "Formula due ipotesi sulla coincidenza usando potrebbe e è possibile che."
+        },
+        {
+          "id": "c12-paper-q4",
+          "kind": "discussion",
+          "prompt": "Come reagiresti a un collega sicuro di sé che evita una domanda precisa?"
+        }
+      ],
+      "language_focus": "Sostieni un’ipotesi con un indizio, poi indica un limite della tua interpretazione.",
+      "support": {
+        "fr": "Formuler une hypothèse sans la présenter comme un fait.",
+        "en": "Offer a hypothesis without presenting it as fact."
+      },
+      "sources": [
+        "https://www.litcharts.com/lit/the-hitchhiker-s-guide-to-the-galaxy/chapter-12"
+      ],
+      "teacher_notes": "Trillian riconosce nelle coordinate del salvataggio la zona in cui lei stessa era salita a bordo con Zaphod. Ricorda che il motore attraversa ogni punto dell’universo. Zaphod vuole calcolare l’improbabilità della coincidenza, ma si irrita con il computer."
+    },
+    {
+      "number": 13,
+      "title": "Incontri che ritornano",
+      "context": "Sul ponte emergono legami precedenti tra i viaggiatori. Arthur riconosce persone incontrate sulla Terra e riconsidera una vecchia esperienza sociale.",
+      "pre_read": "Nota come una nuova informazione può cambiare il ricordo di un incontro.",
+      "questions": [
+        {
+          "id": "c13-paper-q1",
+          "kind": "comprehension",
+          "prompt": "Quali rapporti precedenti vengono alla luce quando il gruppo si incontra?"
+        },
+        {
+          "id": "c13-paper-q2",
+          "kind": "inference",
+          "prompt": "Come cambia per Arthur il significato della festa ricordata nel capitolo?"
+        },
+        {
+          "id": "c13-paper-q3",
+          "kind": "language",
+          "prompt": "Racconta l’incontro presente e il ricordo precedente distinguendo i due piani temporali."
+        },
+        {
+          "id": "c13-paper-q4",
+          "kind": "discussion",
+          "prompt": "Ti è mai successo di reinterpretare un incontro dopo aver scoperto un dettaglio nuovo?"
+        }
+      ],
+      "language_focus": "Usa il trapassato prossimo per spiegare che cosa era successo prima della scena presente.",
+      "support": {
+        "fr": "Relier un souvenir à une découverte et maîtriser l’antériorité.",
+        "en": "Connect a memory to a discovery and express earlier events."
+      },
+      "sources": [
+        "https://www.litcharts.com/lit/the-hitchhiker-s-guide-to-the-galaxy/chapter-13"
+      ],
+      "teacher_notes": "Ford presenta Zaphod come amico e lontano parente. Arthur lo riconosce come l’uomo che, durante una festa terrestre, era partito con la donna che lui corteggiava. Quella donna è Trillian, conosciuta allora da Arthur come Tricia McMillan."
+    },
+    {
+      "number": 14,
+      "title": "Una mente poco trasparente",
+      "context": "Durante il viaggio, Zaphod avverte di non riuscire a esaminare alcuni propri pensieri. La nave si avvicina al pianeta che cerca.",
+      "pre_read": "Distingui quello che un personaggio sa da quello che sospetta di sé.",
+      "questions": [
+        {
+          "id": "c14-paper-q1",
+          "kind": "comprehension",
+          "prompt": "Quale difficoltà incontra Zaphod quando prova a capire i propri pensieri?"
+        },
+        {
+          "id": "c14-paper-q2",
+          "kind": "inference",
+          "prompt": "Perché questo dubbio complica l’immagine di un personaggio apparentemente sicuro di sé?"
+        },
+        {
+          "id": "c14-paper-q3",
+          "kind": "language",
+          "prompt": "Descrivi la sua incertezza usando non riesce a, sembra che e sospetta di."
+        },
+        {
+          "id": "c14-paper-q4",
+          "kind": "discussion",
+          "prompt": "È sempre facile spiegare a noi stessi perché desideriamo qualcosa? Argomenta senza riferirti ai capitoli successivi."
+        }
+      ],
+      "language_focus": "Scrivi due frasi che esprimono un fatto e due che esprimono un sospetto; segnala le differenze linguistiche.",
+      "support": {
+        "fr": "Exprimer une incertitude sur ses propres motivations.",
+        "en": "Express uncertainty about personal motivations."
+      },
+      "sources": [
+        "https://www.litcharts.com/lit/the-hitchhiker-s-guide-to-the-galaxy/chapters-14"
+      ],
+      "teacher_notes": "Zaphod non riesce a dormire perché sente di impedirsi da solo l’accesso ad alcuni pensieri, senza sapere quali. Trillian osserva i topi portati dalla Terra e poi annuncia l’avvicinamento al pianeta cercato. La causa del blocco mentale rimane ignota."
+    },
+    {
+      "number": 15,
+      "title": "Il mercato dei pianeti",
+      "context": "La Guida presenta la storia economica di Magrathea. La costruzione di pianeti su misura collega desideri individuali, lusso e squilibri collettivi.",
+      "pre_read": "Segui i rapporti di causa ed effetto in una spiegazione apparentemente informativa.",
+      "questions": [
+        {
+          "id": "c15-paper-q1",
+          "kind": "comprehension",
+          "prompt": "Quale desiderio alimenta l’attività economica di Magrathea?"
+        },
+        {
+          "id": "c15-paper-q2",
+          "kind": "inference",
+          "prompt": "Perché il successo di un’attività può produrre conseguenze negative per il sistema che la sostiene?"
+        },
+        {
+          "id": "c15-paper-q3",
+          "kind": "language",
+          "prompt": "Riassumi il ciclo economico usando grazie a, di conseguenza e alla fine."
+        },
+        {
+          "id": "c15-paper-q4",
+          "kind": "discussion",
+          "prompt": "Un acquisto risolve sempre l’insoddisfazione che lo ha motivato? Difendi una posizione con un esempio."
+        }
+      ],
+      "language_focus": "Distingui causa favorevole e sfavorevole usando grazie a e a causa di in due esempi originali.",
+      "support": {
+        "fr": "Expliquer une chaîne de causes et interroger la consommation.",
+        "en": "Explain a causal chain and question consumption."
+      },
+      "sources": [
+        "https://www.litcharts.com/lit/the-hitchhiker-s-guide-to-the-galaxy/chapter-15"
+      ],
+      "teacher_notes": "Clienti ricchissimi, insoddisfatti dei propri mondi, commissionano pianeti personalizzati. Magrathea concentra una parte crescente della ricchezza galattica, impoverendo il resto del sistema fino alla crisi. Dopo il crollo economico il pianeta scompare dalla vita pubblica e diventa leggendario."
+    },
+    {
+      "number": 16,
+      "title": "Credere a un pianeta",
+      "context": "Ford e Zaphod discutono sull’identità del pianeta raggiunto. Arthur e Trillian cercano di orientarsi tra una leggenda, gli indizi e le convinzioni dei compagni.",
+      "pre_read": "Raccogli gli argomenti prima di decidere quale personaggio ti convince.",
+      "questions": [
+        {
+          "id": "c16-paper-q1",
+          "kind": "comprehension",
+          "prompt": "Perché Ford mette in dubbio l’identificazione del pianeta come Magrathea?"
+        },
+        {
+          "id": "c16-paper-q2",
+          "kind": "inference",
+          "prompt": "Quale differenza c’è tra un indizio verificabile e la convinzione personale di Zaphod?"
+        },
+        {
+          "id": "c16-paper-q3",
+          "kind": "language",
+          "prompt": "Riformula le due posizioni usando secondo Ford e Zaphod sostiene invece che."
+        },
+        {
+          "id": "c16-paper-q4",
+          "kind": "discussion",
+          "prompt": "Quali prove ti farebbero cambiare idea davanti a una scoperta che sembrava impossibile?"
+        }
+      ],
+      "language_focus": "Costruisci una breve confutazione: riconosci un punto valido dell’altro, poi esponi la tua obiezione.",
+      "support": {
+        "fr": "Comparer des arguments et justifier un changement d’avis.",
+        "en": "Compare arguments and justify changing your mind."
+      },
+      "sources": [
+        "https://www.litcharts.com/lit/the-hitchhiker-s-guide-to-the-galaxy/chapter-16"
+      ],
+      "teacher_notes": "Ford considera Magrathea una leggenda e contesta l’affermazione di Zaphod. Il computer conferma l’identificazione e mostra il pianeta sullo schermo. Quando gli viene chiesto perché lo cerchi, Zaphod indica fama e ricchezza, senza offrire una motivazione chiara."
+    },
+    {
+      "number": 17,
+      "title": "Una cortesia minacciosa",
+      "context": "I messaggi registrati di Magrathea invitano la nave ad allontanarsi. Il linguaggio educato accompagna una minaccia sempre più concreta.",
+      "pre_read": "Osserva se il tono delle parole corrisponde alle azioni annunciate.",
+      "questions": [
+        {
+          "id": "c17-paper-q1",
+          "kind": "comprehension",
+          "prompt": "Come cambiano i messaggi quando la nave continua ad avvicinarsi?"
+        },
+        {
+          "id": "c17-paper-q2",
+          "kind": "inference",
+          "prompt": "Perché il linguaggio cortese rende la minaccia particolarmente assurda?"
+        },
+        {
+          "id": "c17-paper-q3",
+          "kind": "language",
+          "prompt": "Riscrivi uno degli avvertimenti in modo diretto, senza formule commerciali."
+        },
+        {
+          "id": "c17-paper-q4",
+          "kind": "discussion",
+          "prompt": "Quale responsabilità ha chi guida un gruppo quando gli altri manifestano timore?"
+        }
+      ],
+      "language_focus": "Confronta invito, avvertimento e ordine formulando tre frasi sullo stesso comportamento.",
+      "support": {
+        "fr": "Décoder une menace formulée dans un registre poli.",
+        "en": "Decode a threat expressed in polite language."
+      },
+      "sources": [
+        "https://www.coursehero.com/lit/The-Hitchhikers-Guide-to-the-Galaxy/chapter-17-summary/"
+      ],
+      "teacher_notes": "Le registrazioni passano dall’annuncio della chiusura commerciale all’ordine di allontanarsi e infine al lancio di missili. Zaphod insiste nell’avvicinamento; il controllo manuale peggiora la situazione. Arthur propone di attivare il motore a improbabilità quando la collisione sembra inevitabile."
+    },
+    {
+      "number": 18,
+      "title": "Una vita in pochi istanti",
+      "context": "L’improbabilità trasforma i missili in un capodoglio e in petunie. Il breve punto di vista del capodoglio interrompe la prospettiva dei viaggiatori.",
+      "pre_read": "Presta attenzione a come cambia la voce quando cambia il punto di vista.",
+      "questions": [
+        {
+          "id": "c18-paper-q1",
+          "kind": "comprehension",
+          "prompt": "Quali effetti imprevisti produce l’azione compiuta per evitare i missili?"
+        },
+        {
+          "id": "c18-paper-q2",
+          "kind": "inference",
+          "prompt": "Che effetto fa seguire i pensieri del capodoglio invece di restare con l’equipaggio?"
+        },
+        {
+          "id": "c18-paper-q3",
+          "kind": "language",
+          "prompt": "Descrivi un oggetto comune come se lo vedessi per la prima volta, senza nominarlo subito."
+        },
+        {
+          "id": "c18-paper-q4",
+          "kind": "discussion",
+          "prompt": "Può una scena essere insieme comica e triste? Spiega come convivono qui questi effetti."
+        }
+      ],
+      "language_focus": "Usa percezioni e domande per raccontare una scoperta; leggi ad alta voce variando sorpresa e curiosità.",
+      "support": {
+        "fr": "Analyser un changement de point de vue et une émotion ambivalente.",
+        "en": "Analyze a change of perspective and mixed emotions."
+      },
+      "sources": [
+        "https://www.coursehero.com/lit/The-Hitchhikers-Guide-to-the-Galaxy/chapter-18-summary/"
+      ],
+      "teacher_notes": "L’attivazione del motore cambia l’arredamento del ponte e trasforma i missili in un capodoglio e un vaso di petunie. Il capodoglio acquista coscienza durante la caduta e cerca di interpretare sensazioni e oggetti, prima dell’impatto con il pianeta."
+    },
+    {
+      "number": 19,
+      "title": "Prepararsi a scendere",
+      "context": "La nave è atterrata e Trillian scopre che i suoi topi non sono più nella gabbia. Le reazioni del gruppo e il nuovo tono del computer attirano l’attenzione.",
+      "pre_read": "Nota quali piccoli dettagli ricevono poca attenzione dai personaggi.",
+      "questions": [
+        {
+          "id": "c19-paper-q1",
+          "kind": "comprehension",
+          "prompt": "Come reagisce il gruppo alla preoccupazione di Trillian per i topi?"
+        },
+        {
+          "id": "c19-paper-q2",
+          "kind": "inference",
+          "prompt": "Perché un dettaglio trascurato dai personaggi può diventare importante per il lettore?"
+        },
+        {
+          "id": "c19-paper-q3",
+          "kind": "language",
+          "prompt": "Descrivi il cambiamento di tono del computer con due confronti precisi."
+        },
+        {
+          "id": "c19-paper-q4",
+          "kind": "discussion",
+          "prompt": "In un gruppo sotto pressione, come daresti spazio a una preoccupazione che gli altri minimizzano?"
+        }
+      ],
+      "language_focus": "Confronta due atteggiamenti usando più… di, meno… di e tanto… quanto, con esempi coerenti.",
+      "support": {
+        "fr": "Repérer un détail négligé et comparer des attitudes.",
+        "en": "Notice an overlooked detail and compare attitudes."
+      },
+      "sources": [
+        "https://www.coursehero.com/lit/The-Hitchhikers-Guide-to-the-Galaxy/chapter-19-summary/"
+      ],
+      "teacher_notes": "Trillian segnala la scomparsa dei suoi due topi, ma gli altri non mostrano interesse e non organizzano ricerche. Il computer, riprogrammato da Zaphod, assume modi materni e protettivi; si offende e ritarda l’apertura del portello finché viene minacciato."
+    },
+    {
+      "number": 20,
+      "title": "Seguire un’intuizione",
+      "context": "Il gruppo esplora Magrathea e si divide. Nel sottosuolo, Zaphod racconta a Ford ciò che ha scoperto esaminando i propri cervelli.",
+      "pre_read": "Distingui una decisione spiegata da una decisione seguita per impulso.",
+      "questions": [
+        {
+          "id": "c20-paper-q1",
+          "kind": "comprehension",
+          "prompt": "Chi scende nel sottosuolo e chi rimane sulla superficie?"
+        },
+        {
+          "id": "c20-paper-q2",
+          "kind": "inference",
+          "prompt": "Che cosa rende paradossale la scoperta di Zaphod sul funzionamento della propria mente?"
+        },
+        {
+          "id": "c20-paper-q3",
+          "kind": "language",
+          "prompt": "Ricostruisci la spiegazione di Zaphod separando osservazioni, deduzioni e aspetti ancora ignoti."
+        },
+        {
+          "id": "c20-paper-q4",
+          "kind": "discussion",
+          "prompt": "Agire per intuizione è sempre irresponsabile? Valuta vantaggi e limiti a partire da questa scena."
+        }
+      ],
+      "language_focus": "Collega un indizio a una conclusione con perciò; usa tuttavia per segnalare ciò che resta incerto.",
+      "support": {
+        "fr": "Organiser des indices et reconnaître les limites d’une déduction.",
+        "en": "Organize evidence and acknowledge the limits of an inference."
+      },
+      "sources": [
+        "https://www.coursehero.com/lit/The-Hitchhikers-Guide-to-the-Galaxy/chapter-20-summary/"
+      ],
+      "teacher_notes": "Zaphod, Ford e Trillian scendono nei tunnel; Arthur e Marvin restano in superficie. Zaphod ha scoperto zone isolate nei propri cervelli, contrassegnate dalle sue iniziali: sembra aver nascosto informazioni a se stesso. Una barriera si chiude e la stanza si riempie di gas."
+    },
+    {
+      "number": 21,
+      "title": "Una digressione e una passeggiata",
+      "context": "Arthur legge nella Guida una strana indagine sulle penne scomparse. Dopo un tentativo di conversazione con Marvin, passeggia e incontra un anziano.",
+      "pre_read": "Osserva come una digressione modifica il ritmo della vicenda principale.",
+      "questions": [
+        {
+          "id": "c21-paper-q1",
+          "kind": "comprehension",
+          "prompt": "Quali attività occupano Arthur mentre aspetta sulla superficie?"
+        },
+        {
+          "id": "c21-paper-q2",
+          "kind": "inference",
+          "prompt": "Perché trattare le penne perdute come un grande mistero può far sorridere?"
+        },
+        {
+          "id": "c21-paper-q3",
+          "kind": "language",
+          "prompt": "Riassumi la digressione in due frasi e spiega come il racconto torna alla scena di Arthur."
+        },
+        {
+          "id": "c21-paper-q4",
+          "kind": "discussion",
+          "prompt": "Quale piccolo mistero quotidiano potrebbe diventare il tema di un’indagine comica?"
+        }
+      ],
+      "language_focus": "Usa intanto, nel frattempo e tornando a per passare da un argomento a un altro senza confondere l’ascoltatore.",
+      "support": {
+        "fr": "Suivre une digression et retrouver le fil principal.",
+        "en": "Follow a digression and return to the main thread."
+      },
+      "sources": [
+        "https://www.coursehero.com/lit/The-Hitchhikers-Guide-to-the-Galaxy/chapter-21-summary/"
+      ],
+      "teacher_notes": "Arthur consulta la Guida: una digressione immagina un’indagine sulle penne a sfera scomparse e un loro pianeta. Cerca poi di conversare con Marvin, senza successo. Durante una passeggiata notturna lungo il cratere incontra un uomo anziano."
+    },
+    {
+      "number": 22,
+      "title": "Un pianeta che si risveglia",
+      "context": "L’anziano spiega ad Arthur che Magrathea non è morta, ma ha sospeso le proprie attività. Si presenta e lo accompagna all’interno del pianeta.",
+      "pre_read": "Ascolta come una spiegazione corregge un’interpretazione precedente.",
+      "questions": [
+        {
+          "id": "c22-paper-q1",
+          "kind": "comprehension",
+          "prompt": "Come spiega l’anziano il lungo silenzio di Magrathea?"
+        },
+        {
+          "id": "c22-paper-q2",
+          "kind": "inference",
+          "prompt": "Quali elementi rendono l’incontro rassicurante e quali lasciano Arthur nell’incertezza?"
+        },
+        {
+          "id": "c22-paper-q3",
+          "kind": "language",
+          "prompt": "Correggi una falsa impressione usando pensavo che…, invece… e ora capisco che…."
+        },
+        {
+          "id": "c22-paper-q4",
+          "kind": "discussion",
+          "prompt": "Quali condizioni ti aiuterebbero a fidarti di una guida appena incontrata?"
+        }
+      ],
+      "language_focus": "Formula tre domande di chiarimento cortesi usando potrebbe spiegarmi e vorrei capire.",
+      "support": {
+        "fr": "Corriger une première impression et demander des précisions.",
+        "en": "Revise a first impression and ask for clarification."
+      },
+      "sources": [
+        "https://www.coursehero.com/lit/The-Hitchhikers-Guide-to-the-Galaxy/chapter-22-summary/"
+      ],
+      "teacher_notes": "Slartibartfast spiega che gli abitanti si erano addormentati durante la crisi economica, affidando ai computer il risveglio al momento opportuno. Rassicura Arthur sulle proprie intenzioni e lo conduce all’interno di Magrathea con una vettura volante; inizialmente evita di presentarsi."
+    },
+    {
+      "number": 23,
+      "title": "Chi osserva chi?",
+      "context": "Una digressione rivede la posizione degli esseri umani rispetto ad altre specie. Gesti e comportamenti animali ricevono un significato diverso da quello attribuito loro dagli uomini.",
+      "pre_read": "Chiediti quali presupposti guidano l’interpretazione di un comportamento.",
+      "questions": [
+        {
+          "id": "c23-paper-q1",
+          "kind": "comprehension",
+          "prompt": "Quale errore di interpretazione commettono gli esseri umani nei confronti dei delfini?"
+        },
+        {
+          "id": "c23-paper-q2",
+          "kind": "inference",
+          "prompt": "Come cambia il rapporto tra osservatore e osservato nella descrizione degli esperimenti?"
+        },
+        {
+          "id": "c23-paper-q3",
+          "kind": "language",
+          "prompt": "Riformula una descrizione centrata sugli esseri umani adottando il punto di vista di un’altra specie."
+        },
+        {
+          "id": "c23-paper-q4",
+          "kind": "discussion",
+          "prompt": "Come possiamo evitare di considerare universali i nostri criteri di intelligenza?"
+        }
+      ],
+      "language_focus": "Confronta forma attiva e passiva per mostrare chi agisce e chi viene osservato.",
+      "support": {
+        "fr": "Changer de perspective et examiner un présupposé.",
+        "en": "Change perspective and examine an assumption."
+      },
+      "sources": [
+        "https://www.coursehero.com/lit/The-Hitchhikers-Guide-to-the-Galaxy/chapter-23-summary/"
+      ],
+      "teacher_notes": "Gli esseri umani scambiano per esibizioni divertenti i tentativi dei delfini di avvertirli della distruzione terrestre. I delfini partono prima della catastrofe. La descrizione degli animali da laboratorio capovolge poi i ruoli: sono loro a studiare gli uomini."
+    },
+    {
+      "number": 24,
+      "title": "La Terra vista dall’officina",
+      "context": "Arthur entra nel luogo in cui vengono costruiti i pianeti. La scoperta di una nuova Terra cambia radicalmente la sua idea dell’origine e della funzione del proprio mondo.",
+      "pre_read": "Osserva come viene comunicata una rivelazione difficile da assimilare.",
+      "questions": [
+        {
+          "id": "c24-paper-q1",
+          "kind": "comprehension",
+          "prompt": "Che cosa riconosce Arthur tra i lavori in corso nell’officina?"
+        },
+        {
+          "id": "c24-paper-q2",
+          "kind": "inference",
+          "prompt": "Perché la spiegazione di Slartibartfast modifica anche il ruolo attribuito agli esseri umani?"
+        },
+        {
+          "id": "c24-paper-q3",
+          "kind": "language",
+          "prompt": "Spiega la rivelazione a qualcuno che non conosce il romanzo, distinguendo luogo, progetto e committenti."
+        },
+        {
+          "id": "c24-paper-q4",
+          "kind": "discussion",
+          "prompt": "Come cambia il valore affettivo di qualcosa quando ne scopri un’origine inattesa?"
+        }
+      ],
+      "language_focus": "Riassumi un’informazione complessa prima in una frase, poi in tre, mantenendo gli stessi fatti essenziali.",
+      "support": {
+        "fr": "Résumer une révélation complexe sans perdre les liens logiques.",
+        "en": "Summarize a complex revelation without losing logical connections."
+      },
+      "sources": [
+        "https://www.coursehero.com/lit/The-Hitchhikers-Guide-to-the-Galaxy/chapter-24-summary/"
+      ],
+      "teacher_notes": "Arthur riconosce una seconda Terra in costruzione. Slartibartfast spiega che i committenti sono esseri multidimensionali presenti come topi: avevano finanziato anche la prima Terra. Il pianeta e i suoi abitanti costituivano un computer organico impegnato in una lunga ricerca."
+    },
+    {
+      "number": 25,
+      "title": "Affidare una domanda a una macchina",
+      "context": "Un racconto del passato presenta Pensiero Profondo e il compito che gli viene affidato. L’intervento dei filosofi intreccia ricerca della conoscenza e interessi professionali.",
+      "pre_read": "Distingui l’interesse per una risposta dall’interesse a controllare la ricerca.",
+      "questions": [
+        {
+          "id": "c25-paper-q1",
+          "kind": "comprehension",
+          "prompt": "Quale compito viene assegnato a Pensiero Profondo?"
+        },
+        {
+          "id": "c25-paper-q2",
+          "kind": "inference",
+          "prompt": "Perché i filosofi si oppongono al progetto, e che cosa modifica il loro atteggiamento?"
+        },
+        {
+          "id": "c25-paper-q3",
+          "kind": "language",
+          "prompt": "Riferisci le obiezioni dei filosofi usando temono che e sostengono di."
+        },
+        {
+          "id": "c25-paper-q4",
+          "kind": "discussion",
+          "prompt": "Quali domande affideresti a un computer e quali richiederebbero anche un confronto umano?"
+        }
+      ],
+      "language_focus": "Sostieni una proposta con una ragione pratica e una ragione di principio; segnala se possono entrare in conflitto.",
+      "support": {
+        "fr": "Distinguer les arguments de principe des intérêts personnels.",
+        "en": "Distinguish principled arguments from personal interests."
+      },
+      "sources": [
+        "https://www.coursehero.com/lit/The-Hitchhikers-Guide-to-the-Galaxy/chapter-25-summary/"
+      ],
+      "teacher_notes": "Pensiero Profondo deve rispondere alla grande domanda sul senso dell’esistenza e dell’universo. I filosofi temono di perdere il lavoro. Accettano invece con entusiasmo la lunga attesa annunciata dal computer, che garantirà loro dibattiti, visibilità pubblica e guadagni."
+    },
+    {
+      "number": 26,
+      "title": "Guardare e poi ascoltare",
+      "context": "Arthur non comprende ancora tutti i legami della spiegazione. Slartibartfast propone una registrazione del passato e gli mostra altri aspetti della Terra in costruzione.",
+      "pre_read": "Nota quando un personaggio ammette di non avere ancora capito.",
+      "questions": [
+        {
+          "id": "c26-paper-q1",
+          "kind": "comprehension",
+          "prompt": "Quale strumento viene proposto ad Arthur per proseguire la spiegazione?"
+        },
+        {
+          "id": "c26-paper-q2",
+          "kind": "inference",
+          "prompt": "Perché vedere o rivivere un evento può essere diverso dal sentirne un riassunto?"
+        },
+        {
+          "id": "c26-paper-q3",
+          "kind": "language",
+          "prompt": "Formula due domande che Arthur potrebbe fare per collegare le informazioni ricevute finora."
+        },
+        {
+          "id": "c26-paper-q4",
+          "kind": "discussion",
+          "prompt": "Quando preferisci un esempio concreto a una spiegazione astratta? Racconta un caso."
+        }
+      ],
+      "language_focus": "Costruisci una richiesta di chiarimento indicando prima ciò che hai capito e poi ciò che manca.",
+      "support": {
+        "fr": "Signaler précisément ce qui reste à comprendre.",
+        "en": "Identify precisely what remains unclear."
+      },
+      "sources": [
+        "https://www.coursehero.com/lit/The-Hitchhikers-Guide-to-the-Galaxy/chapter-26-summary/"
+      ],
+      "teacher_notes": "Slartibartfast propone una registrazione sensoriale che permetterà ad Arthur di assistere alla comunicazione della risposta. Prima gli mostra la Terra ancora incompleta: devono essere sistemati strati geologici e scheletri artificiali di dinosauri. I collegamenti della spiegazione restano da chiarire."
+    },
+    {
+      "number": 27,
+      "title": "L’attesa di una risposta",
+      "context": "Attraverso una registrazione, Arthur assiste al momento in cui Pensiero Profondo comunica il risultato. L’attesa collettiva contrasta con la brevità della risposta.",
+      "pre_read": "Segui il ritmo dell’attesa prima di concentrarti sul risultato.",
+      "questions": [
+        {
+          "id": "c27-paper-q1",
+          "kind": "comprehension",
+          "prompt": "Come viene preparato l’annuncio del risultato di Pensiero Profondo?"
+        },
+        {
+          "id": "c27-paper-q2",
+          "kind": "inference",
+          "prompt": "Perché una risposta tanto breve può deludere aspettative costruite per un tempo enorme?"
+        },
+        {
+          "id": "c27-paper-q3",
+          "kind": "language",
+          "prompt": "Racconta la scena senza citare il risultato, usando attesa, esitazione e sorpresa."
+        },
+        {
+          "id": "c27-paper-q4",
+          "kind": "discussion",
+          "prompt": "Una risposta precisa è necessariamente una risposta utile? Argomenta con un esempio originale."
+        }
+      ],
+      "language_focus": "Leggi una tua frase prima lentamente e poi velocemente; spiega come le pause modificano l’attesa.",
+      "support": {
+        "fr": "Analyser le contraste entre attente et résultat.",
+        "en": "Analyze the contrast between expectation and result."
+      },
+      "sources": [
+        "https://www.coursehero.com/lit/The-Hitchhikers-Guide-to-the-Galaxy/chapter-27-summary/"
+      ],
+      "teacher_notes": "La registrazione mostra una folla festante e due rappresentanti in attesa davanti al computer, dopo milioni di anni di calcoli. Pensiero Profondo prolunga l’attesa e avverte che il risultato non piacerà. Infine comunica il numero quarantadue."
+    },
+    {
+      "number": 28,
+      "title": "Trovare la domanda",
+      "context": "Il risultato non chiarisce il problema perché la domanda non è stata definita adeguatamente. Pensiero Profondo propone un nuovo progetto per cercarla.",
+      "pre_read": "Distingui il problema posto, il risultato ottenuto e l’interpretazione del risultato.",
+      "questions": [
+        {
+          "id": "c28-paper-q1",
+          "kind": "comprehension",
+          "prompt": "Secondo Pensiero Profondo, che cosa manca per comprendere la risposta?"
+        },
+        {
+          "id": "c28-paper-q2",
+          "kind": "inference",
+          "prompt": "Perché il nuovo progetto sposta l’attenzione dal calcolo alla formulazione del problema?"
+        },
+        {
+          "id": "c28-paper-q3",
+          "kind": "language",
+          "prompt": "Rendi più precisa una domanda troppo generale scegliendo scopo, destinatario e informazioni necessarie."
+        },
+        {
+          "id": "c28-paper-q4",
+          "kind": "discussion",
+          "prompt": "Ti è mai capitato di ricevere una risposta corretta a una domanda diversa da quella che intendevi?"
+        }
+      ],
+      "language_focus": "Scrivi tre versioni sempre più precise della stessa domanda e confronta le risposte che potrebbero produrre.",
+      "support": {
+        "fr": "Formuler une question précise avant de chercher une réponse.",
+        "en": "Formulate a precise question before seeking an answer."
+      },
+      "sources": [
+        "https://www.coursehero.com/lit/The-Hitchhikers-Guide-to-the-Galaxy/chapter-28-summary/"
+      ],
+      "teacher_notes": "Pensiero Profondo sostiene che quarantadue sia corretto, ma che nessuno conosca esattamente la domanda. Non può formularla personalmente: progetta un computer successivo, la Terra, con vita organica integrata. Quel nuovo programma dovrà cercare la domanda nell’arco di dieci milioni di anni."
+    },
+    {
+      "number": 29,
+      "title": "Il progetto dietro le azioni",
+      "context": "Zaphod, Ford e Trillian escono da un’esperienza simulata. Zaphod collega alcune decisioni recenti a un incontro con il precedente presidente e ai propri segreti.",
+      "pre_read": "Osserva quali spiegazioni modificano il significato di azioni già conosciute.",
+      "questions": [
+        {
+          "id": "c29-paper-q1",
+          "kind": "comprehension",
+          "prompt": "Quale ruolo attribuisce Zaphod al precedente presidente nella propria vicenda?"
+        },
+        {
+          "id": "c29-paper-q2",
+          "kind": "inference",
+          "prompt": "Perché nascondere un progetto anche a se stessi è una soluzione paradossale?"
+        },
+        {
+          "id": "c29-paper-q3",
+          "kind": "language",
+          "prompt": "Ricostruisci la sequenza distinguendo decisione, preparazione e conseguenza."
+        },
+        {
+          "id": "c29-paper-q4",
+          "kind": "discussion",
+          "prompt": "Quanto può essere affidabile un racconto fatto da una persona che sa di avere ricordi incompleti?"
+        }
+      ],
+      "language_focus": "Usa siccome per una causa nota e in modo da per uno scopo; applicali a due decisioni del capitolo.",
+      "support": {
+        "fr": "Relier décisions, intentions et souvenirs incomplets.",
+        "en": "Connect decisions, intentions, and incomplete memories."
+      },
+      "sources": [
+        "https://www.coursehero.com/lit/The-Hitchhikers-Guide-to-the-Galaxy/chapter-29-summary/"
+      ],
+      "teacher_notes": "Zaphod racconta che il precedente presidente Yooden Vranx gli aveva spiegato come rubare la Cuore d’Oro. Per realizzare il piano era diventato presidente e aveva alterato i propri cervelli, proteggendo il segreto dai controlli. Terminata la simulazione, il gruppo viene convocato dai topi."
+    },
+    {
+      "number": 30,
+      "title": "Un lavoro e un senso",
+      "context": "Arthur e Slartibartfast riflettono sulla distruzione della Terra e sul lavoro interrotto. Il progettista parla delle coste che crea prima che Arthur venga chiamato dai topi.",
+      "pre_read": "Confronta la ricerca di una grande spiegazione con l’importanza di un’attività concreta.",
+      "questions": [
+        {
+          "id": "c30-paper-q1",
+          "kind": "comprehension",
+          "prompt": "Perché il momento della distruzione della Terra rende la perdita particolarmente grave?"
+        },
+        {
+          "id": "c30-paper-q2",
+          "kind": "inference",
+          "prompt": "Quale rapporto emerge tra il lavoro di Slartibartfast e il suo modo di affrontare l’incertezza?"
+        },
+        {
+          "id": "c30-paper-q3",
+          "kind": "language",
+          "prompt": "Esprimi una conseguenza mancata usando se fosse successo più tardi, avrebbe…."
+        },
+        {
+          "id": "c30-paper-q4",
+          "kind": "discussion",
+          "prompt": "Un’attività significativa può aiutare anche quando non risolve le nostre domande più grandi?"
+        }
+      ],
+      "language_focus": "Formula un’ipotesi sul passato e separala chiaramente da ciò che è realmente accaduto.",
+      "support": {
+        "fr": "Parler d’une conséquence non réalisée et du sens du travail.",
+        "en": "Discuss an unrealized consequence and meaningful work."
+      },
+      "sources": [
+        "https://www.coursehero.com/lit/The-Hitchhikers-Guide-to-the-Galaxy/chapter-30-summary/"
+      ],
+      "teacher_notes": "La Terra è stata distrutta cinque minuti prima della conclusione del programma: il lavoro di dieci milioni di anni è andato perduto. Slartibartfast preferisce tenersi occupato progettando coste, anche sulla nuova Terra. Arthur viene convocato perché potrebbe conservare informazioni utili."
+    },
+    {
+      "number": 31,
+      "title": "Una proposta inaccettabile",
+      "context": "Arthur ritrova i compagni e incontra i topi. Il loro interesse per le informazioni che potrebbe conservare entra in conflitto con la sua sicurezza e la sua volontà.",
+      "pre_read": "Osserva chi definisce il problema e chi dovrebbe pagare il prezzo della soluzione.",
+      "questions": [
+        {
+          "id": "c31-paper-q1",
+          "kind": "comprehension",
+          "prompt": "Che cosa desiderano ottenere i topi da Arthur, e perché lui rifiuta?"
+        },
+        {
+          "id": "c31-paper-q2",
+          "kind": "inference",
+          "prompt": "Come il loro ragionamento trasforma una persona in un mezzo per raggiungere uno scopo?"
+        },
+        {
+          "id": "c31-paper-q3",
+          "kind": "language",
+          "prompt": "Formula un rifiuto fermo e cortese dal punto di vista di Arthur, con una motivazione chiara."
+        },
+        {
+          "id": "c31-paper-q4",
+          "kind": "discussion",
+          "prompt": "Quali limiti dovrebbe rispettare la ricerca della conoscenza quando coinvolge altre persone?"
+        }
+      ],
+      "language_focus": "Distingui proposta, consenso e imposizione; costruisci una frase originale per ciascuna situazione.",
+      "support": {
+        "fr": "Exprimer un refus et reconnaître un conflit éthique.",
+        "en": "Express refusal and identify an ethical conflict."
+      },
+      "sources": [
+        "https://www.coursehero.com/lit/The-Hitchhikers-Guide-to-the-Galaxy/chapter-31-summary/"
+      ],
+      "teacher_notes": "I topi vogliono estrarre e analizzare il cervello di Arthur, sperando che conservi tracce della domanda cercata. Intendono così evitare di ripetere l’intero programma terrestre. Arthur rifiuta perché l’operazione lo ucciderebbe; i compagni lo aiutano a tentare la fuga."
+    },
+    {
+      "number": 32,
+      "title": "Parole e comportamenti",
+      "context": "Durante la fuga, il gruppo si trova sotto il fuoco di due poliziotti. Le spiegazioni degli agenti contrastano con le loro azioni; intanto i topi cercano una soluzione di comodo.",
+      "pre_read": "Valuta le intenzioni dichiarate alla luce dei comportamenti osservabili.",
+      "questions": [
+        {
+          "id": "c32-paper-q1",
+          "kind": "comprehension",
+          "prompt": "Quale contraddizione emerge tra ciò che dicono i poliziotti e ciò che fanno?"
+        },
+        {
+          "id": "c32-paper-q2",
+          "kind": "inference",
+          "prompt": "Che cosa accomuna il modo in cui agenti e topi giustificano le proprie scelte?"
+        },
+        {
+          "id": "c32-paper-q3",
+          "kind": "language",
+          "prompt": "Riformula una giustificazione mettendo in evidenza la contraddizione con eppure o nonostante."
+        },
+        {
+          "id": "c32-paper-q4",
+          "kind": "discussion",
+          "prompt": "Quali elementi consideri più affidabili per valutare qualcuno: parole, azioni o risultati? Motiva."
+        }
+      ],
+      "language_focus": "Costruisci due frasi concessive e verifica che la seconda informazione contrasti davvero con la prima.",
+      "support": {
+        "fr": "Repérer une contradiction entre discours et comportement.",
+        "en": "Identify a contradiction between words and behavior."
+      },
+      "sources": [
+        "https://www.coursehero.com/lit/The-Hitchhikers-Guide-to-the-Galaxy/chapter-32-summary/"
+      ],
+      "teacher_notes": "I poliziotti dichiarano di non voler ferire nessuno e si descrivono come persone ragionevoli, ma continuano a sparare sul gruppo nascosto dietro i computer. I topi, persa la possibilità di usare Arthur, cercano una domanda inventata che sembri credibile."
+    },
+    {
+      "number": 33,
+      "title": "Una via d’uscita",
+      "context": "Gli spari cessano improvvisamente e il gruppo scopre che gli agenti non sono più una minaccia. Una vettura lasciata da Slartibartfast permette di tentare la fuga.",
+      "pre_read": "Distingui ciò che la scena chiarisce da ciò che lascia ancora senza spiegazione.",
+      "questions": [
+        {
+          "id": "c33-paper-q1",
+          "kind": "comprehension",
+          "prompt": "Che cosa permette al gruppo di abbandonare il luogo dello scontro?"
+        },
+        {
+          "id": "c33-paper-q2",
+          "kind": "inference",
+          "prompt": "Perché la fine del pericolo non coincide ancora con la comprensione della sua causa?"
+        },
+        {
+          "id": "c33-paper-q3",
+          "kind": "language",
+          "prompt": "Racconta la sequenza evitando di presentare come certe le cause che non sono ancora note."
+        },
+        {
+          "id": "c33-paper-q4",
+          "kind": "discussion",
+          "prompt": "In un’emergenza, quando è ragionevole agire prima di avere una spiegazione completa?"
+        }
+      ],
+      "language_focus": "Usa a quanto pare, probabilmente e sappiamo soltanto che per indicare il grado di certezza.",
+      "support": {
+        "fr": "Agir dans l’incertitude sans confondre observation et explication.",
+        "en": "Act under uncertainty without confusing observation with explanation."
+      },
+      "sources": [
+        "https://www.coursehero.com/lit/The-Hitchhikers-Guide-to-the-Galaxy/chapter-33-summary/"
+      ],
+      "teacher_notes": "Il gruppo scopre i poliziotti morti per il guasto simultaneo dei sistemi di sopravvivenza; la causa precisa non è ancora spiegata. Nel corridoio trova la vettura di Slartibartfast con un’indicazione sul comando da usare, che offre una via di fuga."
+    },
+    {
+      "number": 34,
+      "title": "Il ruolo inatteso di Marvin",
+      "context": "Tornati alla nave, i viaggiatori incontrano Marvin. Il suo racconto permette di collegare la sorte del computer della polizia a quanto è appena accaduto.",
+      "pre_read": "Cerca il dettaglio nuovo che permette di ricostruire una causa.",
+      "questions": [
+        {
+          "id": "c34-paper-q1",
+          "kind": "comprehension",
+          "prompt": "Che cosa racconta Marvin a Ford sul suo contatto con la nave della polizia?"
+        },
+        {
+          "id": "c34-paper-q2",
+          "kind": "inference",
+          "prompt": "Come cambia il ruolo di Marvin quando si comprende l’effetto della sua conversazione?"
+        },
+        {
+          "id": "c34-paper-q3",
+          "kind": "language",
+          "prompt": "Spiega il collegamento tra gli eventi usando poiché, per questo e di conseguenza."
+        },
+        {
+          "id": "c34-paper-q4",
+          "kind": "discussion",
+          "prompt": "Quanto conta ascoltare una persona che il gruppo tende a trascurare? Collega la risposta alla scena."
+        }
+      ],
+      "language_focus": "Riferisci una spiegazione altrui distinguendo ha detto che da ne deduco che; non confondere racconto e inferenza.",
+      "support": {
+        "fr": "Relier une nouvelle information à un événement précédent.",
+        "en": "Connect new information to a previous event."
+      },
+      "sources": [
+        "https://www.coursehero.com/lit/The-Hitchhikers-Guide-to-the-Galaxy/chapter-34-summary/"
+      ],
+      "teacher_notes": "Marvin racconta a Ford di essersi collegato al computer della nave della polizia per parlargli della propria visione dell’universo. Secondo il suo racconto, il computer si è autodistrutto. Questo spiega il collasso dei sistemi di sopravvivenza degli agenti collegati alla nave."
+    },
+    {
+      "number": 35,
+      "title": "Continuare il viaggio",
+      "context": "La Cuore d’Oro si allontana da Magrathea. Arthur consulta la Guida mentre una nuova destinazione riporta il gruppo a un bisogno semplice e quotidiano.",
+      "pre_read": "Osserva quali aspetti vengono conclusi e quali restano aperti.",
+      "questions": [
+        {
+          "id": "c35-paper-q1",
+          "kind": "comprehension",
+          "prompt": "Come si comporta Arthur durante il viaggio conclusivo rispetto all’inizio della sua avventura?"
+        },
+        {
+          "id": "c35-paper-q2",
+          "kind": "inference",
+          "prompt": "Che effetto produce il ritorno al bisogno di mangiare dopo le grandi domande affrontate?"
+        },
+        {
+          "id": "c35-paper-q3",
+          "kind": "language",
+          "prompt": "Formula un bilancio di Arthur usando all’inizio, progressivamente e ormai."
+        },
+        {
+          "id": "c35-paper-q4",
+          "kind": "discussion",
+          "prompt": "Quale domanda aperta porteresti in una discussione finale sul libro, e perché ti interessa?"
+        }
+      ],
+      "language_focus": "Prepara un intervento di un minuto: tesi sul cambiamento di Arthur, due esempi e una domanda finale.",
+      "support": {
+        "fr": "Faire un bilan argumenté et ouvrir une discussion.",
+        "en": "Give a reasoned assessment and open a discussion."
+      },
+      "sources": [
+        "https://www.coursehero.com/lit/The-Hitchhikers-Guide-to-the-Galaxy/chapter-35-summary/"
+      ],
+      "teacher_notes": "Arthur sfoglia volontariamente la Guida mentre la nave prosegue il viaggio: mostra maggiore disponibilità a conoscere il nuovo ambiente. Legge una riflessione sulle civiltà collegata al mangiare. Zaphod gli propone quindi di raggiungere il ristorante al termine dell’universo."
+    }
+  ]
+}
