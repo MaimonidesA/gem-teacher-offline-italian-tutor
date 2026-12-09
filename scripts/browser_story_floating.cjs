@@ -138,14 +138,29 @@ async function until(check, label) {
       return audio ? { time: audio.currentTime, paused: audio.paused, count: window.__audios.filter(item => item.src.includes('/story-audio/')).length } : null;
     });
     const visibleDock = async () => {
-      const box = await dock.boundingBox();
-      const viewport = await page.evaluate(() => ({ width: innerWidth, height: innerHeight, scroll: document.documentElement.scrollWidth }));
-      assert(box && box.x >= 0 && box.y >= 0 && box.x + box.width <= viewport.width + 1 && box.y + box.height <= viewport.height + 1, 'Playback controls must remain entirely in the viewport');
-      assert(viewport.scroll <= viewport.width, 'The mobile page must not overflow horizontally');
+      // setViewportSize can complete before the app's resize animation frame.
+      // Await its actual viewport update, then sample layout and viewport atomically.
+      await page.waitForFunction(() => {
+        const element = document.querySelector('.story-floating-controls'), viewport = window.visualViewport;
+        const height = viewport?.height || innerHeight, inset = Math.max(0, innerHeight - height - (viewport?.offsetTop || 0));
+        return element && Math.abs(parseFloat(element.style.getPropertyValue('--story-visible-height')) - height) < .5
+          && Math.abs(parseFloat(element.style.getPropertyValue('--story-viewport-inset')) - inset) < .5;
+      });
+      const metrics = await page.evaluate(() => {
+        const element = document.querySelector('.story-floating-controls'), style = element && getComputedStyle(element), viewport = window.visualViewport;
+        return { box: element?.getBoundingClientRect().toJSON(), width: innerWidth, height: innerHeight, scroll: document.documentElement.scrollWidth,
+          visual: viewport && { width: viewport.width, height: viewport.height, top: viewport.offsetTop, left: viewport.offsetLeft },
+          css: style && { visibleHeight: style.getPropertyValue('--story-visible-height'), inset: style.getPropertyValue('--story-viewport-inset'), maxHeight: style.maxHeight, bottom: style.bottom },
+          focused: document.activeElement?.id, keyboard: element?.classList.contains('is-keyboard') };
+      });
+      const { box } = metrics;
+      assert(box && box.x >= 0 && box.y >= 0 && box.right <= metrics.width + 1 && box.bottom <= metrics.height + 1, 'Playback controls must remain entirely in the viewport: ' + JSON.stringify(metrics));
+      assert(metrics.scroll <= metrics.width, 'The mobile page must not overflow horizontally: ' + JSON.stringify(metrics));
       for (const button of [toggle, record, ask]) {
         const rect = await button.boundingBox();
         assert(rect.width >= 40 && rect.height >= 40, 'Floating controls must remain touch-sized');
       }
+      return metrics;
     };
     await page.goto(base); await page.waitForFunction(() => state.data);
     await page.evaluate(async () => { await api('/api/settings', { auto_speak: true, auto_translate: true }); await refresh(); });
@@ -199,9 +214,11 @@ async function until(check, label) {
     // A typed clarification keeps the spoken context too; a smaller viewport leaves the input above the dock.
     await openQuestion(); await page.setViewportSize({ width: 390, height: 480 });
     await page.locator('#story-floating-question').fill('Puoi spiegarlo in un altro modo?'); await page.locator('#story-floating-question').focus();
-    await visibleDock();
+    const keyboardMetrics = await visibleDock();
     const questionBox = await page.locator('#story-floating-question').boundingBox(), controlsBox = await dock.boundingBox();
     assert(questionBox.y >= controlsBox.y && questionBox.y + questionBox.height <= controlsBox.y + controlsBox.height, 'Focused question must remain visible within the floating composer');
+    await screenshot('story-floating-keyboard-sized-mobile.png');
+    if (process.env.STORY_FLOATING_ARTIFACTS) fs.writeFileSync(path.join(process.env.STORY_FLOATING_ARTIFACTS, 'story-floating-keyboard-metrics.json'), JSON.stringify({ ...keyboardMetrics, questionBox }, null, 2));
     await page.locator('[data-story-form="floating-ask"] button').click(); await teacherPlaying();
     assert.deepEqual(help.at(-1).teacher_context, { text: explanation, language: 'fr' });
     await page.setViewportSize({ width: 390, height: 844 });
