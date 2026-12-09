@@ -23,3 +23,7 @@ artifacts/
 *.cer
 node_modules/
 .DS_Store
+.portable-mode
+.portable-mode.tmp
+.portable-phone
+.portable-phone.tmp

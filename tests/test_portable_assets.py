@@ -1,0 +1,148 @@
+import hashlib
+import importlib.util
+import io
+import json
+import os
+from pathlib import Path
+import ssl
+import sys
+import tempfile
+import unittest
+from unittest.mock import patch
+
+ROOT = Path(__file__).resolve().parent.parent
+spec = importlib.util.spec_from_file_location("install_speech_assets", ROOT / "scripts/install_speech_assets.py")
+assets = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(assets)
+with patch.dict(sys.modules, {"install_speech_assets": assets}):
+    spec = importlib.util.spec_from_file_location("container_entrypoint", ROOT / "scripts/container_entrypoint.py")
+    entrypoint = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(entrypoint)
+
+
+class PortableAssetTests(unittest.TestCase):
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.root = Path(temporary.name)
+        self.runtime = self.root / "runtime"
+        self.payload = b"A small fixture standing in for an independently downloaded voice."
+        self.item = {"path": "voices/it.onnx", "url": "https://huggingface.co/example/resolve/abc/model.onnx",
+                     "sha256": hashlib.sha256(self.payload).hexdigest(), "size": len(self.payload)}
+        self.manifest = self.root / "manifest.json"
+        self.manifest.write_text(json.dumps({"files": [self.item]}))
+
+    def install(self, payload=None):
+        return assets.install(self.runtime, manifest_path=self.manifest,
+                              opener=lambda *args, **kwargs: io.BytesIO(self.payload if payload is None else payload))
+
+    def test_verified_install_is_reusable_offline_and_fast_check_does_not_hash(self):
+        self.install()
+        target = self.runtime / self.item["path"]
+        self.assertEqual(target.read_bytes(), self.payload)
+        before = target.stat().st_mtime_ns
+        with patch.object(assets, "checksum", side_effect=AssertionError("Startup must not hash model files")):
+            self.assertTrue(assets.ready(self.runtime, manifest_path=self.manifest))
+        assets.install(self.runtime, manifest_path=self.manifest,
+                       opener=lambda *a, **k: self.fail("Valid assets must never be downloaded again"))
+        self.assertEqual(target.stat().st_mtime_ns, before)
+        self.assertTrue(assets.ready(self.runtime, manifest_path=self.manifest, full=True))
+
+    def test_corruption_requires_repair_and_success_replaces_it(self):
+        self.install()
+        target = self.runtime / self.item["path"]
+        target.write_bytes(b"corrupt")
+        self.assertFalse(assets.ready(self.runtime, manifest_path=self.manifest))
+        self.install()
+        self.assertTrue(assets.ready(self.runtime, manifest_path=self.manifest, full=True))
+
+    def test_failed_download_keeps_existing_file_and_cleans_temporary_files(self):
+        target = self.runtime / self.item["path"]
+        target.parent.mkdir(parents=True)
+        target.write_bytes(b"previous file")
+        with patch.object(assets.time, "sleep"), self.assertRaisesRegex(ValueError, "Checksum mismatch"):
+            self.install(b"x" * len(self.payload))
+        self.assertEqual(target.read_bytes(), b"previous file")
+        self.assertEqual(list(target.parent.glob(".download-*")), [])
+        self.assertFalse((self.runtime / assets.RECEIPT).exists())
+
+    def test_upgraded_manifest_invalidates_old_receipt(self):
+        self.install()
+        self.manifest.write_text(json.dumps({"files": [self.item], "revision": 2}))
+        self.assertFalse(assets.ready(self.runtime, manifest_path=self.manifest))
+
+    def test_asset_destinations_cannot_escape_runtime(self):
+        for path in ("../outside", "/tmp/outside"):
+            with self.subTest(path=path):
+                self.manifest.write_text(json.dumps({"files": [{**self.item, "path": path}]}))
+                with self.assertRaisesRegex(ValueError, "destination"):
+                    self.install()
+
+    def test_repository_manifest_has_all_required_voices_and_whisper_with_pinned_sources(self):
+        files, _ = assets.manifest()
+        self.assertEqual(len(files), 14)
+        paths = {item["path"] for item in files}
+        for voice in ("it", "fr", "en", "it-serena"):
+            self.assertTrue({f"voices/{voice}.onnx", f"voices/{voice}.onnx.json", f"voices/{voice}-MODEL_CARD.md"} <= paths)
+        self.assertIn("whisper/ggml-small.bin", paths)
+        for item in files:
+            self.assertRegex(item["url"], r"/resolve/[a-f0-9]{40}/")
+            self.assertRegex(item["sha256"], r"^[a-f0-9]{64}$")
+
+
+class PortableModelTests(unittest.TestCase):
+    def test_installed_local_model_check_accepts_default_tag_but_rejects_remote_inventory(self):
+        with patch.object(entrypoint, "MODEL", "gemma4"), patch.object(entrypoint, "query") as query:
+            query.return_value = {"models": [{"name": "gemma4:latest"}]}
+            self.assertTrue(entrypoint.model_ready())
+            query.return_value = {"models": [{"name": "gemma4:latest", "remote_host": "example.invalid"}]}
+            self.assertFalse(entrypoint.model_ready())
+            self.assertEqual(query.call_args.args, ("/api/tags",))
+
+    def test_invalid_or_cloud_models_are_rejected_before_network(self):
+        for name in ("gemma4:31b-cloud", "https://example.invalid/model", "", "model with spaces"):
+            with self.subTest(name=name), patch.object(entrypoint, "MODEL", name), patch.object(entrypoint, "query") as query:
+                with self.assertRaisesRegex(ValueError, "local Ollama"):
+                    entrypoint.model_ready()
+                query.assert_not_called()
+
+    def test_model_pull_skips_download_when_already_installed(self):
+        with patch.object(entrypoint, "model_ready", return_value=True), patch.object(entrypoint.OPENER, "open") as opener:
+            entrypoint.pull_model()
+            opener.assert_not_called()
+
+
+class PortableHealthTests(unittest.TestCase):
+    def app_response(self):
+        return io.BytesIO(json.dumps({"online": True, "voices": {"it": True, "fr": True, "en": True},
+                                     "whisper": True}).encode())
+
+    def test_computer_only_health_never_opens_tls_or_reads_private_ca(self):
+        with patch.dict(os.environ, {"PARLIAMO_LAN": "0"}), \
+                patch.object(entrypoint.OPENER, "open", return_value=self.app_response()), \
+                patch.object(entrypoint.ssl, "create_default_context") as tls:
+            entrypoint.health()
+            tls.assert_not_called()
+
+    def test_phone_health_uses_persistent_ca_and_checks_https_listener(self):
+        with patch.dict(os.environ, {"PARLIAMO_LAN": "1", "PARLIAMO_DATA": "/test/private-data"}), \
+                patch.object(entrypoint.OPENER, "open", return_value=self.app_response()), \
+                patch.object(entrypoint.ssl, "create_default_context") as tls, \
+                patch.object(entrypoint.urllib.request, "build_opener") as make_opener:
+            make_opener.return_value.open.return_value = io.BytesIO(b'{"enabled": true}')
+            entrypoint.health()
+            tls.assert_called_once_with(cafile="/test/private-data/tls/phone-ca.crt")
+            handler = make_opener.call_args.args[1]
+            self.assertIs(handler._context, tls.return_value)
+            make_opener.return_value.open.assert_called_once_with("https://127.0.0.1:9443/api/network", timeout=8)
+
+    def test_phone_health_does_not_ignore_certificate_errors(self):
+        with patch.dict(os.environ, {"PARLIAMO_LAN": "1"}), \
+                patch.object(entrypoint.OPENER, "open", return_value=self.app_response()), \
+                patch.object(entrypoint.ssl, "create_default_context", side_effect=ssl.SSLError("Untrusted certificate")), \
+                self.assertRaises(ssl.SSLError):
+            entrypoint.health()
+
+
+if __name__ == "__main__":
+    unittest.main()

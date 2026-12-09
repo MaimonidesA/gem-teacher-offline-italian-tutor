@@ -1,8 +1,12 @@
 """Local Ollama adapter and bounded, streaming lesson responses."""
 import base64
+from collections import OrderedDict
+from copy import deepcopy
 import io
 import json
+import os
 import re
+import threading
 import time
 import urllib.error
 import urllib.request
@@ -12,8 +16,24 @@ from .curriculum import BY_ID, STEPS
 from .learning import clean_assessment, compact_notes, segment_kind
 
 OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+_MODEL_INFO_CACHE = OrderedDict()
+_MODEL_INFO_LOCK = threading.Lock()
+_MODEL_INFO_TTL = 30
 
 def request(path, payload=None, timeout=10):
+    if path in ("/api/chat", "/api/generate") and payload is not None:
+        # Container limits are opt-in; existing desktop preferences stay intact.
+        payload = dict(payload)
+        if os.environ.get("PARLIAMO_NUM_THREADS"):
+            try:
+                threads = int(os.environ["PARLIAMO_NUM_THREADS"])
+            except ValueError as exc:
+                raise ValueError("PARLIAMO_NUM_THREADS doit être un entier de 1 à 64.") from exc
+            if not 1 <= threads <= 64:
+                raise ValueError("PARLIAMO_NUM_THREADS doit être un entier de 1 à 64.")
+            payload["options"] = {**payload.get("options", {}), "num_thread": threads}
+        if os.environ.get("PARLIAMO_KEEP_ALIVE"):
+            payload["keep_alive"] = os.environ["PARLIAMO_KEEP_ALIVE"]
     req = urllib.request.Request(config.OLLAMA + path,
         data=json.dumps(payload).encode() if payload is not None else None,
         headers={"Content-Type": "application/json"})
@@ -29,13 +49,33 @@ def inventory():
     return [m for m in models if not m.get("remote_host") and not m.get("remote_model")
             and "cloud" not in m["name"].lower()]
 
-def model_info(name):
-    if name not in [m["name"] for m in inventory()]:
+def model_info(name, *, installed=None):
+    """Reuse immutable metadata while checking local availability on every call.
+
+    Health checks may pass their fresh inventory to avoid a second tags request.
+    A replaced model, different daemon, or expired entry always refreshes show.
+    """
+    models = inventory() if installed is None else installed
+    model = next((m for m in models if m["name"] == name and not m.get("remote_host")
+                  and not m.get("remote_model") and "cloud" not in m["name"].lower()), None)
+    if model is None:
         raise ValueError("Choisissez un modèle installé localement dans les réglages.")
-    result = query("/api/show", {"model": name})
-    if result.get("remote_model") or result.get("remote_host"):
-        raise ValueError("Les modèles cloud sont désactivés.")
-    return result
+    key = (config.OLLAMA, name, model.get("digest"), model.get("modified_at"))
+    with _MODEL_INFO_LOCK:
+        cached = _MODEL_INFO_CACHE.get(key)
+        if cached and time.monotonic() - cached[0] < _MODEL_INFO_TTL:
+            _MODEL_INFO_CACHE.move_to_end(key)
+            return deepcopy(cached[1])
+        result = query("/api/show", {"model": name})
+        if result.get("remote_model") or result.get("remote_host"):
+            raise ValueError("Les modèles cloud sont désactivés.")
+        # Without a content identity, capability changes cannot be detected.
+        if model.get("digest"):
+            _MODEL_INFO_CACHE[key] = (time.monotonic(), deepcopy(result))
+            _MODEL_INFO_CACHE.move_to_end(key)
+            while len(_MODEL_INFO_CACHE) > 16:
+                _MODEL_INFO_CACHE.popitem(last=False)
+        return result
 
 SCHEMA = {
     "type": "object", "properties": {

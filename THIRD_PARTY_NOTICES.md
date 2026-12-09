@@ -4,10 +4,32 @@ The application's original source and artwork are licensed under the MIT
 license in [LICENSE](LICENSE). The assets below are external dependencies; their
 licenses are separate, and `runtime/` is excluded from the public source repository.
 
-Parliamo's runtime uses these independently installed open-source components:
+## Portable installation
+
+The Docker recipe installs external software inside the image. Pinned package
+versions are listed in [requirements-portable.txt](requirements-portable.txt),
+base images and the whisper.cpp source archive in [Dockerfile](Dockerfile), and
+exact speech asset URLs, checksums and model-card files in
+[resources/portable-assets.json](resources/portable-assets.json).
+
+Piper 1.4.2 is GPL-3.0; its installed package retains the license, and its source
+is available from [OHF-Voice/piper1-gpl](https://github.com/OHF-Voice/piper1-gpl).
+whisper.cpp's MIT notice is installed with the compiled tool. Other Python
+packages retain their notices in the image. Voice model cards are downloaded
+beside each voice, including the separately licensed Serena voice below.
+
+The local Gemma model is downloaded by Ollama during explicit setup and kept in
+its own volume. Its upstream model license applies. The source repository
+contains no model weights, downloaded voices, private book imports, human
+narration, or learner data. Retain component notices when redistributing a
+prepared installation.
+
+## Original native installation
+
+Parliamo's native runtime uses these independently installed components:
 
 - **Ollama / Gemma 4:** the system's existing service and model files; not copied
-  into this source checkout. Model/version details are in README.md.
+  into this source checkout. Model/version details are in [the usage guide](docs/USER_GUIDE.md#model-and-measured-performance).
 - **Piper TTS 1.4.2:** copied local Python runtime. Its GPL-3.0 license and the
   other packages' notices remain under `runtime/piper/` (including
   `piper_tts-1.4.2.dist-info/licenses/COPYING`). No Piper source is imported into

@@ -1,0 +1,16 @@
+# Only source and public teaching resources enter the build context.
+**
+!Dockerfile
+!requirements-portable.txt
+!LICENSE
+!THIRD_PARTY_NOTICES.md
+!teacher/
+!teacher/**
+!web/
+!web/**
+!resources/
+!resources/**
+!scripts/
+!scripts/**
+**/__pycache__/
+**/*.pyc

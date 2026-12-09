@@ -10,6 +10,33 @@ import threading
 from pathlib import Path
 from . import config
 
+SPEECH_CACHE_BYTES = 150 * 1024 * 1024
+
+
+def prune_cache(folder, keep):
+    """Bound regenerable audio with one stat per entry; books live elsewhere."""
+    files, total = [], 0
+    with os.scandir(folder) as entries:
+        for entry in entries:
+            if entry.name.startswith('.') or not entry.name.endswith('.wav'):
+                continue
+            try:
+                if not entry.is_file():
+                    continue
+                stat = entry.stat()
+            except FileNotFoundError:
+                continue  # Another process may be pruning the same cache.
+            files.append((stat.st_mtime, Path(entry.path), stat.st_size))
+            total += stat.st_size
+    if total <= SPEECH_CACHE_BYTES:
+        return
+    for _, path, size in sorted(files, key=lambda item: item[0]):
+        if total <= SPEECH_CACHE_BYTES:
+            break
+        if path != keep:
+            path.unlink(missing_ok=True)
+            total -= size
+
 
 def voice_for(language, teacher):
     if not isinstance(teacher, str) or teacher not in config.TEACHERS:
@@ -96,15 +123,7 @@ class Speech:
             if cache_dir is None:
                 # Ordinary conversation audio is regenerable; prepared books
                 # live separately and must survive this eviction policy.
-                files = sorted((p for p in output.parent.glob("*.wav") if not p.name.startswith('.')),
-                               key=lambda p: p.stat().st_mtime)
-                total = sum(p.stat().st_size for p in files)
-                for path in files:
-                    if total <= 150 * 1024 * 1024:
-                        break
-                    if path != output:
-                        total -= path.stat().st_size
-                        path.unlink(missing_ok=True)
+                prune_cache(output.parent, output)
         return output
 
     def _synthesize_file(self, text, model, speaker, rate, output):
@@ -130,12 +149,18 @@ def transcribe(audio, language):
     model = config.RUNTIME / "whisper/ggml-small.bin"
     if not binary.exists() or not model.exists():
         raise ValueError("Whisper n’est pas installé. Utilisez l’audio natif ou lancez le bootstrap.")
+    try:
+        threads = int(os.environ.get("PARLIAMO_WHISPER_THREADS", "4"))
+    except ValueError as exc:
+        raise ValueError("PARLIAMO_WHISPER_THREADS doit être un entier de 1 à 32.") from exc
+    if not 1 <= threads <= 32:
+        raise ValueError("PARLIAMO_WHISPER_THREADS doit être un entier de 1 à 32.")
     with tempfile.TemporaryDirectory(prefix="parliamo-") as folder:
         from pathlib import Path
         wav = Path(folder) / "input.wav"
         wav.write_bytes(audio)
         env = dict(os.environ, LD_LIBRARY_PATH=str(config.RUNTIME / "whisper/lib"))
-        result = subprocess.run([str(binary), "-m", str(model), "-f", str(wav), "-l", "auto", "-nt", "-np", "-t", "4"],
+        result = subprocess.run([str(binary), "-m", str(model), "-f", str(wav), "-l", "auto", "-nt", "-np", "-t", str(threads)],
                                 env=env, capture_output=True, text=True, timeout=90)
         if result.returncode:
             raise ValueError("Whisper n’a pas pu transcrire cet enregistrement.")

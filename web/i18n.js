@@ -3,6 +3,12 @@
    translated by this layer. Original French nodes are retained for switching back. */
 (() => {
   const en = {
+    'Professeur indisponible · Consultez les préférences':'Teacher unavailable · Check Preferences',
+    'Professeur occupé · Une réponse est en cours':'Teacher busy · A reply is in progress',
+    'Occupé':'Busy','Diagnostic actualisé.':'Status refreshed.',
+    'Préparation…':'Getting ready…','Sofia est prête.':'Sofia is ready.',
+    'Installé · CPU':'Installed · CPU','Non installé':'Not installed',
+    'SQLite · cet ordinateur':'SQLite · this computer',
     'Lire ensemble':'Story Time','LIRE ENSEMBLE':'STORY TIME',
     'Lire FR':'Read FR','Langue par défaut des corrections':'Default correction language',
     'Chaque correction propose toujours le texte et l’audio en français et en anglais.':'Every correction offers text and audio in both French and English.',
@@ -89,6 +95,8 @@
         .replace(/ · votre professeur$/,' · your teacher')
         .replace(/^([A-Z]{2}) · CONSEIL$/,'$1 · TIP').replace(/^([A-Z]{2}) · TRADUCTION$/,'$1 · TRANSLATION')
         .replace(/^Tout reste ici · /,'Everything stays here · ')
+        .replace(/ · Non chargé$/,' · Not loaded').replace(/ · Inconnu$/,' · Unknown')
+        .replace(/^(\d+) Mo$/,'$1 MB')
         .replace(/^Serveur local déconnecté$/,'Local server disconnected');
       if(changed!==value)changed=changed.replace(/\bitalien\b/g,'Italian').replace(/\bfrançais\b/g,'French').replace(/\banglais\b/g,'English');
     }

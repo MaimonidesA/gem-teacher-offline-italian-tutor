@@ -51,8 +51,22 @@ async function checkHealth() {
   const profileId=state.profileId;
   try { const health = await api('/api/health'); if(profileId!==state.profileId)return; state.health=health;
     $('#status-dot').classList.toggle('ready',health.online);
-    $('#status-text').textContent = health.online ? `Tout reste ici · ${health.model} · ${health.placement}` : 'Professeur indisponible · Consultez les préférences';
-  } catch { if(profileId!==state.profileId)return; $('#status-text').textContent = 'Serveur local déconnecté'; $('#status-dot').classList.remove('ready'); }
+    $('#status-text').textContent = health.online ? (health.busy?'Professeur occupé · Une réponse est en cours':`Tout reste ici · ${health.model} · ${health.placement}`) : 'Professeur indisponible · Consultez les préférences';
+  } catch { if(profileId!==state.profileId)return; state.health=null; $('#status-text').textContent = 'Serveur local déconnecté'; $('#status-dot').classList.remove('ready'); }
+  finally {
+    if(profileId===state.profileId){
+      if($('#system-status'))$('#system-status').innerHTML=systemStatus(state.health);
+      const select=$('#model'),models=state.health?.models;
+      if(select&&models)select.innerHTML=modelOptions(models,select.value);
+    }
+  }
+}
+function modelOptions(models=[],selected) {
+  const choices=models.some(m=>m.name===selected)?models:[{name:selected},...models];
+  return choices.map(m=>`<option value="${esc(m.name)}" ${m.name===selected?'selected':''}>${esc(m.name)} ${m.parameters?`· ${esc(m.parameters)}`:''}</option>`).join('');
+}
+function systemStatus(h) {
+  return `<div><dt>Professeur</dt><dd>${h?.online?(h.busy?'Occupé':'Disponible'):'À vérifier'}</dd></div><div><dt>Calcul du modèle</dt><dd>${esc(h?.placement||'En attente')}</dd></div><div><dt>Mémoire GPU du modèle</dt><dd>${Number.isFinite(h?.vram_mb)?`${h.vram_mb} Mo`:'Non chargé'}</dd></div><div><dt>Audio natif</dt><dd>${h?.audio?'Pris en charge':'Indisponible'}</dd></div><div><dt>Voix Piper</dt><dd>CPU · local</dd></div><div><dt>Whisper</dt><dd>${h?.whisper?'Installé · CPU':'Non installé'}</dd></div><div><dt>Stockage</dt><dd>SQLite · cet ordinateur</dd></div>`;
 }
 function sessionKey(profileId=state.profileId){return 'parliamo-session:'+profileId;}
 function teacherInfo(id=state.data?.settings.teacher){
@@ -197,9 +211,9 @@ function renderSettings() {
     <label class="toggle-row"><span>Une touche d’humour<small>Quelques sourires dans la conversation, toujours bienveillants.</small></span><input type="checkbox" name="humor" ${s.humor?'checked':''}></label>
     <div class="field-row"><div class="field"><label for="audio_mode">Écoute du microphone</label><select class="input" id="audio_mode" name="audio_mode"><option value="native" ${s.audio_mode==='native'?'selected':''}>Gemma · audio direct</option><option value="whisper" ${s.audio_mode==='whisper'?'selected':''}>Whisper puis Gemma</option></select><small>Audio direct : un seul appel au professeur.</small></div><div class="field"><label for="pause_ms">Pause avant de répondre</label><select class="input" id="pause_ms" name="pause_ms">${[[450,'Rapide · 0,45 s'],[650,'Naturelle · 0,65 s'],[1000,'Prendre mon temps · 1 s'],[1500,'Réfléchir · 1,5 s']].map(([v,n])=>`<option value="${v}" ${s.pause_ms===v?'selected':''}>${n}</option>`).join('')}</select><small>En mode voix ouverte uniquement.</small></div></div>
     <div class="field"><label for="mic_device">Microphone</label><select id="mic_device" name="mic_device" class="input"><option value="${esc(s.mic_device)}">${s.mic_device?'Microphone sélectionné':'Microphone système par défaut'}</option></select><button class="text-button" type="button" data-action="microphones">Afficher les microphones</button></div>
-    <div class="field"><label for="model">Le modèle local de Sofia</label><select class="input" id="model" name="model">${(h?.models?.length?h.models:[{name:s.model}]).map(m=>`<option value="${esc(m.name)}" ${m.name===s.model?'selected':''}>${esc(m.name)} ${m.parameters?`· ${esc(m.parameters)}`:''}</option>`).join('')}</select><small>Les modèles cloud sont exclus. Aucune installation automatique.</small></div>
+    <div class="field"><label for="model">Le modèle local de Sofia</label><select class="input" id="model" name="model">${modelOptions(h?.models,s.model)}</select><small>Les modèles cloud sont exclus. Aucune installation automatique.</small></div>
     <button class="button" type="submit">Enregistrer mes préférences ${icon('check')}</button></form>
-    <aside><section class="panel"><div class="panel-title"><h3>Tout se passe ici.</h3>${icon('lock')}</div><dl class="system-list"><div><dt>Professeur</dt><dd>${h?.online?'Disponible':'À vérifier'}</dd></div><div><dt>Calcul du modèle</dt><dd>${esc(h?.placement||'En attente')}</dd></div><div><dt>Mémoire GPU du modèle</dt><dd>${h?.vram_mb?`${h.vram_mb} Mo`:'Non chargé'}</dd></div><div><dt>Audio natif</dt><dd>${h?.audio?'Pris en charge':'Indisponible'}</dd></div><div><dt>Voix Piper</dt><dd>CPU · local</dd></div><div><dt>Whisper</dt><dd>${h?.whisper?'Installé · CPU':'Non installé'}</dd></div><div><dt>Stockage</dt><dd>SQLite · cet ordinateur</dd></div></dl><div class="privacy-note"><strong>Vos mots vous appartiennent.</strong>Conversations, progrès et carnet sont enregistrés ici. Les enregistrements du micro sont traités en mémoire ; ils ne sont pas conservés. Aucun service de reconnaissance vocale du navigateur n’est utilisé.</div><div class="settings-actions"><button class="button secondary small" data-action="diagnostic">Vérifier</button><button class="button secondary small" data-action="warmup">Préparer Sofia</button></div></section><section class="panel" style="margin-top:20px"><h3>La suite de votre apprentissage</h3><p class="subtle" style="margin:12px 0">Exportez vos conversations, corrections, consignes et retours pour une sauvegarde ou pour préparer de meilleures leçons avec un futur modèle.</p><button class="text-button" data-action="export">${icon('download')} Exporter toutes mes données</button></section></aside></div>`;
+    <aside><section class="panel"><div class="panel-title"><h3>Tout se passe ici.</h3>${icon('lock')}</div><dl class="system-list" id="system-status">${systemStatus(h)}</dl><div class="privacy-note"><strong>Vos mots vous appartiennent.</strong>Conversations, progrès et carnet sont enregistrés ici. Les enregistrements du micro sont traités en mémoire ; ils ne sont pas conservés. Aucun service de reconnaissance vocale du navigateur n’est utilisé.</div><div class="settings-actions"><button class="button secondary small" data-action="diagnostic">Vérifier</button><button class="button secondary small" data-action="warmup">Préparer Sofia</button></div></section><section class="panel" style="margin-top:20px"><h3>La suite de votre apprentissage</h3><p class="subtle" style="margin:12px 0">Exportez vos conversations, corrections, consignes et retours pour une sauvegarde ou pour préparer de meilleures leçons avec un futur modèle.</p><button class="text-button" data-action="export">${icon('download')} Exporter toutes mes données</button></section></aside></div>`;
   $('#settings-form').addEventListener('submit',saveSettings);
   const panel=document.createElement('section');panel.className='panel phone-panel';
   $('.settings-grid>aside').prepend(panel);
@@ -561,8 +575,13 @@ document.addEventListener('click',async event=>{
       case 'reveal':state.review.revealed=true;return renderReview();
       case 'end-review':state.review=null;return renderNotebook();
       case 'export':return await exportData();
-      case 'diagnostic':await checkHealth();renderSettings();return toast('Diagnostic actualisé.');
-      case 'warmup':button.disabled=true;button.textContent='Préparation…';await api('/api/warmup',{});await checkHealth();renderSettings();return toast('Sofia est prête.');
+      case 'diagnostic':await checkHealth();return toast('Diagnostic actualisé.');
+      case 'warmup':{
+        button.disabled=true;button.textContent='Préparation…';
+        try{await api('/api/warmup',{});await checkHealth();toast('Sofia est prête.');}
+        finally{button.disabled=false;button.textContent='Préparer Sofia';}
+        return;
+      }
       case 'microphones':{const stream=await navigator.mediaDevices.getUserMedia({audio:true});stream.getTracks().forEach(t=>t.stop());const devices=await navigator.mediaDevices.enumerateDevices();$('#mic_device').innerHTML='<option value="">Microphone système par défaut</option>'+devices.filter(d=>d.kind==='audioinput').map(d=>`<option value="${esc(d.deviceId)}" ${d.deviceId===state.data.settings.mic_device?'selected':''}>${esc(d.label||'Microphone')}</option>`).join('');return;}
       case 'save-phrase':return wordModal({...phraseForBase(state.lastResult),target:state.session.target});
       case 'coffee-open':return await startCoffee();

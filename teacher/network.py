@@ -72,12 +72,26 @@ def interfaces():
     return result
 
 
-def client_allowed(address, local_interfaces):
+def client_allowed(address, local_interfaces, *, container=False):
     try:
         ip = ipaddress.ip_address(address)
-        return ip.is_loopback or any(ip in interface.network for interface in local_interfaces)
+        # Docker forwards the loopback-published port from its private bridge.
+        # This is opt-in; Host and Origin checks remain mandatory in the server.
+        return (ip.is_loopback or any(ip in interface.network for interface in local_interfaces)
+                or container and any(ip in subnet for subnet in PRIVATE))
     except ValueError:
         return False
+
+
+def container_phone_interfaces():
+    """The host Wi-Fi address is supplied explicitly, never guessed in Docker."""
+    try:
+        ip = ipaddress.IPv4Address(config.PHONE_HOST)
+        if not any(ip in subnet for subnet in PRIVATE):
+            raise ValueError
+    except ValueError as exc:
+        raise ValueError("Set PARLIAMO_PHONE_HOST to this computer's private Wi-Fi IPv4 address.") from exc
+    return [ipaddress.ip_interface(f"{ip}/32")]
 
 
 def watch_interfaces(initial, on_change, stopped, interval=5):

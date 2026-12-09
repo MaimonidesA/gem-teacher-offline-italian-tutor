@@ -1,0 +1,79 @@
+name: gemma-teacher-portable
+
+x-app: &app
+  image: parliamo-portable:local
+  build: .
+  init: true
+  user: "10001:10001"
+  environment: &environment
+    PARLIAMO_CONTAINER: "1"
+    PARLIAMO_LAN: "0"
+    PARLIAMO_PORT: "8765"
+    PARLIAMO_PUBLIC_PORT: "${PARLIAMO_PORT:-18765}"
+    PARLIAMO_DATA: /var/lib/parliamo
+    PARLIAMO_RUNTIME: /opt/parliamo-runtime
+    PARLIAMO_OLLAMA: http://ollama:11434
+    PARLIAMO_MODEL: "${PARLIAMO_MODEL:-gemma4:e2b}"
+    PARLIAMO_PIPER_THREADS: "2"
+    PARLIAMO_WHISPER_THREADS: "2"
+    PARLIAMO_NUM_THREADS: "${PARLIAMO_NUM_THREADS:-${PARLIAMO_DEFAULT_MODEL_CPUS:-4}}"
+    PARLIAMO_KEEP_ALIVE: 5m
+  volumes:
+    - app-data:/var/lib/parliamo
+    - speech-assets:/opt/parliamo-runtime
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  mem_limit: "${PARLIAMO_APP_MEMORY:-2g}"
+  memswap_limit: "${PARLIAMO_APP_MEMORY:-2g}"
+  cpus: "${PARLIAMO_APP_CPUS:-${PARLIAMO_DEFAULT_APP_CPUS:-2}}"
+  logging:
+    driver: json-file
+    options: {max-size: 5m, max-file: "2"}
+
+services:
+  ollama:
+    image: ollama/ollama:0.40.21@sha256:8079c3b9ed3c128e1eb2f5f59157f5ad895b7050eb8a9fcd4c06f496b282c3fd
+    environment:
+      OLLAMA_HOST: 0.0.0.0:11434
+      OLLAMA_NO_CLOUD: "1"
+      OLLAMA_NUM_PARALLEL: "1"
+      OLLAMA_MAX_LOADED_MODELS: "1"
+      OLLAMA_KEEP_ALIVE: 5m
+      OLLAMA_CONTEXT_LENGTH: "4096"
+    volumes:
+      - ollama-data:/root/.ollama
+    mem_limit: "${PARLIAMO_MODEL_MEMORY:-10g}"
+    memswap_limit: "${PARLIAMO_MODEL_MEMORY:-10g}"
+    cpus: "${PARLIAMO_MODEL_CPUS:-${PARLIAMO_DEFAULT_MODEL_CPUS:-4}}"
+    healthcheck:
+      test: [CMD, ollama, list]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+    logging:
+      driver: json-file
+      options: {max-size: 5m, max-file: "2"}
+  setup:
+    <<: *app
+    profiles: [setup]
+    command: [setup]
+    depends_on:
+      ollama: {condition: service_healthy}
+  app:
+    <<: *app
+    command: [serve]
+    ports:
+      - "127.0.0.1:${PARLIAMO_PORT:-18765}:8765"
+    depends_on:
+      ollama: {condition: service_healthy}
+    healthcheck:
+      test: [CMD, python, scripts/container_entrypoint.py, health]
+      interval: 30s
+      timeout: 15s
+      start_period: 30s
+      retries: 4
+
+volumes:
+  app-data:
+  speech-assets:
+  ollama-data:

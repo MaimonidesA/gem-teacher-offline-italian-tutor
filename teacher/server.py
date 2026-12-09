@@ -61,8 +61,9 @@ def health(store):
               "voices": {lang: p.is_file() for lang, (p, _) in config.VOICES.items()},
               "whisper": (config.RUNTIME / "whisper/bin/whisper-cli").is_file()}
     try:
-        result["models"] = [{"name": m["name"], "parameters": m.get("details", {}).get("parameter_size", "")} for m in engine.inventory()]
-        info = engine.model_info(prefs["model"])
+        installed = engine.inventory()
+        result["models"] = [{"name": m["name"], "parameters": m.get("details", {}).get("parameter_size", "")} for m in installed]
+        info = engine.model_info(prefs["model"], installed=installed)
         result["audio"] = "audio" in info.get("capabilities", [])
         result["online"] = True
         for model in engine.query("/api/ps").get("models", []):
@@ -85,8 +86,10 @@ class AppServer(ThreadingHTTPServer):
         self.profiles = shared.profiles if shared else Profiles(self.store)
         self.speech = shared.speech if shared else Speech()
         self.local_interfaces = local_interfaces
+        self.container = config.CONTAINER
         self.scheme = scheme
-        self.phone = {"enabled": False, "urls": [], "setup_urls": []}
+        self.phone = {"enabled": False, "urls": [], "setup_urls": [], "portable": self.container,
+                      "phone_host": config.PHONE_HOST if self.container else ""}
         super().__init__(address, Handler)
 
     def server_close(self):
@@ -120,6 +123,10 @@ class AppServer(ThreadingHTTPServer):
 
 def allowed_hosts(server):
     hosts = {f"127.0.0.1:{server.server_port}", f"localhost:{server.server_port}"}
+    if server.container:
+        public_port = config.PHONE_PORT if server.scheme == "https" else config.PUBLIC_PORT
+        hosts.update({f"127.0.0.1:{public_port}", f"localhost:{public_port}"})
+        hosts.update(f"{i.ip}:{public_port}" for i in server.local_interfaces)
     hosts.update(f"{i.ip}:{server.server_port}" for i in server.local_interfaces)
     name = network.local_name() if server.local_interfaces else ""
     if name:
@@ -132,7 +139,8 @@ class UpgradeHandler(BaseHTTPRequestHandler):
     def do_GET(self):
         host = self.headers.get("Host", "")
         if (host not in allowed_hosts(self.server)
-                or not network.client_allowed(self.client_address[0], self.server.local_interfaces)
+                or not network.client_allowed(self.client_address[0], self.server.local_interfaces,
+                                              container=self.server.container)
                 or not self.path.startswith("/") or self.path.startswith("//")
                 or any(c in self.path for c in "\r\n")):
             self.send_error(403)
@@ -156,7 +164,8 @@ class Handler(BaseHTTPRequestHandler):
         local_interfaces = self.server.local_interfaces
         allowed = allowed_hosts(self.server)
         host = self.headers.get("Host", "")
-        if host not in allowed or not network.client_allowed(self.client_address[0], local_interfaces):
+        if host not in allowed or not network.client_allowed(self.client_address[0], local_interfaces,
+                                                           container=self.server.container):
             return False
         origin = self.headers.get("Origin")
         # A tap from the HTTP setup page to HTTPS is a cross-site top-level
@@ -502,9 +511,12 @@ def refresh_phone(server, secure, local_interfaces, context=None):
     local_interfaces = tuple(local_interfaces)
     if context is not None and local_interfaces:
         network.prepare_tls(local_interfaces, context=context)
-    phone = {"enabled": True,
-        "urls": [f"https://{i.ip}:{secure.server_port}" for i in local_interfaces],
-        "setup_urls": [f"http://{i.ip}:{server.server_port}/phone.html" for i in local_interfaces]}
+    http_port = config.PUBLIC_PORT if server.container else server.server_port
+    https_port = config.PHONE_PORT if server.container else secure.server_port
+    phone = {"enabled": True, "portable": server.container,
+        "phone_host": config.PHONE_HOST if server.container else "",
+        "urls": [f"https://{i.ip}:{https_port}" for i in local_interfaces],
+        "setup_urls": [f"http://{i.ip}:{http_port}/phone.html" for i in local_interfaces]}
     name = network.local_name() if local_interfaces else ""
     phone["stable_url"] = f"https://{name}:{secure.server_port}" if name else ""
     phone["stable_setup_url"] = f"http://{name}:{server.server_port}/phone.html" if name else ""
@@ -521,9 +533,9 @@ def main():
     if args.command == "doctor":
         print(json.dumps(health(Store()), ensure_ascii=False, indent=2))
         return
-    local_interfaces = network.interfaces() if args.lan else []
+    local_interfaces = (network.container_phone_interfaces() if config.CONTAINER else network.interfaces()) if args.lan else []
     context = network.prepare_tls(local_interfaces) if args.lan else None
-    server = AppServer(("0.0.0.0" if args.lan else "127.0.0.1", args.port), local_interfaces=local_interfaces)
+    server = AppServer(("0.0.0.0" if args.lan or config.CONTAINER else "127.0.0.1", args.port), local_interfaces=local_interfaces)
     secure = None
     network_stopped = threading.Event()
     network_thread = None
@@ -535,10 +547,11 @@ def main():
             secure.tls_context = context
             refresh_phone(server, secure, local_interfaces)
             threading.Thread(target=secure.serve_forever, daemon=True).start()
-            network_thread = threading.Thread(target=network.watch_interfaces,
-                args=(local_interfaces, lambda current: refresh_phone(server, secure, current, context), network_stopped),
-                daemon=True, name="phone-network")
-            network_thread.start()
+            if not config.CONTAINER:
+                network_thread = threading.Thread(target=network.watch_interfaces,
+                    args=(local_interfaces, lambda current: refresh_phone(server, secure, current, context), network_stopped),
+                    daemon=True, name="phone-network")
+                network_thread.start()
         except Exception:
             if secure:
                 secure.server_close()
@@ -548,7 +561,7 @@ def main():
         threading.Thread(target=server.shutdown, daemon=True).start()
     signal.signal(signal.SIGTERM, stop)
     signal.signal(signal.SIGINT, stop)
-    print(f"Parliamo is ready at http://127.0.0.1:{args.port}", flush=True)
+    print(f"Parliamo is ready at http://127.0.0.1:{config.PUBLIC_PORT if config.CONTAINER else args.port}", flush=True)
     try:
         server.serve_forever()
     finally:

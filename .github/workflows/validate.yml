@@ -1,0 +1,51 @@
+name: Validate
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  python-and-browser-syntax:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Python regressions with isolated data
+        run: python3 -m unittest discover -s tests -q
+      - name: JavaScript and shell syntax
+        run: |
+          for file in web/*.js scripts/browser_*.cjs; do node --check "$file"; done
+          bash -n start_portable.sh stop_portable.sh
+
+  windows-launcher:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Windows PowerShell 5.1 launcher lifecycle
+        shell: powershell
+        run: powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/test_portable_windows.ps1
+
+  container:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate CPU and NVIDIA configuration
+        run: |
+          docker compose config --quiet
+          docker compose -f compose.yaml -f compose.gpu.yaml config --quiet
+          PARLIAMO_PHONE_HOST=192.168.1.23 docker compose -f compose.yaml -f compose.phone.yaml config --quiet
+      - name: Build the portable Linux image
+        run: docker build --tag parliamo-ci .
+      - name: Check packaged speech tools and public curriculum
+        run: |
+          docker run --rm --entrypoint python parliamo-ci -c 'import json, piper, onnxruntime; from pathlib import Path; from teacher import config; assert len(json.loads(Path("resources/story/hitchhikers-guide-paper.json").read_text())["chapters"]) == 35; assert config.DATA.is_dir(); assert config.RUNTIME.is_dir(); print("Speech libraries and curriculum ready")'
+          docker run --rm --entrypoint /opt/whisper/bin/whisper-cli -e LD_LIBRARY_PATH=/opt/whisper/lib parliamo-ci --help
+      - name: Remove this job's image
+        if: always()
+        run: docker image rm parliamo-ci || true

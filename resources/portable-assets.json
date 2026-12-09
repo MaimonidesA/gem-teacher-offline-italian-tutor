@@ -1,0 +1,90 @@
+{
+  "version": 1,
+  "description": "Pinned unmodified speech models compatible with Piper 1.4.2, plus upstream notices. Downloads happen only during explicit setup.",
+  "files": [
+    {
+      "path": "voices/it-MODEL_CARD.md",
+      "url": "https://huggingface.co/rhasspy/piper-voices/resolve/e7229f7d33a10e145e109b886d661984201ac3c4/it/it_IT/paola/medium/MODEL_CARD",
+      "sha256": "c53fd0070dc93b438edbce06728eb83759ba030fff0cce523209ee4a0a6363c0",
+      "size": 303
+    },
+    {
+      "path": "voices/it.onnx",
+      "url": "https://huggingface.co/rhasspy/piper-voices/resolve/e7229f7d33a10e145e109b886d661984201ac3c4/it/it_IT/paola/medium/it_IT-paola-medium.onnx",
+      "sha256": "6fc918b5a0ea6137382833dddfa567bffbe6a5060c02043c87192ee59c04210c",
+      "size": 63511038
+    },
+    {
+      "path": "voices/it.onnx.json",
+      "url": "https://huggingface.co/rhasspy/piper-voices/resolve/e7229f7d33a10e145e109b886d661984201ac3c4/it/it_IT/paola/medium/it_IT-paola-medium.onnx.json",
+      "sha256": "aea19c0a7fce29fbc359b93f10e7902854401e4c95ae2ea328ae516b15d296cf",
+      "size": 7099
+    },
+    {
+      "path": "voices/fr-MODEL_CARD.md",
+      "url": "https://huggingface.co/rhasspy/piper-voices/resolve/e7229f7d33a10e145e109b886d661984201ac3c4/fr/fr_FR/upmc/medium/MODEL_CARD",
+      "sha256": "cf1ac7309e0e04bb159b7e6ae80bc8f66bfce9bdfb3e62ae93a6f57e210ab98a",
+      "size": 316
+    },
+    {
+      "path": "voices/fr.onnx",
+      "url": "https://huggingface.co/rhasspy/piper-voices/resolve/e7229f7d33a10e145e109b886d661984201ac3c4/fr/fr_FR/upmc/medium/fr_FR-upmc-medium.onnx",
+      "sha256": "9abb3800c199148897a9ed64e100d224f3de83579f100044174ad19418f1786f",
+      "size": 76733615
+    },
+    {
+      "path": "voices/fr.onnx.json",
+      "url": "https://huggingface.co/rhasspy/piper-voices/resolve/e7229f7d33a10e145e109b886d661984201ac3c4/fr/fr_FR/upmc/medium/fr_FR-upmc-medium.onnx.json",
+      "sha256": "e8636ec15dfd5d72db37a02cb5320a20f2b8d339f2a0e4337da64c58a33a5868",
+      "size": 4996
+    },
+    {
+      "path": "voices/en-MODEL_CARD.md",
+      "url": "https://huggingface.co/rhasspy/piper-voices/resolve/e7229f7d33a10e145e109b886d661984201ac3c4/en/en_GB/jenny_dioco/medium/MODEL_CARD",
+      "sha256": "bc8aec32196ab14f46260ab6e002cf004b0793ddd7886011145fe00106e20d45",
+      "size": 298
+    },
+    {
+      "path": "voices/en.onnx",
+      "url": "https://huggingface.co/rhasspy/piper-voices/resolve/e7229f7d33a10e145e109b886d661984201ac3c4/en/en_GB/jenny_dioco/medium/en_GB-jenny_dioco-medium.onnx",
+      "sha256": "469c630d209e139dd392a66bf4abde4ab86390a0269c1e47b4e5d7ce81526b01",
+      "size": 63201294
+    },
+    {
+      "path": "voices/en.onnx.json",
+      "url": "https://huggingface.co/rhasspy/piper-voices/resolve/e7229f7d33a10e145e109b886d661984201ac3c4/en/en_GB/jenny_dioco/medium/en_GB-jenny_dioco-medium.onnx.json",
+      "sha256": "a9a7a93a317c9a3cb6563e37eb057df9ef09c06188a8a4341b0fcb58cba54dd4",
+      "size": 4895
+    },
+    {
+      "path": "voices/it-serena-MODEL_CARD.md",
+      "url": "https://huggingface.co/committa/it_IT-serena-high/resolve/c704759b2286f5f8c56eb4476169c4e2cda10b02/README.md",
+      "sha256": "6068c887a209512d7db3aacb0c69639e72a0881658c82b73f0836679c9bd18fe",
+      "size": 2187
+    },
+    {
+      "path": "voices/it-serena.onnx",
+      "url": "https://huggingface.co/committa/it_IT-serena-high/resolve/c704759b2286f5f8c56eb4476169c4e2cda10b02/it_IT-serena-high.onnx",
+      "sha256": "7462fbdf03727fb4c0c161286ad538fe6436b7e4b1c3059ef52930032475955f",
+      "size": 114204024
+    },
+    {
+      "path": "voices/it-serena.onnx.json",
+      "url": "https://huggingface.co/committa/it_IT-serena-high/resolve/c704759b2286f5f8c56eb4476169c4e2cda10b02/it_IT-serena-high.onnx.json",
+      "sha256": "60597bac737a20766591fe24d1315df9a3811dc3509e69bc394cdee19eccbae7",
+      "size": 5252
+    },
+    {
+      "path": "whisper/README.md",
+      "url": "https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/README.md",
+      "sha256": "21fd967098804f33fc84e803fb0e5ab7666d71801f4027cf28a65e7af09c1758",
+      "size": 3196
+    },
+    {
+      "path": "whisper/ggml-small.bin",
+      "url": "https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-small.bin",
+      "sha256": "1be3a9b2063867b937e64e2ec7483364a79917e157fa98c5d94b5c1fffea987b",
+      "size": 487601967
+    }
+  ]
+}

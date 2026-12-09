@@ -1,0 +1,10 @@
+# Optional NVIDIA acceleration; CPU mode needs no GPU drivers or toolkit.
+services:
+  ollama:
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
