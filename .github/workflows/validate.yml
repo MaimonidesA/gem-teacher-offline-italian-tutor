@@ -40,8 +40,6 @@ jobs:
   browser-regressions:
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    env:
-      PLAYWRIGHT_MODULE: ${{ runner.temp }}/parliamo-browser/node_modules/playwright
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v7
@@ -53,6 +51,7 @@ jobs:
           node "$RUNNER_TEMP/parliamo-browser/node_modules/playwright/cli.js" install --with-deps chromium
       - name: Settings, phone books and guided lessons
         run: |
+          export PLAYWRIGHT_MODULE="$RUNNER_TEMP/parliamo-browser/node_modules/playwright"
           node scripts/browser_settings_health.cjs
           node scripts/browser_story_phone.cjs
           node scripts/browser_story_guided.cjs
