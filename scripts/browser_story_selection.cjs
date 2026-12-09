@@ -11,7 +11,11 @@ def query(endpoint,data=None,**kwargs):
     if endpoint!='/api/chat': return {'models':[]}
     try: selection=json.loads(data['messages'][-1]['content'])
     except (ValueError,TypeError): selection={}
-    text='A helpful explanation.' if 'English' in data['messages'][0]['content'] else 'Une explication utile.'
+    # The system prompt contains examples in all three languages. Use the actual
+    # requested response language, not incidental English words in those examples.
+    description=data['format']['properties']['text']['description']
+    assert description.startswith(('Plain English prose;', 'Plain French prose;')), description
+    text='A helpful explanation.' if description.startswith('Plain English prose;') else 'Une explication utile.'
     if isinstance(selection,dict) and selection.get('selected_text'): text+=' '+selection['selected_text']
     return {'message':{'content':json.dumps({'text':text,'heard':''})},'done_reason':'stop'}
 engine.query=query
@@ -23,6 +27,13 @@ try: server.serve_forever()
 finally: server.server_close()
 `;
 function wav(seconds){const b=Buffer.alloc(44+32000*seconds);b.write('RIFF');b.writeUInt32LE(b.length-8,4);b.write('WAVEfmt ',8);b.writeUInt32LE(16,16);b.writeUInt16LE(1,20);b.writeUInt16LE(1,22);b.writeUInt32LE(16000,24);b.writeUInt32LE(32000,28);b.writeUInt16LE(2,32);b.writeUInt16LE(16,34);b.write('data',36);b.writeUInt32LE(b.length-44,40);for(let i=0;i<16000*seconds;i++)b.writeInt16LE(Math.round(6000*Math.sin(i*Math.PI*880/16000)),44+i*2);return b;}
+async function waitUntil(check,label){
+ const deadline=Date.now()+10000;
+ while(!check()){
+  if(Date.now()>deadline)throw Error('Timed out waiting for '+label);
+  await new Promise(resolve=>setTimeout(resolve,20));
+ }
+}
 (async()=>{
  const temp=fs.mkdtempSync(path.join(os.tmpdir(),'parliamo-selection-stories-'));let server,browser,logs='',heldHelp,holdHelp=false;
  try{
@@ -49,13 +60,13 @@ function wav(seconds){const b=Buffer.alloc(44+32000*seconds);b.write('RIFF');b.w
  await page.locator('[data-story="play"]').click();await page.waitForFunction(()=>window.__audios.some(a=>a.src.includes('/story-audio/')&&!a.paused));assert.equal(await page.evaluate(()=>audioPlayer.active),false);assert(await page.evaluate(t=>window.__audios.find(a=>a.src.includes('/story-audio/')).currentTime>=t,paused));
  // Native keyboard extension updates the pinned selection; complete sentences and cross-word ranges work too.
  await page.evaluate(()=>getSelection().modify('extend','forward','word'));await page.waitForFunction(word=>document.querySelector('.story-selection blockquote')?.textContent!==word,word);
- const sentence=await select(0,fullText.indexOf('.')+1);await page.locator('[data-field="support"]').selectOption('en');assert.equal(await page.locator('.story-selection blockquote').textContent(),sentence);await page.locator('[data-story="selection-explain"]').click();await result('explain');assert.equal(help.at(-1).selected_text,sentence);assert.equal(help.at(-1).language,'en');assert.equal(help.at(-1).action,'explain');
+ const sentence=await select(0,fullText.indexOf('.')+1);await page.locator('[data-field="support"]').selectOption('en');assert.equal(await page.locator('.story-selection blockquote').textContent(),sentence);await page.locator('[data-story="selection-explain"]').click();await result('explain');assert.equal(help.at(-1).selected_text,sentence);assert.equal(help.at(-1).language,'en');assert.equal(help.at(-1).action,'explain');assert.match(await page.locator('[data-selection-action="explain"]').textContent(),/A helpful explanation/);
  // A custom question stays tied to the exact quote, even while its draft is edited during a slow response.
- await page.locator('[data-story="selection-ask"]').click();const question='Perché il narratore usa questa espressione?';await page.locator('#story-selection-question').fill(question);holdHelp=true;await page.locator('[data-story-form="selection"] button').click();await page.waitForTimeout(100);assert(heldHelp);assert.equal(help.at(-1).text,question);assert.equal(help.at(-1).selected_text,sentence);
+ await page.locator('[data-story="selection-ask"]').click();const question='Perché il narratore usa questa espressione?';await page.locator('#story-selection-question').fill(question);holdHelp=true;await page.locator('[data-story-form="selection"] button').click();await waitUntil(()=>heldHelp,'pending teacher request');assert.equal(help.at(-1).text,question);assert.equal(help.at(-1).selected_text,sentence);
  const draft='Un’altra domanda da conservare.';await page.locator('#story-selection-question').fill(draft);await page.locator('#story-selection-question').focus();await page.locator('#story-selection-question').evaluate(x=>x.setSelectionRange(3,8));await releaseHelp(heldHelp);heldHelp=null;await result('ask');assert.equal(await page.locator('#story-selection-question').inputValue(),draft);assert.equal(await page.evaluate(()=>document.activeElement.id),'story-selection-question');assert.deepEqual(await page.locator('#story-selection-question').evaluate(x=>[x.selectionStart,x.selectionEnd]),[3,8]);assert.match(await page.locator('[data-selection-action="ask"]').textContent(),/Perché il narratore/);assert.equal(await page.locator('.story-selection blockquote').textContent(),sentence);
  const chapter=await page.evaluate(()=>api('/api/story/chapter?book_id=little-prince&number=1'));assert(chapter.history.some(item=>item.role==='user'&&item.content.includes(sentence)&&item.content.includes(question)));
  // Replacing a selection while a reply is pending suppresses stale voice and keeps the new quote visible.
- await page.locator('.story-passage').click();await select(0,word.length);holdHelp=true;await page.locator('[data-story="selection-explain"]').click();await page.waitForTimeout(100);assert(heldHelp);const nextStart=fullText.indexOf(' ')+1,nextEnd=fullText.indexOf(' ',nextStart);const nextWord=await select(nextStart,nextEnd);const before=speech.length;await releaseHelp(heldHelp);heldHelp=null;await page.waitForTimeout(200);assert.equal(speech.length,before);assert.equal(await page.locator('.story-selection blockquote').textContent(),nextWord);assert.equal(await page.locator('.story-selection-result').count(),0);
+ await page.locator('.story-passage').click();await select(0,word.length);holdHelp=true;await page.locator('[data-story="selection-explain"]').click();await waitUntil(()=>heldHelp,'pending teacher request');const nextStart=fullText.indexOf(' ')+1,nextEnd=fullText.indexOf(' ',nextStart);const nextWord=await select(nextStart,nextEnd);const before=speech.length;await releaseHelp(heldHelp);heldHelp=null;await page.waitForTimeout(200);assert.equal(speech.length,before);assert.equal(await page.locator('.story-selection blockquote').textContent(),nextWord);assert.equal(await page.locator('.story-selection-result').count(),0);
  // Outside or cross-boundary text is never treated as a passage selection. Whole-passage controls still work.
  await page.evaluate(()=>{const r=document.createRange();r.selectNodeContents(document.querySelector('.story-header h1'));getSelection().removeAllRanges();getSelection().addRange(r);});await page.waitForFunction(()=>!document.querySelector('.story-selection'));await page.locator('[data-story="translate"]').click();await page.locator('.story-reader>[data-verbatim].story-feedback').waitFor();assert.equal(help.at(-1).selected_text,undefined);assert.equal(help.at(-1).text,undefined);
  await select(0,word.length);await page.evaluate(()=>{const r=document.createRange();r.setStart(document.querySelector('.story-word').firstChild,0);r.setEndAfter(document.querySelector('.story-audio-status'));getSelection().removeAllRanges();getSelection().addRange(r);});await page.waitForFunction(()=>!document.querySelector('.story-selection'));
