@@ -13,6 +13,9 @@ from .spoken_text import speech_instructions, speech_text, spoken_response, vali
 
 BOOK_ID = 'little-prince'
 DIGITAL_GUIDE = 'hitchhikers-guide-digital'
+# Reuse the same local model for listening and answering. Changing the context
+# size between these passes can reload several GB twice per spoken question.
+STORY_CONTEXT = 8192
 BOOKS = {
     BOOK_ID: {'title': 'Il piccolo principe', 'author': 'Antoine de Saint-Exupéry',
               'language': 'it', 'chapter_count': 27},
@@ -197,16 +200,21 @@ def native_evidence(recording, model, language, reading):
                   'The actual words heard, verbatim, in their original language: Italian, French or English. Do not translate.')},
         'pronunciation': {'type': 'string', 'description': 'A clearly audible specific pronunciation issue, or an empty string. Never translate or repeat the transcript.'}},
         'required': ['heard', 'pronunciation']}
+    if not reading:
+        schema['properties']['heard_language'] = {'type': 'string', 'enum': ['it', 'fr', 'en', ''],
+            'description': 'Main language of the spoken words. Use an empty string if uncertain.'}
+        schema['required'].append('heard_language')
     instructions = ('Listen to this actual recording. First transcribe only the words actually heard in their original language into heard. '
                     'If speech is unclear, use an empty string. Never invent words. ')
     instructions += (f'For pronunciation, write at most ONE specific clearly audible Italian pronunciation observation in {config.LANGUAGES[language]}. '
                      'Use an empty string unless you can confidently hear a particular sound issue. No scores, no guessed errors. '
                      'Never repeat, paraphrase, or translate the transcript in pronunciation.' if reading else
-                     'Set pronunciation to an empty string. Only transcribe the recording.')
-    response = engine.query('/api/chat', {'model': model, 'think': False, 'stream': False, 'format': schema,
+                     'Set pronunciation to an empty string. Set heard_language to the main language of the recording '
+                     '(it, fr or en), or an empty string if uncertain.')
+    response = engine.story_query({'model': model, 'think': False, 'stream': False, 'format': schema,
         'messages': [{'role': 'system', 'content': instructions},
                      {'role': 'user', 'content': 'Listen and report the actual words.', 'images': [base64.b64encode(recording).decode()]}],
-        'options': {'num_ctx': 4096, 'num_predict': 600, 'temperature': .1}, 'keep_alive': '15m'}, timeout=120)
+        'options': {'num_ctx': STORY_CONTEXT, 'num_predict': 600, 'temperature': .1}, 'keep_alive': '15m'}, timeout=120)
     try:
         result = json.loads(response['message']['content'])
         heard = string(result.get('heard', ''), 'Transcription', 3500, empty=True)
@@ -216,7 +224,8 @@ def native_evidence(recording, model, language, reading):
         # A transcript echoed into the observation field is not acoustic feedback.
         if observation and reading_echo(observation, heard):
             observation = ''
-        return heard, observation
+        detected = result.get('heard_language')
+        return heard, observation, detected if detected in ('it', 'fr', 'en') else None
     except (KeyError, TypeError, AttributeError, json.JSONDecodeError) as exc:
         raise ValueError('Audio incomplet / Incomplete audio response. Please try again.') from exc
 
@@ -233,8 +242,8 @@ def reading_echo(answer, words, followup=''):
 
 
 def teacher_text(model, messages, schema, *, limit=900, temperature=.2):
-    response = engine.query('/api/chat', {'model': model, 'think': False, 'stream': False, 'format': schema,
-        'messages': messages, 'options': {'num_ctx': 8192, 'num_predict': limit, 'temperature': temperature},
+    response = engine.story_query({'model': model, 'think': False, 'stream': False, 'format': schema,
+        'messages': messages, 'options': {'num_ctx': STORY_CONTEXT, 'num_predict': limit, 'temperature': temperature},
         'keep_alive': '15m'}, timeout=120)
     if response.get('done_reason') == 'length':
         raise ValueError('Réponse incomplète / Incomplete response. Please retry a shorter request.')
@@ -321,10 +330,10 @@ def retry_paper_reading_comment(words, model, language, followup=''):
         'description': f'Two sentences of actual vocabulary or grammar explanation in {support}, not a transcript.'}},
         'required': ['text'], 'additionalProperties': False}
     try:
-        response = engine.query('/api/chat', {'model': model, 'think': False, 'stream': False, 'format': schema,
+        response = engine.story_query({'model': model, 'think': False, 'stream': False, 'format': schema,
             'messages': [{'role': 'system', 'content': instruction},
                          {'role': 'user', 'content': '<learner_words>\n' + words + '\n</learner_words>'}],
-            'options': {'num_ctx': 4096, 'num_predict': 350, 'temperature': .1}, 'keep_alive': '15m'}, timeout=60)
+            'options': {'num_ctx': STORY_CONTEXT, 'num_predict': 350, 'temperature': .1}, 'keep_alive': '15m'}, timeout=60)
         if response.get('done_reason') == 'length':
             return None
         result = json.loads(response['message']['content'])
@@ -595,11 +604,15 @@ class StoryLibrary:
         if qid is not None and (not isinstance(qid, str) or qid not in questions):
             raise ValueError('Unknown question.')
         audio = data.get('audio')
+        if audio is not None and (not isinstance(audio, str) or len(audio) > 1500000):
+            raise ValueError('Invalid recording.')
         selected_text = None
         if 'selected_text' in data:
             selected_text = string(data['selected_text'], 'Selected text', maximum=1500)
-            if paper or action not in ('translate', 'explain') or qid is not None or audio is not None:
-                raise ValueError('Select a passage only for translation or explanation, without a question ID or recording.')
+            if paper or action not in ('translate', 'explain') or 'question_id' in data:
+                raise ValueError('Select a passage only for translation or explanation, without a question ID.')
+            if 'audio' in data and (action != 'explain' or 'text' in data or not audio or not audio.strip()):
+                raise ValueError('For a recorded question about a selection, use explanation without a typed question.')
             # Browser word spans preserve the section's text and whitespace.
             # Exact matching keeps stale selections and other chapters out of context.
             if selected_text not in section['text']:
@@ -623,36 +636,41 @@ class StoryLibrary:
                 raise ValueError('Teacher speech context requires a typed or recorded clarification question.')
         if action == 'answer' and not qid or action in ('answer', 'read') and not text and not audio:
             raise ValueError('Provide an answer/recording and select a question when answering.')
-        if audio is not None and (not isinstance(audio, str) or len(audio) > 1500000):
-            raise ValueError('Invalid recording.')
         if paper and action == 'translate' and not (qid or text or transcript or audio):
             raise ValueError('Indiquez une expression de votre livre / Provide a phrase from your book to translate.')
         info = engine.model_info(prefs['model'])
         native, heard, recording, observation = False, '', None, ''
+        heard_language = None
         if audio:
             recording = engine.wav_audio(audio)
             native = prefs.get('audio_mode', 'native') == 'native' and 'audio' in info.get('capabilities', [])
             if native:
-                heard, observation = native_evidence(recording, prefs['model'], language, action == 'read')
+                heard, observation, heard_language = native_evidence(recording, prefs['model'], language, action == 'read')
                 if not heard:
                     answer, segments = spoken_response('Je n’ai pas entendu assez clairement. Réessayez une phrase courte.' if language == 'fr' else
                         'I could not hear that clearly enough. Please try one short sentence again.', language)
-                    return {'text': answer, 'speech_segments': segments, 'language': language,
-                            'heard': '', 'feedback_kind': 'unclear', 'audio_used': True}
+                    result = {'text': answer, 'speech_segments': segments, 'language': language,
+                              'heard': '', 'feedback_kind': 'unclear', 'audio_used': True}
+                    if selected_text:
+                        result['selected_text'] = selected_text
+                    return result
             else:
                 from .speech import transcribe
-                heard = transcribe(recording, 'it')
+                heard = transcribe(recording, 'auto' if selected_text else 'it')
         elif action == 'read':
             heard = text
+        if action == 'read':
+            heard_language = 'it'
+        learner_words = text or heard
 
         def finish(answer, speech_segments, kind):
             with self.store.connect() as db:
                 now = datetime.now(timezone.utc).isoformat()
-                learner_record = text or heard or f'[{action}]'
+                learner_record = learner_words or f'[{action}]'
                 if transcript:
                     learner_record = '[translate transcript]\n' + transcript
                 if selected_text:
-                    learner_record = f'[{action} selection]\n{selected_text}' + (f'\n\n{text}' if text else '')
+                    learner_record = f'[{action} selection]\n{selected_text}' + (f'\n\n{learner_words}' if learner_words else '')
                 if heard and text and heard != text:
                     learner_record = text + '\n\n[Transcription]\n' + heard
                 if teacher_context:
@@ -662,6 +680,8 @@ class StoryLibrary:
                                (chapter['book_id'], chapter['number'], sid, role, value, now))
             result = {'text': answer, 'speech_segments': speech_segments, 'language': language,
                       'heard': heard, 'feedback_kind': kind, 'audio_used': native}
+            if heard and heard_language:
+                result['heard_language'] = heard_language
             if selected_text:
                 result['selected_text'] = selected_text
             return result
@@ -763,9 +783,9 @@ class StoryLibrary:
             if paper else f'<passage>\n{section["text"]}\n</passage>\n')}
         if qid:
             user['content'] += f'<question>\n{questions[qid]}\n</question>\n'
-        if text or heard:
-            learner_words = heard if paper and action == 'read' and audio else text or heard
-            user['content'] += f'<learner_response>\n{learner_words}\n</learner_response>\n'
+        if learner_words:
+            response = heard if paper and action == 'read' and audio else learner_words
+            user['content'] += f'<learner_response>\n{response}\n</learner_response>\n'
         if observation:
             user['content'] += f'<audio_observation>\n{observation}\n</audio_observation>\n'
         if followup:
@@ -785,8 +805,8 @@ class StoryLibrary:
         user['content'] += f'\nNow perform this task: {instructions[action]} Write your response in {support}. Do not copy the Italian passage as your answer.'
         if selected_text:
             context = {'selected_text': selected_text, 'section_context': section['text']}
-            if text:
-                context['learner_question'] = text
+            if learner_words:
+                context['learner_question'] = learner_words
             user = {'role': 'user', 'content': encoded(context)}
         if teacher_context:
             user['content'] += '\nQuoted teacher speech for clarification:\n' + encoded({'teacher_context': teacher_context})

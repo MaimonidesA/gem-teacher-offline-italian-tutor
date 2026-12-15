@@ -19,6 +19,14 @@ OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 _MODEL_INFO_CACHE = OrderedDict()
 _MODEL_INFO_LOCK = threading.Lock()
 _MODEL_INFO_TTL = 30
+_STORY_CPU_UNTIL = OrderedDict()
+_STORY_CPU_LOCK = threading.Lock()
+_STORY_CPU_TTL = 300
+_RUNNER_FAILURE = re.compile(
+    r"\b(?:cuda|gpu|vram|rocm|metal|llama-server|runner)\b|"
+    r"(?:error|failed|unable) (?:to load|loading) (?:the )?model|out of memory",
+    re.I,
+)
 
 def request(path, payload=None, timeout=10):
     if path in ("/api/chat", "/api/generate") and payload is not None:
@@ -31,7 +39,8 @@ def request(path, payload=None, timeout=10):
                 raise ValueError("PARLIAMO_NUM_THREADS doit être un entier de 1 à 64.") from exc
             if not 1 <= threads <= 64:
                 raise ValueError("PARLIAMO_NUM_THREADS doit être un entier de 1 à 64.")
-            payload["options"] = {**payload.get("options", {}), "num_thread": threads}
+            options = payload.get("options", {})
+            payload["options"] = {**options, "num_thread": min(threads, options.get("num_thread", threads))}
         if os.environ.get("PARLIAMO_KEEP_ALIVE"):
             payload["keep_alive"] = os.environ["PARLIAMO_KEEP_ALIVE"]
     req = urllib.request.Request(config.OLLAMA + path,
@@ -42,6 +51,47 @@ def request(path, payload=None, timeout=10):
 def query(path, payload=None, timeout=10):
     with request(path, payload, timeout) as response:
         return json.load(response)
+
+def story_query(payload, timeout=120):
+    """Retry a failed local runner once, before a non-streaming story turn is saved."""
+    options = payload.get("options", {})
+    if payload.get("stream") is not False or options.get("num_gpu") == 0:
+        return query("/api/chat", payload, timeout=timeout)
+
+    # StoryLibrary validates the installed model before calling us. Never change
+    # the user's model, the daemon settings, or how ordinary lessons run.
+    key = (config.OLLAMA, payload["model"])
+    started = time.monotonic()
+    with _STORY_CPU_LOCK:
+        cooling = _STORY_CPU_UNTIL.get(key, 0) > started
+    if not cooling:
+        try:
+            return query("/api/chat", payload, timeout=timeout)
+        except urllib.error.HTTPError as error:
+            if error.code != 500:
+                raise
+            with error:
+                detail = error.read(4096).decode("utf-8", "replace")
+            timeout -= time.monotonic() - started
+            if timeout <= 0 or not _RUNNER_FAILURE.search(detail):
+                raise
+
+    threads = min(4, os.cpu_count() or 1, options.get("num_thread", 4))
+    retry = {**payload, "options": {**options, "num_gpu": 0, "num_thread": threads}}
+    try:
+        result = query("/api/chat", retry, timeout=timeout)
+    except (OSError, ValueError):
+        with _STORY_CPU_LOCK:
+            _STORY_CPU_UNTIL.pop(key, None)
+        raise
+    if not cooling:
+        # A busy session must still periodically try the normal runner again.
+        with _STORY_CPU_LOCK:
+            _STORY_CPU_UNTIL[key] = time.monotonic() + _STORY_CPU_TTL
+            _STORY_CPU_UNTIL.move_to_end(key)
+            if len(_STORY_CPU_UNTIL) > 16:
+                _STORY_CPU_UNTIL.popitem(last=False)
+    return result
 
 def inventory():
     models = query("/api/tags").get("models", [])

@@ -3,7 +3,7 @@
 (() => {
   const DEFAULT_BOOK='little-prince',GUIDE='hitchhikers-guide',DIGITAL_GUIDE='hitchhikers-guide-digital',drafts=new Map(),lastChapter=new Map(),lastBook=new Map(),importDrafts=new Map();
   let root=null,m=null,profile=null,generation=0,chapterTicket=0,speechTicket=0,teacherTicket=0,narrationTicket=0,offlineTimer=0,printDialog=null,selectionTimer=0,selectionListener=null,selectionFrame=0,selectionGesture=null,selectionDismissTimer=0;
-  let player=null,timings=[],frame=0,wordIndex=-1,recorder=null,handlers=null,saveQueue=Promise.resolve(),dockObserver=null;
+  let activeSpeechKey='',player=null,timings=[],frame=0,wordIndex=-1,recorder=null,handlers=null,saveQueue=Promise.resolve(),dockObserver=null;
   const copy={
     digital:['Lecture numérique','Digital read-along'],edition:['Édition','Edition'],
     translation:['Traduction','Translation'],listenTranslation:['Écouter la traduction','Listen to translation'],
@@ -11,8 +11,10 @@
     listenBook:['Écouter le livre','Listen to book'],fromStart:['Depuis le début','From the start'],
     timed:['Suivi mot à mot','Word highlighting'],
     editionNote:['Ces leçons suivent les 35 chapitres du premier roman. Vérifiez le numéro dans votre édition italienne.','These lessons follow the first novel’s 35 numbered chapters. Check the numbering in your Italian edition.'],notebookNote:['Repères de lecture originaux, à utiliser avec votre propre exemplaire.','Original learning notes to read alongside your own copy.'],paper:['Livre papier','Paper book'],paperReady:['chapitres avec guide de lecture','chapters with a reading guide'],paperTitle:['Lisez dans votre livre papier','Read from your paper book'],paperIntro:['Ouvrez ce chapitre dans votre édition italienne. Faites une pause ici quand vous voulez lire à voix haute, poser une question ou garder une note.','Open this chapter in your Italian edition. Pause here whenever you want to read aloud, ask a question or keep a note.'],beforeReading:['Avant de lire','Before you read'],afterReading:['Après la lecture · repères du chapitre','After reading · chapter notes'],lessonNotes:['Repères et exercices préparés pour cette leçon.','Notes and exercises prepared for this lesson.'],languageFocus:['Un point de langue à observer','Language to notice'],paperReadHint:['Choisissez une ou deux phrases dans votre livre. Lisez-les, puis faites une pause pour écouter le retour du professeur et une question.','Choose a sentence or two from your book. Read them, then pause for your teacher’s feedback and a question.'],paperRecordNote:['Maximum 29 secondes. Le professeur s’appuie sur ce qu’il entend ; une transcription seule ne permet pas de confirmer la prononciation.','Up to 29 seconds. Your teacher uses what they hear; a transcript alone cannot confirm pronunciation.'],notes:['Mes notes de lecture','My reading notes'],notesHint:['Mots nouveaux, exemples, idées et questions à garder avec votre livre.','New words, examples, ideas and questions to keep with your book.'],saveNotes:['Enregistrer mes réponses et notes','Save my answers and notes'],savedNotes:['Réponses et notes enregistrées sur cet ordinateur.','Answers and notes saved on this computer.'],unsavedNotes:['Modifications à enregistrer.','Changes to save.'],savingNotes:['Enregistrement…','Saving…'],history:['Nos échanges sur ce chapitre','Our chapter conversation'],learner:['Vous','You'],notebookChapter:['Carnet de ce chapitre','Chapter notebook'],notebookBook:['Carnet du livre','Book notebook'],notebook:['Carnet de lecture','Reading notebook'],print:['Imprimer / enregistrer en PDF','Print / save as PDF'],printHint:['Imprimez ces pages pour les garder dans votre livre, ou choisissez « Enregistrer en PDF ».','Print these pages to keep in your book, or choose “Save as PDF”.'],lessonSources:['Références de préparation','Lesson references'],
+    listenItalian:['Écouter en italien','Listen in Italian'],listenTranscript:['Écouter la transcription','Listen to transcript'],
+    transcriptVoice:['Langue de la transcription','Transcript language'],speakQuestion:['Parler','Speak'],
     selectedSeekFailed:['Impossible de rejoindre ce mot dans l’enregistrement. La lecture reste en pause ; réessayez.', 'The recording could not seek to this word. Playback stays paused; please try again.'],
-    selectedRead:['Lire à partir d’ici','Read from here'],selectedUntimed:['Cet enregistrement n’a pas de repères fiables pour commencer ici. Écoutez-le avec le bouton Lecture.','This recording has no reliable word timing for starting here. Use Listen to play it.'],selectedNearby:['Départ au mot repéré le plus proche : « {word} ». Le mot sélectionné n’a pas de repère fiable.','Starting at the nearest timed word: “{word}”. The selected word has no reliable timing.'],
+    selectedRead:['Lire d’ici','Read from here'],selectedUntimed:['Cet enregistrement n’a pas de repères fiables pour commencer ici. Écoutez-le avec le bouton Lecture.','This recording has no reliable word timing for starting here. Use Listen to play it.'],selectedNearby:['Départ au mot repéré le plus proche : « {word} ». Le mot sélectionné n’a pas de repère fiable.','Starting at the nearest timed word: “{word}”. The selected word has no reliable timing.'],
     selected:['Passage sélectionné','Selected passage'],selectedHint:['Sélectionnez un mot ou une phrase dans le texte pour demander de l’aide.','Select a word or phrase in the passage to ask for help.'],selectedClear:['Effacer la sélection','Clear selection'],selectedShorter:['Sélectionnez un passage plus court (1 500 caractères maximum).','Select a shorter passage (up to 1,500 characters).'],selectedQuestion:['Votre question sur le passage sélectionné','Your question about the selected passage'],
     title:['Lire ensemble','Story Time'],intro:['Une histoire en italien, une section à la fois.','An Italian story, one section at a time.'],
     library:['La bibliothèque','Your library'],chooseBook:['Choisir un livre','Choose a book'],textNeeded:['Texte à ajouter','Add text to begin'],chaptersReady:['chapitres prêts','chapters ready'],emptyHint:['Ajoutez votre édition italienne pour préparer les chapitres, écouter, traduire et discuter avec le professeur.','Add your Italian edition to prepare chapters, listen, translate and discuss with your teacher.'],importFor:['Importer pour','Import into'],single:['Un chapitre','One chapter'],chapterNumber:['Numéro du chapitre','Chapter number'],headings:['Le livre entier accepte des titres de chapitres en chiffres arabes ou romains, ou un fichier JSON avec une liste de chapitres.','A whole book can use Arabic or Roman chapter headings, or a JSON file containing a chapter list.'],
@@ -155,21 +157,29 @@
     return `<div class="story-source">${e(tr('source'))}: ${link?`<a href="${e(link)}" target="_blank" rel="noopener noreferrer">${e(s.title)}</a>`:e(s.title||'')}${s.translator?` · ${e(s.translator)}`:''} ${license?` · <a href="${e(license)}" target="_blank" rel="noopener noreferrer">${e(s.rights)}</a>`:e(s.rights||'')}</div>`;
   }
   function translationButtons(action,key,label,extra=''){
-    const selected=m.results[key]?.language,disabled=busy(key)||m.recording||m.navigating;
+    const selected=action==='selection-toolbar-translate'&&m.selection.view!=='translate'?null:m.results[key]?.language,disabled=busy(key)||m.recording||m.navigating;
     const languages=m.support==='en'?['en','fr']:['fr','en'];
     return `<span class="story-translate" role="group" aria-label="${e(label)}"><span>${e(label)}</span>${languages.map(lang=>{
       const name=lang==='fr'?'Français':'English';
       return button(action,lang.toUpperCase(),`data-language="${lang}" title="${name}" aria-label="${e(label)} · ${name}" aria-pressed="${selected===lang}" ${disabled?'disabled':''} ${extra}`);
     }).join('')}</span>`;
   }
+  function transcriptPlayback(result,key){
+    const lang=result.heard_language||'it';
+    return `<span class="story-transcript-player">
+      <button type="button" data-story="transcript-play" data-parent="${e(key)}" aria-label="${e(tr('listenTranscript'))}" ${m.recording?'disabled':''}>${icon('volume')} ${e(tr('listen'))}</button>
+      <select data-field="transcript-language" data-parent="${e(key)}" aria-label="${e(tr('transcriptVoice'))}">${['it','fr','en'].map(code=>`<option value="${code}" ${lang===code?'selected':''}>${code.toUpperCase()}</option>`).join('')}</select>
+    </span>`;
+  }
   function feedback(result,resultKey){
     if(!result)return '';
     const translation=result.translation,language=result.language||m.support,transcriptKey='transcript:'+resultKey;
     const transcript=result.heard?`<div class="story-heard"><small>${e(tr('heard'))}</small><p dir="auto">${e(result.heard)}</p>
+      ${transcriptPlayback(result,resultKey)}
       ${translationButtons('transcript-translate',transcriptKey,tr('translateTranscript'),`data-parent="${e(resultKey)}"`)}
       ${busy(transcriptKey)?`<p role="status">${e(tr('thinking'))}</p>`:feedback(m.results[transcriptKey],transcriptKey)}</div>`:'';
     const title=translation?tr('translation'):tr('teacher')+' · '+teacherInfo().name;
-    return `<div class="story-feedback" data-verbatim>${transcript}<small>${e(title)} · ${e(language.toUpperCase())}</small><p lang="${language==='en'?'en':'fr'}">${emphasis(result.text)}</p>${button('feedback-play',tr(translation?'listenTranslation':'feedbackListen'),`class="story-text-button" data-result="${e(resultKey)}"`)}</div>`;
+    return `<div class="story-feedback" data-verbatim>${transcript}<small>${e(title)} · ${e(language.toUpperCase())}</small><p lang="${language==='en'?'en':'fr'}">${emphasis(result.text)}</p>${button('feedback-play',tr(translation?'listenTranslation':'feedbackListen'),`class="story-text-button" data-result="${e(resultKey)}" ${m.recording?'disabled':''}`)}</div>`;
   }
   function narratorName(){
     if(m.narration==='imported')return m.chapter.source?.narrator||tr('recorded');
@@ -219,7 +229,10 @@
   }
   function teacherAudioChanged(event){
     if(!live(generation))return;
-    if(event.detail.segment)m.lastTeacherContext={text:event.detail.segment.text,language:event.detail.segment.language};
+    const {segment,phase}=event.detail;
+    if(segment)m.lastTeacherContext={text:segment.text,language:segment.language};
+    if(phase==='idle')activeSpeechKey='';
+    updateSpeechButtons();
     updateFloating();
   }
   function positionFloating(){
@@ -323,40 +336,107 @@
     positionSelectionToolbar();
   }
   function positionSelectionToolbar(){
-    const toolbar=root?.querySelector('.story-selection-toolbar'),range=rangeForSelection();if(!toolbar)return;
-    const viewport=window.visualViewport,top=viewport?.offsetTop||0,viewBottom=top+(viewport?.height||innerHeight),dock=root.querySelector('.story-floating-controls')?.getBoundingClientRect();
-    const bottom=dock&&dock.top>top+80?Math.min(viewBottom,dock.top-8):viewBottom;
-    const rects=range?[...range.getClientRects()].filter(r=>r.width&&r.height&&r.bottom>top&&r.top<bottom):[];
-    const editing=document.activeElement?.id==='story-selection-question';
-    const inline=!rects.length||m.selection?.inline;
-    toolbar.classList.toggle('is-inline',!!inline);
-    toolbar.hidden=editing;
-    if(inline||editing){toolbar.style.top='';toolbar.style.left='';return;}
-    const rect=rects.at(-1),height=toolbar.offsetHeight,width=toolbar.offsetWidth;
-    const below=rect.bottom+24,above=rects[0].top-height-24;
-    toolbar.style.top=Math.max(top+8,Math.min(below+height<bottom-8?below:above,bottom-height-8))+'px';
-    toolbar.style.left=Math.max(8,Math.min(rect.left,innerWidth-width-8))+'px';
+    const popup=root?.querySelector('.story-selection');
+    if(!popup||!m.selection)return;
+    const rects=[...(rangeForSelection()?.getClientRects()||[])].filter(r=>r.width&&r.height);
+    if(!rects.length)return;
+    const viewport=window.visualViewport,left=(viewport?.offsetLeft||0)+8,top=(viewport?.offsetTop||0)+8;
+    const right=left+(viewport?.width||innerWidth)-16;
+    let bottom=top+(viewport?.height||innerHeight)-16;
+    popup.style.maxWidth=Math.max(0,right-left)+'px';
+    const width=popup.offsetWidth,first=rects[0],last=rects.at(-1);
+    const x=Math.max(left,Math.min(last.left+(last.width-width)/2,right-width));
+    const dock=root.querySelector('.story-floating-controls')?.getBoundingClientRect();
+    if(dock&&x+width>dock.left&&dock.top-top>=230)bottom=Math.min(bottom,dock.top-8);
+    // Keep the text and native selection handles reachable. On short screens
+    // use the roomier side and let long replies scroll inside the popup.
+    const gap=matchMedia('(pointer:coarse)').matches?20:10;
+    const below=bottom-last.bottom-gap,above=first.top-top-gap;
+    const under=below>=245||below>=above;
+    const available=Math.min(bottom-top,Math.max(under?below:above,224));
+    popup.style.maxHeight=Math.min(510,available)+'px';
+    const height=popup.offsetHeight,y=under?last.bottom+gap:first.top-gap-height;
+    popup.style.left=x+'px';
+    popup.style.top=Math.max(top,Math.min(y,bottom-height))+'px';
+    const input=popup.querySelector('#story-selection-question:focus');
+    if(input&&input.offsetTop+input.offsetHeight>popup.scrollTop+popup.clientHeight){
+      // A software keyboard can shrink the dialog while the question is focused.
+      popup.scrollTop=input.offsetTop-56;
+    }
   }
-  function scheduleSelectionPosition(){cancelAnimationFrame(selectionFrame);selectionFrame=requestAnimationFrame(()=>{positionSelectionToolbar();positionFloating();});}
-  function selectionToolbar(){return `<div class="story-selection-toolbar" role="toolbar" aria-label="${e(tr('selected'))}" hidden>${translationButtons('selection-toolbar-translate',selectionKey('translate'),tr('translate'))}${button('selection-toolbar-explain',tr('explain').split(' ')[0],busy(selectionKey('explain'))?'disabled':'')}${button('selection-toolbar-ask',tr('ask'))}${button('selection-toolbar-read',tr('selectedRead'),m.recording?'disabled':'')}</div>`;}
+  function scheduleSelectionPosition(event){
+    if(event?.type==='scroll'&&event.target.closest?.('.story-selection'))return;
+    cancelAnimationFrame(selectionFrame);
+    selectionFrame=requestAnimationFrame(()=>{positionFloating();positionSelectionToolbar();});
+  }
   function selectionKey(action){return `selection:${m.selection?.key}:${action}`;}
-  function selectionPanel(){
-    const selected=m.selection;if(!selected)return `<p class="story-selection-hint">${e(tr('selectedHint'))}</p>`;
-    const tooLong=selected.text.length>1500,k=selectionKey('ask');
-    return `<section class="story-selection" aria-label="${e(tr('selected'))}"><div class="story-selection-heading"><strong>${e(tr('selected'))}</strong>${button('selection-clear',tr('selectedClear'),'class="story-text-button"')}</div><blockquote lang="it">${e(selected.text.length>600?selected.text.slice(0,600)+'…':selected.text)}</blockquote>${tooLong?`<p role="status">${e(tr('selectedShorter'))}</p>`:`${selectionToolbar()}${selected.askOpen?`<form data-story-form="selection"><label for="story-selection-question">${e(tr('selectedQuestion'))}</label><textarea id="story-selection-question" rows="2" maxlength="2500" data-draft="${e(k)}" placeholder="${e(tr('askPlaceholder'))}" required>${e(m.drafts[k]||'')}</textarea><button ${busy(k)?'disabled':''}>${e(tr(busy(k)?'thinking':'ask'))}</button></form>`:''}${['translate','explain','ask'].map(action=>{const key=selectionKey(action),result=m.results[key];return busy(key)?`<p role="status">${e(tr('thinking'))}</p>`:result?`<div class="story-selection-result" data-selection-action="${action}">${result.question?`<small>${e(tr('selectedQuestion'))}</small><p>${e(result.question)}</p>`:''}${feedback(result,key)}</div>`:'';}).join('')}`}</section>`;
+  function selectionToolbar(){
+    const disabled=m.recording||m.navigating?'disabled':'';
+    return `<div class="story-selection-toolbar" role="group" aria-label="${e(tr('selected'))}">
+      <button type="button" data-story="selection-toolbar-listen" class="story-primary" aria-label="${e(tr('listenItalian'))}" title="${e(tr('listenItalian'))}" ${disabled}>${icon('volume')} Italiano</button>
+      ${translationButtons('selection-toolbar-translate',selectionKey('translate'),tr('translate'))}
+      ${button('selection-toolbar-read',tr('selectedRead'),disabled)}
+      ${button('selection-toolbar-explain',tr('explain').split(' ')[0],`aria-pressed="${m.selection.view==='explain'}" ${busy(selectionKey('explain'))?'disabled':disabled}`)}
+      ${button('selection-toolbar-ask',tr('ask'),`aria-expanded="${m.selection.view==='ask'}" ${disabled}`)}
+    </div>`;
   }
-  function refreshSelectionPanel(){const slot=root?.querySelector('.story-selection-slot');if(slot)slot.innerHTML=selectionPanel();markSelection();}
+  function selectionQuestion(){
+    const k=selectionKey('ask'),recording=recorder?.selection===m.selection;
+    const label=recording?m.recording==='starting'?tr('starting'):tr('stopQuestion'):tr('askAloud');
+    return `<form data-story-form="selection">
+      <label class="story-visually-hidden" for="story-selection-question">${e(tr('selectedQuestion'))}</label>
+      <textarea id="story-selection-question" rows="2" maxlength="2500" data-draft="${e(k)}" placeholder="${e(tr('askPlaceholder'))}" required>${e(m.drafts[k]||'')}</textarea>
+      <div class="story-selection-submit">
+        <button type="button" data-story="selection-record" class="${recording?'story-recording':''}" aria-label="${e(label)}" title="${e(label)}" ${busy(k)||m.recording==='starting'||recorder&&!recording?'disabled':''}>${icon(recording?'stop':'mic')} ${e(recording?ft('finish'):tr('speakQuestion'))}</button>
+        ${recording?button('floating-cancel',ft('cancel')):`<button type="submit" class="story-primary" ${busy(k)||recorder?'disabled':''}>${icon('send')} ${e(ft('finish'))}</button>`}
+      </div>
+    </form>`;
+  }
+  function selectionPanel(){
+    const selected=m.selection;
+    const hint=`<p class="story-selection-hint">${e(tr('selectedHint'))}</p>`;
+    if(!selected)return hint;
+    const action=selected.view,k=selectionKey(action),result=m.results[k];
+    const reply=busy(k)?`<p role="status">${e(tr('thinking'))}</p>`:result?`<div class="story-selection-result" data-selection-action="${action}">
+      ${result.question?`<p>${e(result.question)}</p>`:''}${feedback(result,k)}</div>`:'';
+    return `${hint}<section class="story-selection" role="dialog" aria-label="${e(tr('selected'))}">
+      <div class="story-selection-heading">
+        <blockquote lang="it" dir="auto">${e(selected.text)}</blockquote>
+        <button type="button" data-story="selection-clear" title="${e(tr('selectedClear'))}" aria-label="${e(tr('selectedClear'))}">×</button>
+      </div>
+      ${selected.text.length>1500?`<p role="status">${e(tr('selectedShorter'))}</p>`:selectionToolbar()}
+      ${action==='ask'?selectionQuestion():''}
+      ${selected.error?`<p class="story-selection-error" role="alert">${e(selected.error)}</p>`:''}
+      <div aria-live="polite">${reply}</div>
+    </section>`;
+  }
+  function refreshSelectionPanel(){
+    const slot=root?.querySelector('.story-selection-slot');
+    // Cancelling a recording also re-enables controls outside the popup.
+    if(!recorder&&slot?.querySelector('.story-selection-submit .story-recording'))return draw();
+    if(slot)slot.innerHTML=selectionPanel();
+    markSelection();
+    updateFloating();
+  }
+  function setSelection(selected){
+    if(recorder?.selection)cancelRecording();
+    if(m.selection&&activeSpeechKey.includes('selection:'+m.selection.key+':'))stopTeacher();
+    m.selection=selected;
+  }
   function captureSelection(){
     if(!live(generation)||m.chapter?.mode==='paper')return;
     const selected=selectedRange();
-    if(selected){if(m.selection?.key!==selected.key){m.selection=selected;refreshSelectionPanel();}return;}
+    if(selected){if(m.selection?.key!==selected.key){setSelection(selected);refreshSelectionPanel();}return;}
     const selection=window.getSelection(),anchor=selection?.anchorNode;
     // Keep the pinned quote while its controls or question editor take focus.
-    if(selection&&!selection.isCollapsed&&anchor&&!root.querySelector('.story-selection-slot')?.contains(anchor)&&!root.querySelector('.story-selection-slot')?.contains(document.activeElement)&&m.selection){m.selection=null;refreshSelectionPanel();}
+    if(selection&&!selection.isCollapsed&&anchor&&!root.querySelector('.story-selection-slot')?.contains(anchor)&&!root.querySelector('.story-selection-slot')?.contains(document.activeElement)&&m.selection){setSelection(null);refreshSelectionPanel();}
   }
   function selectionChanged(){clearTimeout(selectionTimer);selectionTimer=setTimeout(captureSelection,100);}
   function selectionPointer(event){
-    if(event.target.closest('.story-selection-slot button')){captureSelection();if(event.pointerType==='mouse')event.preventDefault();}
+    if(event.target.closest('.story-selection-slot button')){
+      captureSelection();
+      if(event.pointerType==='mouse'&&document.activeElement?.id!=='story-selection-question')event.preventDefault();
+    }
   }
   function selectionPointerDown(event){
     selectionGesture=null;clearTimeout(selectionDismissTimer);
@@ -384,16 +464,23 @@
     },0);
   }
   function selectionPointerCancel(){selectionGesture=null;}
+  function dismissOnEscape(event){
+    if(event.key!=='Escape'||!m?.selection||event.isComposing)return;
+    clearSelection();refreshSelectionPanel();
+  }
   function clearSelection(){
     clearTimeout(selectionTimer);clearTimeout(selectionDismissTimer);selectionGesture=null;const range=selectedRange();if(range)window.getSelection()?.removeAllRanges();
-    if(m)m.selection=null;if(window.CSS?.highlights)CSS.highlights.delete('story-selection');
+    if(m)setSelection(null);if(window.CSS?.highlights)CSS.highlights.delete('story-selection');
   }
   async function readSelection(){
     const selected=m.selection,s=section();if(!selected||!s||recorder)return;
     const words=[...s.text.matchAll(/\S+/g)],index=words.findIndex(word=>word.index+word[0].length>selected.start&&word.index<selected.end);
     if(index>=0){
       await play(false,index);
-      if(m?.selection===selected&&player&&!player.paused){clearSelection();refreshSelectionPanel();}
+      if(m?.selection!==selected)return;
+      if(player&&!player.paused)clearSelection();
+      else selected.error=m.error||m.audioMessage;
+      refreshSelectionPanel();
     }
   }
   async function playFromWord(p,index,valid){
@@ -430,6 +517,14 @@
   }
   async function selectedHelp(action,text,language=m.support){
     const selected=m.selection;if(!selected||selected.text.length>1500)return;
+    selected.view=action;selected.error='';
+    const cached=action==='translate'&&selected.translations?.[language];
+    if(cached){
+      pauseNarration();stopTeacher();m.results[selectionKey(action)]=cached;
+      refreshSelectionPanel();
+      if(state.data.settings.auto_speak&&state.data.settings.auto_translate)speakResult(cached,selectionKey(action));
+      return;
+    }
     return help(action==='translate'?'translate':'explain',{language,key:selectionKey(action),selectionKey:selected.key,selectedText:selected.text,...(text!==undefined?{text}:{})});
   }
   function lessonText(value){return Array.isArray(value)?value.join('\n'):typeof value==='string'?value:'';}
@@ -472,8 +567,16 @@
     else {if(g.stage==='feedback'){const result=m.results['answer:'+g.qid]||savedFeedback(m.answers[g.qid]);if(result?.text){if(spoken)parts.push(...resultSpeechParts(result));else add(result.text,result.language||m.support);}}add(gt(g.stage==='section-end'?'sectionEnd':g.stage));}
     return parts;
   }
-  function speakParts(parts){
+  function updateSpeechButtons(){
+    const playing=audioPlayer.active&&!audioPlayer.paused&&audioPlayer.phase!=='blocked';
+    for(const b of root.querySelectorAll('[data-story="feedback-play"],[data-story="transcript-play"],[data-story="selection-toolbar-listen"]')){
+      const key=b.dataset.story==='transcript-play'?'heard:'+b.dataset.parent:b.dataset.result||selectionKey('listen');
+      b.classList.toggle('is-playing',playing&&activeSpeechKey===key);
+    }
+  }
+  function speakParts(parts,key=''){
     if(recorder)return;pauseNarration();stopTeacher();const teacher=state.data.settings.teacher;
+    activeSpeechKey=key;
     for(const part of parts)for(const text of speechChunks(part.text))audioPlayer.enqueue({text,language:part.language||m.support,teacher});
   }
   function guidePanel(){
@@ -520,7 +623,7 @@
   }
   function draw(){
     if(!live(generation))return;
-    const nativeSelection=selectedRange();if(nativeSelection&&m.selection?.key!==nativeSelection.key)m.selection=nativeSelection;
+    const nativeSelection=selectedRange();if(nativeSelection&&m.selection?.key!==nativeSelection.key)setSelection(nativeSelection);
     const active=document.activeElement,field=root.contains(active)&&active.matches('input,textarea,select')?active:null;
     const selector=field?(field.dataset.draft?`[data-draft="${CSS.escape(field.dataset.draft)}"]`:field.dataset.field?`[data-field="${CSS.escape(field.dataset.field)}"]`:field.id?`#${CSS.escape(field.id)}`:null):null;
     const selection=field&&typeof field.selectionStart==='number'?[field.selectionStart,field.selectionEnd,field.selectionDirection]:null,scroll=field?.scrollTop;
@@ -529,7 +632,7 @@
     const replacement=selector&&root.querySelector(selector);if(replacement){replacement.focus({preventScroll:true});if(selection)replacement.setSelectionRange(...selection);replacement.scrollTop=scroll;}
     const list=root.querySelector('.story-chapter-list');if(list&&chapterScroll){list.scrollLeft=chapterScroll.left;list.scrollTop=chapterScroll.top;}
     markSelection();if(nativeSelection&&!field&&m.selection?.key===nativeSelection.key){const range=rangeForSelection();if(range){const selection=window.getSelection();selection.removeAllRanges();selection.addRange(range);}}
-    wordIndex=-1;highlight();updateFloating();
+    wordIndex=-1;highlight();updateFloating();updateSpeechButtons();
     dockObserver?.disconnect();const dock=root.querySelector('.story-floating-controls');if(dock&&window.ResizeObserver){dockObserver=new ResizeObserver(positionFloating);dockObserver.observe(dock);}
   }
   function stopTeacher(){teacherTicket++;audioPlayer.stop();}
@@ -543,7 +646,12 @@
     root.querySelector('.story-passage')?.classList.toggle('is-speaking',!!player&&!player.paused);
     highlight();updateFloating();
   }
-  function speakResult(result){if(result?.text&&!recorder)speakParts(resultSpeechParts(result));}
+  function speakResult(result,key=''){
+    if(!result?.text||recorder)return;
+    // A mobile autoplay block needs a synchronous retry of the existing audio.
+    if(key&&key===activeSpeechKey&&audioPlayer.phase==='blocked')return audioPlayer.resumePlayback();
+    speakParts(resultSpeechParts(result),key);
+  }
   function stopAudio(){
     speechTicket++;teacherTicket++;cancelAnimationFrame(frame);
     if(player){player.onplay=player.onpause=player.onended=player.onerror=null;player.pause();player.removeAttribute('src');player.load();player=null;}
@@ -666,12 +774,30 @@
     const payload={book_id:m.bookId,chapter:c.number,section_id:s.id,action,language,...(options.questionId?{question_id:options.questionId}:{}),...(options.text!==undefined?{text:options.text}:{}),...(options.selectedText?{selected_text:options.selectedText}:{}),...(options.transcript?{transcript:options.transcript}:{}),...(options.audio?{audio:options.audio}:{}),...(context?{teacher_context:context}:{})};
     // Save the answer before model evaluation so a timeout cannot lose it.
     if(action==='answer'&&!options.audio){m.answers[options.questionId]={answer:options.text,feedback:'',language};await saveProgress();if(!live(token)||m.chapter!==c)return;}
+    const quote=options.selectionKey?m.selection:null;
+    if(quote)quote.error='';
     m.busy.add(k);m.error='';draw();
     try{const r=await request('/api/story/help',payload);if(!live(token)||m.chapter!==c)return;if(options.selectionKey)captureSelection();
       if(options.parent&&m.results[options.parent]?.heard!==options.transcript)return;
       delete m.results['transcript:'+k];
       if(action==='translate'){r.language=language;r.speech_segments=[{text:r.text,language}];r.translation=true;}
-      m.results[k]={...r,...(options.selectedText?{selected_text:options.selectedText,question:options.text||''}:{})};if(c.mode==='paper'||m.bookId===DIGITAL_GUIDE){const when=new Date().toISOString();c.history||=[];c.history.push({role:'user',content:options.text||options.transcript||options.selectedText||r.heard||action,created:when},{role:'assistant',content:r.text,created:when});}const sameSection=section()?.id===s.id,current=replyTicket===teacherTicket&&teacher===state.data.settings.teacher&&sameSection&&(!options.selectionKey||m.selection?.key===options.selectionKey);
+      if(quote&&options.audio&&r.heard&&(!m.drafts[k]||m.drafts[k]===m.results[k]?.heard)){
+        // Allow a quick correction and resend without replacing a typed draft.
+        m.drafts[k]=r.heard;
+      }
+      if(quote&&options.text&&m.drafts[k]?.trim()===options.text)delete m.drafts[k];
+      m.results[k]={...r,...(options.selectedText?{selected_text:options.selectedText,question:options.text||''}:{})};
+      if(quote&&options.selectedText&&action==='translate'){
+        quote.translations||={};
+        quote.translations[language]=m.results[k];
+      }
+      if(c.mode==='paper'||m.bookId===DIGITAL_GUIDE){
+        const when=new Date().toISOString(),question=options.text||options.transcript||r.heard||'';
+        const content=[options.selectedText,question].filter(Boolean).join('\n\n')||action;
+        c.history||=[];
+        c.history.push({role:'user',content,created:when},{role:'assistant',content:r.text,created:when});
+      }
+      const sameSection=section()?.id===s.id,current=replyTicket===teacherTicket&&teacher===state.data.settings.teacher&&sameSection&&(!quote||m.selection===quote&&quote.key===options.selectionKey);
       if(sameSection&&guide&&m.guide===guide){
         if(action==='answer'&&r.feedback_kind!=='unclear'&&(options.text||r.heard||'').trim()&&guide.qid===options.questionId)m.guide={...guide,stage:'feedback'};
         if(action==='read'&&r.feedback_kind!=='unclear'&&guide.scope!=='chapter')askGuideQuestion('section',false);
@@ -682,17 +808,33 @@
         if(segments){
           const parts=[...segments];
           if(q&&!parts.map(part=>part.text).join('').includes(q.prompt))parts.push({text:q.prompt,language:'it'});
-          speakParts(parts);
+          speakParts(parts,k);
         }else{
           // Older flat replies need the separately voiced Italian follow-up.
           const appended=q&&r.text.trimEnd().endsWith(q.prompt);
           const spoken=appended?r.text.trimEnd().slice(0,-q.prompt.length).trimEnd():r.text;
-          speakParts([{text:spoken,language:r.language||language},...(q&&(appended||!r.text.includes(q.prompt))?[{text:q.prompt,language:'it'}]:[])]);
+          speakParts([{text:spoken,language:r.language||language},...(q&&(appended||!r.text.includes(q.prompt))?[{text:q.prompt,language:'it'}]:[])],k);
         }
       }
       if(action==='answer'){m.answers[options.questionId]={answer:options.text||r.heard||'',feedback:r.text,language:r.language,...(resultSpeechSegments(r)?{speech_segments:r.speech_segments}:{})};m.drafts['answer:'+options.questionId]=options.text||r.heard||'';void saveProgress();}
-    }catch(error){if(live(token)&&m.chapter===c)m.error=error.message;}
-    finally{if(live(token)&&m.chapter===c){m.busy.delete(k);draw();}}
+    }catch(error){
+      if(live(token)&&m.chapter===c){
+        if(quote){
+          delete m.results[k];
+          if(m.selection===quote&&(options.parent||k)===selectionKey(quote.view))quote.error=errorText(error);
+        }else m.error=errorText(error);
+      }
+    }finally{
+      if(live(token)&&m.chapter===c){
+        m.busy.delete(k);draw();
+        if(quote&&quote===m.selection){
+          const popup=root.querySelector('.story-selection');
+          const result=popup?.querySelector('.story-selection-error,.story-selection-result');
+          if(result&&document.activeElement?.id!=='story-selection-question'&&result.offsetTop+result.offsetHeight>popup.clientHeight)
+            popup.scrollTop=result.offsetTop-48;
+        }
+      }
+    }
   }
   function move(delta,guided=false,scroll=true){const next=m.active+delta;if(next<0||next>=m.chapter.sections.length)return;stopAudio();audioPlayer.stop();cancelRecording();clearSelection();m.lastTeacherContext=null;m.dockOpen=false;m.active=next;if(!guided)m.guide=null;m.error='';draw();void saveProgress();if(scroll)root.querySelector('.story-reader')?.scrollIntoView({block:'start',behavior:'smooth'});}
   async function importText(){
@@ -737,15 +879,18 @@
   async function finishRecording(){
     const r=recorder;if(!r||!r.rate)return;recorder=null;dispose(r);
     if(!live(r.token)||m.chapter!==r.chapter||section()?.id!==r.sid)return;
-    m.recording='';if(r.voiced<.2){m.error=tr('noSpeech');draw();return;}
+    m.recording='';
+    if(r.voiced<.2){(r.selection||m).error=tr('noSpeech');draw();return;}
     const samples=new Float32Array(r.samples);let offset=0;for(const f of r.frames){samples.set(f,offset);offset+=f.length;}r.frames=[];
-    await help(r.action,{audio:encodeWav(samples,r.rate),teacherContext:r.teacherContext,...(r.qid?{questionId:r.qid}:{}),key:r.key||(r.action==='answer'?'answer:'+r.qid:r.action+':'+r.sid)});
+    await help(r.action,{audio:encodeWav(samples,r.rate),
+      ...(r.selection?{selectionKey:r.selection.key,selectedText:r.selection.text}:{teacherContext:r.teacherContext}),...(r.qid?{questionId:r.qid}:{}),key:r.key||(r.action==='answer'?'answer:'+r.qid:r.action+':'+r.sid)});
   }
-  async function record(action='read',qid=null,resultKey=null){
+  async function record(action='read',qid=null,resultKey=null,selection=null){
     if(recorder)return finishRecording();
-    const context=action==='explain'?teacherContext():null;pauseNarration();stopTeacher();
-    if(!navigator.mediaDevices?.getUserMedia)throw Error(tr('mic'));
-    const r={token:generation,chapter:m.chapter,sid:section().id,action,qid,key:resultKey,teacherContext:context,frames:[],samples:0,voiced:0,lastVoice:0,noise:.002};recorder=r;m.recording='starting';draw();
+    const context=action==='explain'&&!selection?teacherContext():null;pauseNarration();stopTeacher();
+    if(selection)selection.error='';
+    if(!navigator.mediaDevices?.getUserMedia){(selection||m).error=tr('mic');draw();return;}
+    const r={token:generation,chapter:m.chapter,sid:section().id,action,qid,selection,key:resultKey,teacherContext:context,frames:[],samples:0,voiced:0,lastVoice:0,noise:.002};recorder=r;m.recording='starting';draw();
     const valid=()=>recorder===r&&live(r.token)&&m.chapter===r.chapter&&section()?.id===r.sid;
     try{r.stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true,...(state.data.settings.mic_device?{deviceId:{ideal:state.data.settings.mic_device}}:{})}});if(!valid()){dispose(r);return;}
       r.context=new AudioContext();r.rate=r.context.sampleRate;await r.context.audioWorklet.addModule('/capture.js');await r.context.resume();if(!valid()){dispose(r);return;}
@@ -754,14 +899,22 @@
         if(rms>Math.max(.007,r.noise*3)){r.voiced+=part.length/r.rate;r.lastVoice=r.samples;}else if(!r.voiced)r.noise=r.noise*.98+Math.min(rms,.015)*.02;
         if(r.voiced>.25&&(r.samples-r.lastVoice)/r.rate>Math.max(1.2,state.data.settings.pause_ms/1000))void finishRecording();};
       r.timer=setTimeout(()=>void finishRecording(),29000);m.recording='recording';draw();
-    }catch(error){const report=valid();if(recorder===r)recorder=null;dispose(r);if(report){m.recording='';m.error=error.name==='NotAllowedError'?tr('mic'):error.message;draw();}}
+    }catch(error){const report=valid();if(recorder===r)recorder=null;dispose(r);if(report){m.recording='';(selection||m).error=error.name==='NotAllowedError'?tr('mic'):error.message;draw();}}
   }
   async function click(event){
     const b=event.target.closest('[data-story]');if(!b||b.disabled)return;const action=b.dataset.story.replace('selection-toolbar-','selection-');
     if(m.navigating&&navigationAudioActions.includes(action))return;
-    if(b.dataset.story.startsWith('selection-toolbar-')&&action!=='selection-read'&&m.selection){
-      m.selection.inline=true;positionSelectionToolbar();
-      root.querySelector('.story-selection')?.scrollIntoView({block:'center',behavior:'smooth'});
+    if(action.startsWith('selection-')&&!m.selection)return;
+    if(action==='selection-listen')return speakResult({text:m.selection.text,language:'it'},selectionKey('listen'));
+    if(m.selection&&(action==='selection-record'||action==='floating-record'||action==='selection-ask'||action==='floating-ask')){
+      const selected=m.selection;
+      if(recorder)return action.endsWith('record')?finishRecording():undefined;
+      const voice=action.endsWith('record');
+      if(voice&&busy(selectionKey('ask')))return;
+      selected.view='ask';selected.error='';
+      if(voice)return record('explain',null,selectionKey('ask'),selected);
+      pauseNarration();stopTeacher();refreshSelectionPanel();
+      root.querySelector('#story-selection-question')?.focus({preventScroll:true});positionSelectionToolbar();return;
     }
     if(action==='page-previous'||action==='page-next')return navigatePage(action==='page-previous'?-1:1);
     if(action==='floating-toggle')return toggleFloating();
@@ -771,10 +924,9 @@
     if(action==='floating-book')return play();
     if(action==='floating-simplify')return help('explain',{key:'ask:'+section().id,language:'fr',text:'Peux-tu reformuler ce que tu viens de dire en français plus simple, avec un petit exemple ?'});
     if(action==='selection-read')return readSelection();
-    if(action==='selection-clear'){clearSelection();stopTeacher();refreshSelectionPanel();return;}
+    if(action==='selection-clear'){clearSelection();refreshSelectionPanel();return;}
     if(action==='selection-translate')return selectedHelp('translate',undefined,b.dataset.language);
     if(action==='selection-explain')return selectedHelp('explain');
-    if(action==='selection-ask'){pauseNarration();stopTeacher();m.selection.askOpen=true;draw();root.querySelector('#story-selection-question')?.focus();positionSelectionToolbar();return;}
     if(action==='guide-start')return startGuide();
     if(action==='guide-stop'){m.guide=null;pauseNarration();stopTeacher();cancelRecording();draw();return;}
     if(action==='guide-replay')return speakParts(guideParts());
@@ -795,13 +947,18 @@
     if(action==='repeat')return play(true);
     if(action==='record')return record();if(action==='answer-record')return record('answer',b.dataset.question);if(action==='discuss-record')return record('discuss');
     if(action==='translate'||action==='explain')return help(action,{language:b.dataset.language});
+    if(action==='transcript-play'){
+      const k=b.dataset.parent,r=m.results[k];
+      if(r?.heard)speakResult({text:r.heard,language:r.heard_language||'it'},'heard:'+k);
+      return;
+    }
     if(action==='transcript-translate'){
       const parent=b.dataset.parent,transcript=m.results[parent]?.heard;
-      if(transcript)return help('translate',{key:'transcript:'+parent,transcript,language:b.dataset.language,parent});
+      if(transcript)return help('translate',{key:'transcript:'+parent,transcript,language:b.dataset.language,parent,selectionKey:b.closest('.story-selection')?m.selection?.key:null});
       return;
     }
     if(action==='question-translation'||action==='question-play'){const list=b.dataset.scope==='chapter'?m.chapter.questions:section().questions;const q=list.find(q=>q.id===b.dataset.question);if(!q)return;if(action==='question-play'){speakResult({text:q.prompt,language:'it'});return;}return help('translate',{key:'question:'+q.id,questionId:q.id,language:b.dataset.language});}
-    if(action==='feedback-play'){let r=m.results[b.dataset.result];if(!r&&b.dataset.result.startsWith('answer:')){const a=m.answers[b.dataset.result.slice(7)];r=savedFeedback(a);}if(r?.text){speakResult(r);draw();}return;}
+    if(action==='feedback-play'){let r=m.results[b.dataset.result];if(!r&&b.dataset.result.startsWith('answer:')){const a=m.answers[b.dataset.result.slice(7)];r=savedFeedback(a);}speakResult(r,b.dataset.result);return;}
     if(action==='complete-section'){if(!m.completedSections.includes(section().id))m.completedSections.push(section().id);draw();return saveProgress();}
     if(action==='complete-chapter'&&m.chapter.sections.every(s=>m.completedSections.includes(s.id))){m.completed=true;m.book.chapters.find(c=>c.number===m.chapter.number).completed=true;draw();return saveProgress();}
     if(action==='save')return saveProgress();
@@ -809,15 +966,24 @@
   async function submit(event){
     const f=event.target.closest('[data-story-form]');if(!f)return;
     if(f.dataset.storyForm==='floating-ask'){const k='ask:'+section().id,text=(m.drafts['floating-'+k]||'').trim();if(!text)throw Error(tr('noAnswer'));return help('explain',{text,key:k});}
-    if(f.dataset.storyForm==='selection'){const text=(m.drafts[selectionKey('ask')]||'').trim();if(!text)throw Error(tr('noAnswer'));return selectedHelp('ask',text);}
+    if(f.dataset.storyForm==='selection'){
+      const text=f.querySelector('textarea').value.trim();
+      if(!text){m.selection.error=tr('noAnswer');draw();return;}
+      return selectedHelp('ask',text);
+    }
     if(f.dataset.storyForm==='notes')return saveNotes();
     if(f.dataset.storyForm==='import')return importText();if(f.dataset.storyForm==='audio-import')return uploadAudio();
     if(f.dataset.storyForm==='answer'){const id=f.dataset.question,saved=m.answers[id],text=(m.drafts['answer:'+id]??(typeof saved==='string'?saved:saved?.answer)??'').trim();if(!text)throw Error(tr('noAnswer'));return help('answer',{questionId:id,text,key:'answer:'+id});}
     if(f.dataset.storyForm==='discuss'){const k='discuss:'+section().id,text=(m.drafts[k]||'').trim();if(!text)throw Error(tr('noAnswer'));return help('discuss',{text,key:k});}
   }
-  function input(event){const x=event.target;if(x.dataset.draft){m.drafts[x.dataset.draft]=x.value;if(x.dataset.draft==='notes')m.notes=x.value;if(m.chapter?.mode==='paper'||m.bookId===DIGITAL_GUIDE){m.savedMessage=tr('unsavedNotes');const status=root.querySelector('[data-notes-status]');if(status)status.textContent=m.savedMessage;}return;}const d=m.importDraft;const fields={'import-text':'text','source-title':'title','source-url':'url','source-rights':'rights','import-number':'number'};if(fields[x.dataset.field]){d[fields[x.dataset.field]]=x.value;if(x.dataset.field==='import-text')d.format='text';}}
+  function input(event){const x=event.target;if(x.dataset.draft){m.drafts[x.dataset.draft]=x.value;if(x.dataset.draft==='notes')m.notes=x.value;if((m.chapter?.mode==='paper'||m.bookId===DIGITAL_GUIDE)&&(x.dataset.draft==='notes'||x.dataset.draft.startsWith('answer:'))){m.savedMessage=tr('unsavedNotes');const status=root.querySelector('[data-notes-status]');if(status)status.textContent=m.savedMessage;}return;}const d=m.importDraft;const fields={'import-text':'text','source-title':'title','source-url':'url','source-rights':'rights','import-number':'number'};if(fields[x.dataset.field]){d[fields[x.dataset.field]]=x.value;if(x.dataset.field==='import-text')d.format='text';}}
   async function change(event){
     const x=event.target,f=x.dataset.field;
+    if(f==='transcript-language'){
+      const r=m.results[x.dataset.parent];if(r)r.heard_language=x.value;
+      if(activeSpeechKey==='heard:'+x.dataset.parent)stopTeacher();
+      return;
+    }
     if(f==='support'){stopTeacher();if(player&&!player.paused)narrationTicket=teacherTicket;m.support=x.value;draw();}
     if(f==='voice'||f==='slow'){stopAudio();stopTeacher();m[f]=f==='slow'?x.checked:x.value;draw();}
     if(f==='import-target'){m.importDraft.target=x.value;draw();}if(f==='import-number')m.importDraft.number=Number(x.value);if(f==='replace')m.importDraft.replace=x.checked;
@@ -825,14 +991,14 @@
     if((f==='audio-file'||f==='timing-file')&&section()){m.audioFiles[section().id]||={};m.audioFiles[section().id][f==='audio-file'?'audio':'timing']=x.files[0];}
   }
   function guard(handler){return event=>{const token=generation;if(!live(token))return;if(event.type==='click'&&event.target.closest('[data-story]')||event.type==='submit'&&event.target.closest('[data-story-form]')){event.preventDefault();event.stopPropagation();}try{Promise.resolve(handler(event)).catch(error=>{if(live(token)){m.error=error.message||tr('error');draw();}});}catch(error){if(live(token)){m.error=error.message;draw();}}};}
-  function stop(){dockObserver?.disconnect();dockObserver=null;window.removeEventListener('teacher-audio-state',teacherAudioChanged);closeNotebook();clearSelection();cancelAnimationFrame(selectionFrame);document.removeEventListener('scroll',scheduleSelectionPosition,true);document.removeEventListener('pointerdown',selectionPointerDown,true);document.removeEventListener('pointermove',selectionPointerMove,true);document.removeEventListener('pointerup',selectionPointerUp,true);document.removeEventListener('pointercancel',selectionPointerCancel,true);window.removeEventListener('resize',scheduleSelectionPosition);window.visualViewport?.removeEventListener('resize',scheduleSelectionPosition);window.visualViewport?.removeEventListener('scroll',scheduleSelectionPosition);if(selectionListener)document.removeEventListener('selectionchange',selectionListener);selectionListener=null;if(m)audioPlayer.stop();clearTimeout(offlineTimer);generation++;chapterTicket++;stopAudio();cancelRecording();if(root&&handlers)for(const [name,fn]of Object.entries(handlers))root.removeEventListener(name,fn);root=null;m=null;handlers=null;}
+  function stop(){dockObserver?.disconnect();dockObserver=null;window.removeEventListener('teacher-audio-state',teacherAudioChanged);closeNotebook();clearSelection();cancelAnimationFrame(selectionFrame);document.removeEventListener('scroll',scheduleSelectionPosition,true);document.removeEventListener('pointerdown',selectionPointerDown,true);document.removeEventListener('pointermove',selectionPointerMove,true);document.removeEventListener('pointerup',selectionPointerUp,true);document.removeEventListener('pointercancel',selectionPointerCancel,true);window.removeEventListener('resize',scheduleSelectionPosition);window.visualViewport?.removeEventListener('resize',scheduleSelectionPosition);window.visualViewport?.removeEventListener('scroll',scheduleSelectionPosition);if(selectionListener)document.removeEventListener('selectionchange',selectionListener);document.removeEventListener('keydown',dismissOnEscape);selectionListener=null;if(m)audioPlayer.stop();clearTimeout(offlineTimer);generation++;chapterTicket++;stopAudio();cancelRecording();if(root&&handlers)for(const [name,fn]of Object.entries(handlers))root.removeEventListener(name,fn);root=null;m=null;handlers=null;}
   async function render(books=[]){
     stop();root=document.getElementById('app');profile=state.profileId;
     const bookId=lastBook.get(profile)||stored('book.'+profile,DEFAULT_BOOK),draftKey=`${profile}:${bookId}`;
     let importDraft=importDrafts.get(draftKey);
     if(!importDraft){importDraft={text:'',target:'book',number:1,title:'',url:'',rights:'',replace:false,format:'text'};importDrafts.set(draftKey,importDraft);}
     m={selection:null,guide:null,navigating:false,dockOpen:false,lastTeacherContext:null,bookId,books,book:null,chapter:null,selected:null,loading:true,chapterLoading:false,active:0,answers:{},drafts:{},notes:'',savedMessage:'',completedSections:[],completed:false,results:{},busy:new Set(),error:'',saveError:false,support:state.data.settings.base,slow:false,voice:'auto',recording:'',speechLoading:false,seekWord:null,audioMessage:'',timing:'',audioFiles:{},importOpen:false,importDraft};
-    window.addEventListener('teacher-audio-state',teacherAudioChanged);selectionListener=selectionChanged;document.addEventListener('selectionchange',selectionListener);document.addEventListener('scroll',scheduleSelectionPosition,true);document.addEventListener('pointerdown',selectionPointerDown,true);document.addEventListener('pointermove',selectionPointerMove,true);document.addEventListener('pointerup',selectionPointerUp,true);document.addEventListener('pointercancel',selectionPointerCancel,true);window.addEventListener('resize',scheduleSelectionPosition);window.visualViewport?.addEventListener('resize',scheduleSelectionPosition);window.visualViewport?.addEventListener('scroll',scheduleSelectionPosition);
+    window.addEventListener('teacher-audio-state',teacherAudioChanged);selectionListener=selectionChanged;document.addEventListener('selectionchange',selectionListener);document.addEventListener('keydown',dismissOnEscape);document.addEventListener('scroll',scheduleSelectionPosition,true);document.addEventListener('pointerdown',selectionPointerDown,true);document.addEventListener('pointermove',selectionPointerMove,true);document.addEventListener('pointerup',selectionPointerUp,true);document.addEventListener('pointercancel',selectionPointerCancel,true);window.addEventListener('resize',scheduleSelectionPosition);window.visualViewport?.addEventListener('resize',scheduleSelectionPosition);window.visualViewport?.addEventListener('scroll',scheduleSelectionPosition);
     handlers={click:guard(click),submit:guard(submit),input:guard(input),change:guard(change),pointerdown:guard(selectionPointer),focusin:guard(scheduleSelectionPosition),focusout:guard(scheduleSelectionPosition)};for(const[name,fn]of Object.entries(handlers))root.addEventListener(name,fn);await loadLibrary();
   }
   function pause(){pauseNarration();cancelRecording();if(m){m.guide=null;stopTeacher();draw();}}

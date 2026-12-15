@@ -30,7 +30,7 @@ function wav(seconds){const b=Buffer.alloc(44+32000*seconds);b.write('RIFF');b.w
  browser=await chromium.launch({headless:true,executablePath:process.env.CHROMIUM_PATH,args:['--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream','--use-file-for-fake-audio-capture='+mic]});
  const context=await browser.newContext({ignoreHTTPSErrors:true,permissions:['microphone'],viewport:{width:390,height:844},isMobile:true,hasTouch:true});
  const page=await context.newPage();page.setDefaultTimeout(10000);const errors=[],external=[],metrics={},helpCalls=[],speechCalls=[],layouts=[];
- page.on('pageerror',error=>errors.push(error.message));
+ page.on('pageerror',error=>errors.push(error.stack||error.message));
  await page.addInitScript(()=>{const Native=window.Audio;window.__narrators=[];window.Audio=function(...args){const p=new Native(...args);if(String(args[0]).startsWith('/story-audio/'))window.__narrators.push(p);return p;};window.Audio.prototype=Native.prototype;const get=navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);window.__streams=[];navigator.mediaDevices.getUserMedia=async(...args)=>{const stream=await get(...args);window.__streams.push(stream);return stream;};});
  await page.route('**/*',route=>{if(new URL(route.request().url()).origin===base)return route.continue();external.push(route.request().url());return route.abort();});
  const narrator='/story-audio/'+'a'.repeat(64)+'.wav',teacher='/audio/'+'b'.repeat(64)+'.wav',audio=wav(60);
@@ -117,7 +117,7 @@ function wav(seconds){const b=Buffer.alloc(44+32000*seconds);b.write('RIFF');b.w
  const chapters=Array.from({length:35},(_,i)=>({number:i+1,text:i===0?pages.join('\n\n'):`Capitolo ${i+1}. Ada scrive una cartolina.`}));
  fs.mkdirSync(editions,{recursive:true});
  fs.writeFileSync(path.join(editions,digital+'.json'),JSON.stringify({book_id:digital,language:'it',chapters}));
- await page.reload();await page.locator('.sidebar [data-view="story"]').click();await page.locator('.story-books').waitFor();
+ await page.reload();await page.waitForFunction(()=>state.data);await page.locator('.sidebar [data-view="story"]').click();await page.locator('.story-books').waitFor();
  assert.equal(await page.locator('.story-books [data-story="book"]').count(),2,'One library entry per book');
  await page.locator('.story-books [data-book="little-prince"]').tap();await page.locator('.story-passage').waitFor();
  let releaseCheck;

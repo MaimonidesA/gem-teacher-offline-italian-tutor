@@ -52,7 +52,7 @@ class StorySpeechTests(unittest.TestCase):
     def test_early_unclear_audio_fallback_also_has_complete_support_language_speech(self):
         with patch.object(engine, 'model_info', return_value={'capabilities': ['audio']}), \
                 patch.object(engine, 'wav_audio', return_value=b'audio'), \
-                patch('teacher.story.native_evidence', return_value=('', '')), \
+                patch('teacher.story.native_evidence', return_value=('', '', None)), \
                 patch.object(engine, 'query', side_effect=AssertionError('Unclear audio should not request feedback')):
             result = self.library.help({'chapter': 1, 'action': 'read', 'audio': 'YQ==', 'language': 'en'})
         self.assertEqual(result['feedback_kind'], 'unclear')
@@ -66,6 +66,7 @@ class StorySpeechTests(unittest.TestCase):
         with patch.object(engine, 'model_info', return_value={}), patch.object(engine, 'query', side_effect=responses) as query:
             result = self.library.help({'book_id': 'hitchhikers-guide', 'chapter': 1, 'action': 'read', 'text': words})
         self.assertEqual(query.call_count, 2)
+        self.assertEqual(result['heard_language'], 'it')
         self.assertIn('inside its language tag', query.call_args_list[1].args[1]['messages'][0]['content'])
         self.assertEqual(result['text'].count(question), 1)
         self.assertEqual(result['speech_segments'][0]['language'], 'fr')

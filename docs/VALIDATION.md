@@ -15,7 +15,7 @@ cached starts, updates, CPU/GPU choices, resource defaults, phone sharing, stop,
 and failures. They do **not** install Docker Desktop or simulate its WSL backend.
 A Linux container cannot simulate Windows desktop behavior.
 
-The verified suite contains 278 Python tests and 156 Windows PowerShell
+The verified suite contains 287 Python tests and 156 Windows PowerShell
 assertions. Browser regressions also cover teacher-guided chapters, selected
 passage questions and mobile layouts.
 
@@ -65,6 +65,11 @@ testing a physical phone's keyboard or microphone.
 Selected-word playback tests check measured seek positions before first play,
 reuse of the same recording, slow playback, dismissal outside the selection
 and honest handling of audio without reliable word timing.
+Selection tests also verify that translations, explanations and spoken or
+typed questions stay beside the quote without moving the page. They exercise
+Italian playback, both translation voices, transcript correction and replay
+after a browser blocks audio. Python tests check that a failed local runner
+gets one CPU retry within the original timeout.
 The seek browser fixture serves real WAV files through the app's byte-range
 handler. An additional native check sought the saved human narration to exactly
 17.2 seconds at normal and 0.8 speed, with no learner-history writes. Audio is

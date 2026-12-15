@@ -718,22 +718,28 @@ command to prepare them ahead of time. Keep Parliamo and local Ollama running
 for translations, questions, and feedback. No internet connection is required
 once the local model and voices are installed.
 
-To ask about a word, sentence or shorter passage in either digital book, select it in
-the reading text (drag with a mouse, or long-press and adjust the handles on a
-phone). **FR**, **EN**, **Explain**, **Ask** and **Read from here** appear beside the selection. The
-card below the passage keeps the exact quote, your custom question and the
-teacher’s answer. **Help language** sets the language for explanations.
-**FR** and **EN** translate the selection, full page, question or your recorded
-transcript in place. Your preferred language appears first. **Listen to translation**
-reads just the translation in one voice. Selecting
-text leaves playback alone; asking for help pauses the narrator, and **Resume**
-continues from the same position. **Read from here** starts the narrator at the
-selected word using the recording's measured timing. If a word has no reliable
-timing, the app names the nearest timed word; if no timing is available, it
-keeps playback paused and explains the limitation.
-Tap elsewhere or use **Clear selection** to dismiss the selection and its
-controls. Editing your selected-passage question keeps the quote available.
-Changing sections, books or profiles also clears the selection.
+Select a word or passage in either digital book. On a phone, long-press a word
+and adjust the handles. The popup keeps your Italian quote and the reply together.
+
+- **Italiano** reads just the selection with the local Italian teacher voice.
+- **Read from here** starts the book narrator at the selected word. If timing is
+  missing, the reader identifies the nearest timed word or explains why it cannot start.
+- **FR** or **EN** translates the selection. **Listen to translation** reads just
+  that translation. You can switch back without waiting for another translation.
+- **Explain** uses your **Help language**.
+- **Ask** lets you type a question or tap the microphone and speak. Pause to
+  send the recording automatically, tap **Send** to finish, or **Cancel** to discard it.
+  The teacher receives the quote with your question.
+
+Use **Listen** beside the transcript to hear what the teacher understood.
+Choose **IT**, **FR** or **EN** to change its voice, or translate the transcript
+with **FR** or **EN**. If the question box was empty, you can correct the
+transcript there and send it again. A separate typed draft stays intact.
+
+Asking for help pauses the narrator. Tap **×**, press **Escape** or tap outside
+the popup to dismiss it. **Resume** continues from the same position.
+If the local model fails to load on the GPU, Story Time retries on the CPU.
+That first reply can take longer. The **Italiano** button works without Gemma.
 
 Explanations use the selected French or English voice and switch to Italian
 for Italian terms and examples identified by the teacher. Emphasis stays
@@ -883,6 +889,6 @@ reading breakpoints, profile isolation, and printable lesson records.
 guidance, both book modes, microphone answers, final reflections, saved completion,
 audio separation, automatic speech settings and cancelled or delayed playback.
 
-`scripts/browser_story_selection.cjs` checks native text selection, contextual
-questions and translation, French/English support, mobile controls, narrator
-resume, and stale-response isolation against the real HTTP routes.
+`scripts/browser_story_selection.cjs` checks native text selection, in-place
+translations, typed and spoken questions, transcript playback and correction,
+mobile controls, narrator resume and delayed replies using the real HTTP routes.

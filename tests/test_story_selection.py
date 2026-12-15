@@ -135,6 +135,57 @@ class StorySelectionTests(unittest.TestCase):
             self.assertEqual(chapter['progress']['answers'], {})
             self.assertEqual(chapter['progress']['completed_sections'], [])
 
+    def test_recorded_question_transcribed_without_quote_then_explained_in_context(self):
+        progress = self.library.chapter('little-prince', 1)['progress']
+        for spoken, question, target in [('fr', 'Pourquoi cet accent ?', 'en'),
+                                         ('it', 'Perché c’è questo accento?', 'fr'),
+                                         ('en', 'Why is this accent used?', 'fr')]:
+            listening = {'heard': question, 'heard_language': spoken, 'pronunciation': ''}
+            responses = [{'message': {'content': json.dumps(listening)}}, self.reply()]
+            with self.subTest(spoken=spoken), patch.object(engine, 'model_info', return_value={'capabilities': ['audio']}), \
+                    patch.object(engine, 'wav_audio', return_value=b'a'), \
+                    patch.object(engine, 'query', side_effect=responses) as query:
+                result = self.library.help(self.request(language=target, audio='YQ=='))
+            listener, teacher = [call.args[1] for call in query.call_args_list]
+            self.assertEqual(listener['options']['num_ctx'], teacher['options']['num_ctx'])
+            self.assertEqual(listener['messages'][-1]['images'], ['YQ=='])
+            self.assertNotIn('Caffè', json.dumps(listener, ensure_ascii=False))
+            self.assertNotIn('astronauta', json.dumps(listener))
+            self.assertIn('Italian, French or English', listener['format']['properties']['heard']['description'])
+            self.assertIn(spoken, listener['format']['properties']['heard_language']['enum'])
+            self.assertEqual(len(teacher['messages']), 2)
+            self.assertNotIn('images', teacher['messages'][-1])
+            self.assertEqual(json.loads(teacher['messages'][-1]['content']), {
+                'selected_text': 'Caffè', 'section_context': self.passage, 'learner_question': question})
+            self.assertEqual((result['selected_text'], result['heard'], result['heard_language'], result['language']),
+                             ('Caffè', question, spoken, target))
+            chapter = self.library.chapter('little-prince', 1)
+            self.assertEqual(chapter['history'][-2]['content'], '[explain selection]\nCaffè\n\n' + question)
+            self.assertEqual(chapter['progress'], progress)
+
+    def test_whisper_selection_preserves_the_question_without_assuming_italian(self):
+        question = 'Can I use this word on its own?'
+        with patch.object(engine, 'model_info', return_value={}), patch.object(engine, 'wav_audio', return_value=b'a'), \
+                patch('teacher.speech.transcribe', return_value=question) as transcribe, \
+                patch.object(engine, 'query', return_value=self.reply()) as query:
+            result = self.library.help(self.request(audio='YQ=='))
+        transcribe.assert_called_once_with(b'a', 'auto')
+        query.assert_called_once()
+        self.assertEqual(json.loads(query.call_args.args[1]['messages'][-1]['content'])['learner_question'], question)
+        self.assertEqual(result['heard'], question)
+        self.assertNotIn('heard_language', result)
+
+    def test_unclear_spoken_question_preserves_selection_without_saving_or_guessing(self):
+        before = self.library.export()
+        with patch.object(engine, 'model_info', return_value={'capabilities': ['audio']}), \
+                patch.object(engine, 'wav_audio', return_value=b'a'), \
+                patch.object(engine, 'query', return_value=self.reply()) as query:
+            result = self.library.help(self.request(audio='YQ=='))
+        query.assert_called_once()
+        self.assertEqual((result['feedback_kind'], result['heard'], result['selected_text']), ('unclear', '', 'Caffè'))
+        self.assertNotIn('heard_language', result)
+        self.assertEqual(self.library.export(), before)
+
     def test_exact_unicode_and_paragraph_selection_preserve_text_and_default_support_language(self):
         self.store.update_settings({'base': 'en'})
         selected = 'l’astronauta 🚀. La parola indica la bevanda.\n\nPoi'
@@ -173,7 +224,11 @@ class StorySelectionTests(unittest.TestCase):
 
     def test_selection_rejects_incompatible_actions_recordings_and_exercise_questions(self):
         invalid = [{'action': action} for action in ('answer', 'read', 'discuss', 'unknown')]
-        invalid += [{'audio': 'YQ=='}, {'audio': ''}, {'question_id': 'c1-q1'},
+        invalid += [{'audio': value} for value in (None, '', '  ', 1, {})]
+        invalid += [{'audio': 'YQ==', 'action': 'translate'}, {'audio': 'YQ==', 'text': 'Why?'},
+                    {'audio': 'YQ==', 'teacher_context': {'text': 'Bonjour.', 'language': 'fr'}},
+                    {'audio': 'YQ==', 'selected_text': 'La volpe'}, {'audio': 'YQ==', 'question_id': 'c1-q1'},
+                    {'question_id': 'c1-q1'},
                     {'action': 'translate', 'text': 'Why is this word used?'}, {'language': 'it'}]
         with patch.object(engine, 'model_info', side_effect=AssertionError('Invalid combination must not reach model')):
             for update in invalid:

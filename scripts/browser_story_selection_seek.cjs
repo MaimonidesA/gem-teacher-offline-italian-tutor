@@ -167,7 +167,7 @@ function wav(seconds) {
     await editor.fill('Pourquoi cette expression ?'); await editor.tap();
     assert.equal(await page.locator('.story-selection blockquote').textContent(), selected);
     assert.equal(await editor.inputValue(), 'Pourquoi cette expression ?');
-    assert.equal(await page.locator('.story-selection-toolbar').isVisible(), false);
+    assert(await page.locator('.story-selection-toolbar').isVisible());
     await page.locator('.story-reader-heading h2').tap();
     await page.waitForFunction(() => !document.querySelector('.story-selection'));
     assert.equal(await page.locator('.story-selection-toolbar:not([hidden])').count(), 0);
@@ -177,7 +177,7 @@ function wav(seconds) {
     // Translation in both languages and the other selection actions fit beside selected text on the narrowest supported phone.
     await page.setViewportSize({ width: 320, height: 740 }); await selectWords(4);
     const toolbar = page.locator('.story-selection-toolbar');
-    assert.equal(await toolbar.locator('button').count(), 5);
+    assert.equal(await toolbar.locator('button').count(), 6);
     const rect = await toolbar.boundingBox();
     assert(rect.x >= 0 && rect.x + rect.width <= 320 && rect.y >= 0 && rect.y + rect.height <= 740, 'All selection actions must fit inside the phone viewport');
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
