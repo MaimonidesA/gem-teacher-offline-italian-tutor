@@ -35,15 +35,17 @@ class StorySelectionTests(unittest.TestCase):
 
     def test_selected_translation_uses_only_quote_with_current_section_context_in_french_and_english(self):
         progress = self.library.chapter('little-prince', 1)['progress']
-        for language, support in [('fr', 'French'), ('en', 'English')]:
+        for language, support, word in [('fr', 'French', 'Café'), ('en', 'English', 'Coffee')]:
             with self.subTest(language=language), patch.object(engine, 'model_info', return_value={}), \
-                    patch.object(engine, 'query', return_value=self.reply()) as query:
+                    patch.object(engine, 'query', return_value=self.reply(word)) as query:
                 result = self.library.help(self.request(action='translate', language=language))
             messages = query.call_args.args[1]['messages']
             self.assertEqual(len(messages), 2)  # Previous exchanges cannot change the translation target.
             self.assertIn(f'into {support}', messages[0]['content'])
             self.assertIn('Translate ONLY selected_text', messages[0]['content'])
             self.assertIn('do not translate or summarize section_context', messages[0]['content'])
+            self.assertNotIn('<it>', json.dumps(query.call_args.args[1]))
+            self.assertEqual(result['speech_segments'], [{'text': word, 'language': language}])
             self.assertEqual(json.loads(messages[-1]['content']), {
                 'selected_text': 'Caffè', 'section_context': self.passage})
             self.assertEqual(result['selected_text'], 'Caffè')
@@ -52,6 +54,68 @@ class StorySelectionTests(unittest.TestCase):
         chapter = self.library.chapter('little-prince', 1)
         self.assertEqual(chapter['progress'], progress)
         self.assertEqual(chapter['history'][0]['content'], '[translate selection]\nCaffè')
+
+    def test_translation_retries_source_pairs_or_whole_context_for_short_selections(self):
+        for first in ('<it>Caffè</it> means <en>coffee</en>.', 'Coffee (<it>Caffè</it>)', 'Coffee</text>,',
+                      '“Coffee,” said the astronaut. The word indicates the drink. Then he sat by the window.'):
+            with self.subTest(first=first), patch.object(engine, 'model_info', return_value={}), \
+                    patch.object(engine, 'query', side_effect=[self.reply(first), self.reply('Coffee')]) as query:
+                result = self.library.help(self.request(action='translate', language='en'))
+            self.assertEqual(query.call_count, 2)
+            self.assertEqual(query.call_args.args[1]['messages'][-1]['content'], 'Caffè')
+            self.assertEqual(result['text'], 'Coffee')
+            self.assertEqual(result['speech_segments'], [{'text': 'Coffee', 'language': 'en'}])
+        history = self.library.chapter('little-prince', 1)['history']
+        self.assertEqual([row['content'] for row in history if row['role'] == 'assistant'], ['Coffee'] * 4)
+
+    def test_translation_and_explanation_do_not_save_a_bare_phrase_echo(self):
+        for action in ('translate', 'explain'):
+            with self.subTest(action=action), patch.object(engine, 'model_info', return_value={}), \
+                    patch.object(engine, 'query', return_value=self.reply('<it>La parola indica la bevanda.</it>')) as query, \
+                    self.assertRaises(ValueError):
+                self.library.help(self.request(action=action, selected_text='La parola indica la bevanda.'))
+            self.assertEqual(query.call_count, 2)
+        self.assertEqual(self.library.chapter('little-prince', 1)['history'], [])
+
+    def test_section_and_question_translations_ignore_accidental_voice_labels(self):
+        question = self.library.chapter('little-prince', 1)['questions'][0]
+        for extra, source in [({}, self.passage), ({'question_id': question['id']}, question['prompt'])]:
+            with self.subTest(extra=extra), patch.object(engine, 'model_info', return_value={}), \
+                    patch.object(engine, 'query', return_value=self.reply('Voici **<it>le café</it>**.\n\n<en>Bonjour !</en>')) as query:
+                result = self.library.help({'chapter': 1, 'action': 'translate', 'language': 'fr', **extra})
+            query.assert_called_once()
+            self.assertEqual(query.call_args.args[1]['messages'][-1]['content'], source)
+            self.assertEqual(result['text'], 'Voici le café.\n\nBonjour !')
+            self.assertEqual(result['speech_segments'], [{'text': result['text'], 'language': 'fr'}])
+
+    def test_transcript_translation_is_separate_from_book_question_and_previous_conversation(self):
+        transcript = 'Je veux répéter cette phrase.'
+        for book, language, translation in [('little-prince', 'en', 'I want to repeat that sentence.'),
+                                            ('hitchhikers-guide', 'fr', transcript)]:
+            with self.subTest(book=book), patch.object(engine, 'model_info', return_value={}), \
+                    patch.object(engine, 'query', return_value=self.reply(translation)) as query:
+                result = self.library.help({'book_id': book, 'chapter': 1, 'action': 'translate',
+                                            'transcript': transcript, 'language': language})
+            query.assert_called_once()
+            messages = query.call_args.args[1]['messages']
+            self.assertEqual(len(messages), 2)
+            self.assertEqual(messages[-1]['content'], transcript)
+            self.assertEqual(result['speech_segments'], [{'text': translation, 'language': language}])
+            self.assertEqual(result['heard'], '')
+            history = self.library.chapter(book, 1)['history']
+            self.assertEqual(history[-2]['content'], '[translate transcript]\n' + transcript)
+            self.assertEqual(history[-1]['content'], translation)
+
+    def test_invalid_or_ambiguous_transcript_rejected_before_model(self):
+        request = {'chapter': 1, 'action': 'translate', 'transcript': 'Una frase nuova.'}
+        invalid = [{'transcript': value} for value in (None, '', '  ', 'a' * 3501, 'a\0b', {}, 3)]
+        invalid += [{'selected_text': 'Caffè'}, {'question_id': 'c1-q1'}, {'text': 'Caffè'}, {'action': 'read'},
+                    {'action': 'explain'}, {'audio': 'YQ=='}, {'teacher_context': {'text': 'Une phrase.', 'language': 'fr'}}]
+        with patch.object(engine, 'model_info', side_effect=AssertionError('Invalid requests must not reach model')):
+            for extra in invalid:
+                with self.subTest(extra=repr(extra)[:80]), self.assertRaises(ValueError):
+                    self.library.help({**request, **extra})
+        self.assertEqual(self.library.chapter('little-prince', 1)['history'], [])
 
     def test_custom_question_is_separate_from_quote_and_never_graded_as_an_answer(self):
         for language, support, question in [('fr', 'French', 'Pourquoi cet accent ?'),

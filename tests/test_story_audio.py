@@ -7,14 +7,72 @@ import tempfile
 import unittest
 from unittest.mock import Mock, patch
 import wave
+from scripts.refine_story_timings import measure
 from teacher import config
 from teacher.speech import Speech
 from teacher.store import Store
-from teacher.story import StoryLibrary
-from teacher.story_audio import StoryAudio, align, alignment_path, duration_of, match_words, validate_timings
+from teacher.story import DIGITAL_GUIDE, StoryLibrary
+from teacher.story_audio import (StoryAudio, align, alignment_path, duration_of, match_words,
+                                 recording_timings, save_alignment, validate_timings)
+from teacher.story_voice import narration_text, word_timings
 
 
 class WordTimingTests(unittest.TestCase):
+    def test_refinement_leaves_spoken_heading_and_long_pause_unmarked(self):
+        vocab = dict(enumerate('abcdefghijklmnopqrstuvwxyz', start=7))
+        def peaks(word):
+            return [frame for char in word for frame in (ord(char) - ord('a') + 7, 0)]
+
+        frames = peaks('inizio') + [0] * 100 + peaks('luna') + [0] * 65 + peaks('piena')
+        result = measure('– Luna piena.', frames, vocab, 4)
+        first, last = result['words']
+        self.assertEqual([first['index'], last['index']], [1, 2])
+        self.assertGreater(first['start'], 2)
+        self.assertGreater(last['start'] - first['end'], 1)
+        self.assertIsNone(measure('Tre soli lontani.', frames, vocab, 4))
+
+    def test_only_valid_refinements_replace_automatic_timestamps(self):
+        with tempfile.TemporaryDirectory() as folder, patch.object(config, 'DATA', Path(folder)):
+            path = Path(folder) / 'clip.wav'
+            write_wav(path)
+            automatic = {'timing_source': 'whisper', 'words': []}
+            manual = {'timing_source': 'manual', 'words': []}
+            refined = {'timing': 'aligned', 'timing_source': 'italian-ctc', 'words': [
+                {'index': 0, 'text': 'Sole', 'start': .1, 'end': .4},
+                {'index': 1, 'text': 'alto.', 'start': .6, 'end': .9}]}
+            text = 'Sole alto.'
+            save_alignment(path, text, refined)
+            self.assertEqual(recording_timings(path, text, automatic)['words'], refined['words'])
+            self.assertIs(recording_timings(path, text, manual), manual)
+            self.assertIs(recording_timings(path, 'Altra frase.', automatic), automatic)
+            for invalid in [refined['words'][:1], [dict(refined['words'][0], end=.8), refined['words'][1]]]:
+                save_alignment(path, text, {**refined, 'words': invalid})
+                self.assertIs(recording_timings(path, text, automatic), automatic)
+            save_alignment(path, text, refined)
+            write_wav(path, 24000)
+            self.assertIs(recording_timings(path, text, automatic), automatic)
+
+    def test_piper_word_boundaries_skip_pauses_and_group_number_expansions(self):
+        phones = {'Dai,': 'dˈaːi', '1,2': 'uno virɡola due', 'sì.': 'si'}
+        def phonemize(token):
+            return [list(phones[token])]
+
+        # The model assigns different sample lengths to articulation and pauses.
+        samples = [('^', 12), ('d', 7), ('a', 9), ('j', 4), (',', 30), (' ', 3)]
+        samples.extend((ch, 2) for ch in 'uno virɡola due')
+        samples.extend([(' ', 4), ('s', 5), ('i', 11), ('.', 13), ('$', 6)])
+        words = word_timings('– Dai… 1,2 / sì.', phonemize, samples, 100)
+        self.assertEqual(words, [
+            {'index': 1, 'text': 'Dai…', 'start': .12, 'end': .32},
+            {'index': 2, 'text': '1,2', 'start': .65, 'end': .95},
+            {'index': 4, 'text': 'sì.', 'start': .99, 'end': 1.15},
+        ])
+        self.assertEqual(narration_text('Sì… ma / dove? Ecco = qui'), 'Sì, ma , dove? Ecco , qui')
+
+    def test_piper_rejects_mismatched_phonemes_even_when_word_count_matches(self):
+        samples = [(ch, 2) for ch in '^uno tre$']
+        self.assertEqual(word_timings('uno due', lambda word: [list(word)], samples, 100), [])
+
     def test_highlight_only_matching_recognized_words(self):
         text = 'Una stella brilla nella notte.'
         recognized = [
@@ -257,6 +315,36 @@ class DurableNarrationTests(unittest.TestCase):
         self.chapter['sections'][0]['text'] = 'Testo cambiato.'
         self.assertEqual(self.story.readiness()['audio_ready'], 0)
         self.synthesize.assert_not_called()
+
+    def test_digital_guide_shares_native_timing_across_teachers_and_speeds(self):
+        self.chapter.update(book_id=DIGITAL_GUIDE, sections=self.chapter['sections'][:1])
+        self.library.catalog.return_value['books'][0]['id'] = DIGITAL_GUIDE
+        words = [{'text': 'Ciao', 'index': 0, 'start': .1, 'end': .2},
+                 {'text': 'amico.', 'index': 1, 'start': .3, 'end': .9}]
+        request = {'book_id': DIGITAL_GUIDE, 'chapter': 1, 'section_id': 'c1-s1'}
+        def render(text, model, speaker, rate, temporary):
+            write_wav(temporary)
+            return words
+        self.synthesize.side_effect = render
+        with patch.object(config, 'RUNTIME', config.DATA / 'runtime'):
+            model = config.RUNTIME / 'voices/it-giorgio.onnx'
+            model.parent.mkdir(parents=True)
+            model.write_bytes(b'Italian narrator')
+            self.assertEqual(self.story.readiness(DIGITAL_GUIDE)['narrator'], 'sofia')
+            model.with_suffix('.onnx.json').write_text('{}')
+            result = self.story.speech_for(request)
+            self.assertEqual((result['narration'], result['timing_source']), ('giorgio', 'piper-phonemes'))
+            self.assertEqual(result['words'], words)
+            self.assertEqual(self.store.settings()['teacher'], 'sofia')
+            self.store.update_settings({'teacher': 'serena', 'speech_rate': 1.2})
+            replay = self.story.speech_for({**request, 'slow': True})
+            self.assertEqual((replay['url'], replay['words']), (result['url'], words))
+            self.assertAlmostEqual(replay['playback_rate'], 1 / (1.2 * 1.35))
+            self.assertTrue(self.story.readiness(DIGITAL_GUIDE)['ready'])
+            self.assertEqual(self.synthesize.call_count, 1)
+            override = self.story.speech_for({**request, 'voice': 'teacher'})
+            self.assertEqual(override['narration'], 'serena')
+            self.assertNotEqual(override['url'], result['url'])
 
     def test_per_book_readiness_does_not_count_an_empty_book_as_ready(self):
         self.library.catalog.return_value['books'].append({'id': 'hitchhikers-guide', 'chapters': []})

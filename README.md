@@ -35,8 +35,11 @@ and model storage and can coexist with the original native Linux installation.
 - Switch between two Italian teacher voices without losing your conversation.
 - Discuss books, films and everyday ideas in the coffee room.
 - Read **The Little Prince** with local narration, word highlighting and questions.
-- Study **The Hitchhiker’s Guide to the Galaxy** alongside your Italian paper book:
-  35 B1+/B2 lessons, 140 questions, discussion and printable notebooks.
+- Study **The Hitchhiker’s Guide to the Galaxy** with 35 Italian paper lessons
+  or [prepare your own PDF](docs/USER_GUIDE.md#digital-hitchhiker-edition) for
+  offline read-along with Giorgio. Each edition keeps a separate notebook.
+- Tap **FR** or **EN** beside a page, selection, question or transcript to
+  translate it and hear it in that language.
 - Choose French or English help and keep independent progress for each learner.
 - Enable [phone sharing](INSTALL.md#use-your-phone), then scan the opening
   screen’s offline QR to connect your phone on the same Wi-Fi.

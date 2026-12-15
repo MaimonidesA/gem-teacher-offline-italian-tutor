@@ -75,15 +75,17 @@ async function until(check, label) {
     const speechReply = route => route.fulfill({ json: { url: teacherUrl } });
     await page.route('**/api/story/speech', route => { narrationRequests.push(route.request().postDataJSON()); if (holdNarration) { holdNarration = false; heldNarration = route; return; } return narrationReply(route); });
     await page.route('**/api/speech', route => { speechRequests.push(route.request().postDataJSON()); if (holdSpeech) { holdSpeech = false; heldSpeech = route; return; } return speechReply(route); });
-    const top = page.locator('.story-page-navigation[data-nav-location="reader"]');
     const floating = page.locator('.story-page-navigation[data-nav-location="floating"]');
-    const next = location => (location === 'reader' ? top : floating).locator('[data-story="page-next"]');
-    const previous = location => (location === 'reader' ? top : floating).locator('[data-story="page-previous"]');
+    const next = floating.locator('[data-story="page-next"]');
+    const previous = floating.locator('[data-story="page-previous"]');
     const readChapter = (book, number) => page.evaluate(({ book, number }) => api(`/api/story/chapter?book_id=${book}&number=${number}`), { book, number });
     const chapterNumber = () => page.locator('.story-chapter[aria-current="page"]').getAttribute('data-number').then(Number);
     const atSection = async (chapter, index) => {
       await page.waitForFunction(({ number, question }) => document.querySelector('.story-chapter[aria-current="page"]')?.dataset.number === String(number) && !!document.querySelector(`[data-question-card="${question}"]`), { number: chapter.number, question: chapter.sections[index].questions[0].id });
-      await top.waitFor(); await floating.waitFor();
+      await floating.waitFor();
+      assert.equal(await page.locator('.story-page-navigation').count(), 1, 'Only the floating dock should have page navigation');
+      assert.equal(await page.locator('[data-story="page-previous"], [data-story="page-next"]').count(), 2);
+      assert.equal(await page.locator('[data-story="previous"], [data-story="next"], [data-story="play"], [data-story="ask-teacher"], [data-story="ask-record"], [data-story-form="ask"]').count(), 0, 'Duplicate inline controls must stay removed');
     };
     const bookmark = (book, chapter, index) => until(async () => (await readChapter(book, chapter.number)).progress.section_id === chapter.sections[index].id, 'saved destination bookmark');
     const allPaused = () => page.evaluate(() => window.__audios.every(audio => audio.paused || audio.ended));
@@ -91,62 +93,60 @@ async function until(check, label) {
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
       const viewport = page.viewportSize(), dock = await page.locator('.story-floating-controls').boundingBox();
       assert(dock.x >= 0 && dock.x + dock.width <= viewport.width + 1 && dock.y >= 0 && dock.y + dock.height <= viewport.height + 1);
-      for (const button of [next('floating'), previous('floating')]) { const rect = await button.boundingBox(); assert(rect.width >= 40 && rect.height >= 40, 'Navigation must remain touch sized'); }
+      for (const button of [next, previous]) { const rect = await button.boundingBox(); assert(rect.width >= 40 && rect.height >= 40, 'Navigation must remain touch sized'); }
     };
     await page.goto(base); await page.waitForFunction(() => state.data);
     await page.evaluate(async () => { await api('/api/settings', { auto_speak: true }); await refresh(); });
-    await page.locator('.sidebar [data-view="story"]').click(); await top.waitFor();
+    await page.locator('.sidebar [data-view="story"]').click(); await floating.waitFor();
     const catalog = await page.evaluate(() => api('/api/story'));
     const first = await readChapter('little-prince', 1), second = await readChapter('little-prince', 2);
     assert(first.sections.length >= 2); await atSection(first, 0);
-    for (const navigation of [top, floating]) {
-      assert.match(await navigation.locator('.story-page-position').textContent(), /1\s*\/\s*\d+/);
-      assert.match(await navigation.locator('.story-page-position').textContent(), /chapitre\s*1|chapter\s*1/i);
-    }
-    assert(await previous('reader').isDisabled()); assert(await previous('floating').isDisabled());
+    assert.match(await floating.locator('.story-page-position').textContent(), /1\s*\/\s*\d+/);
+    assert.match(await floating.locator('.story-page-position').textContent(), /chapitre\s*1|chapter\s*1/i);
+    assert(await previous.isDisabled());
 
     // Saving a draft is a prerequisite to leaving; navigation is not a completion action.
     const firstQuestion = first.sections[0].questions[0].id, answer = 'La mia risposta rimane nel capitolo giusto.';
     await page.locator(`[data-question-card="${firstQuestion}"] textarea`).fill(answer);
-    holdProgress = true; await next('reader').tap(); await until(() => heldProgress, 'held draft save');
+    holdProgress = true; await next.tap(); await until(() => heldProgress, 'held draft save');
     await atSection(first, 0); assert.equal(heldProgress.request().postDataJSON().answers[firstQuestion].answer, answer);
-    assert(await next('floating').isDisabled(), 'A pending navigation must not skip several pages');
+    assert(await next.isDisabled(), 'A pending navigation must not skip several pages');
     assert.equal(await floating.getAttribute('aria-busy'), 'true');
-    for (const action of ['floating-toggle', 'floating-record', 'floating-ask', 'play', 'guide-start']) {
+    for (const action of ['floating-toggle', 'floating-record', 'floating-ask', 'record', 'guide-start']) {
       assert(await page.locator(`[data-story="${action}"]`).isDisabled(), 'Old-page audio controls must remain disabled while navigation saves');
     }
     await heldProgress.continue(); heldProgress = null; await atSection(first, 1); await bookmark('little-prince', first, 1);
     const savedFirst = await readChapter('little-prince', 1);
     assert.equal(savedFirst.progress.answers[firstQuestion].answer, answer); assert.equal(savedFirst.progress.completed, false); assert.deepEqual(savedFirst.progress.completed_sections, []);
-    assert.match(await top.locator('.story-page-position').textContent(), /2\s*\//);
+    assert.match(await floating.locator('.story-page-position').textContent(), /2\s*\//);
 
     // A failed save keeps the page and draft intact; a deliberate retry succeeds.
     const secondQuestion = first.sections[1].questions[0].id, secondAnswer = 'Un’altra risposta da conservare.';
     await page.locator(`[data-question-card="${secondQuestion}"] textarea`).fill(secondAnswer);
-    failProgress = true; await previous('floating').tap(); await page.locator('.story-error').first().waitFor(); await atSection(first, 1);
+    failProgress = true; await previous.tap(); await page.locator('.story-error').first().waitFor(); await atSection(first, 1);
     assert.equal(await page.locator(`[data-question-card="${secondQuestion}"] textarea`).inputValue(), secondAnswer);
     assert.match(await floating.locator('.story-page-unavailable').textContent(), /non enregistr|not saved/i);
-    await previous('floating').tap(); await atSection(first, 0); await bookmark('little-prince', first, 0);
+    await previous.tap(); await atSection(first, 0); await bookmark('little-prince', first, 0);
     assert.equal((await readChapter('little-prince', 1)).progress.answers[secondQuestion].answer, secondAnswer);
 
     // First/last section boundaries move naturally between adjacent chapters in both directions.
-    for (let index = 1; index < first.sections.length; index++) { await next('floating').tap(); await atSection(first, index); }
-    await next('floating').tap(); await atSection(second, 0); await bookmark('little-prince', second, 0);
-    await previous('reader').tap(); await atSection(first, first.sections.length - 1); await bookmark('little-prince', first, first.sections.length - 1);
+    for (let index = 1; index < first.sections.length; index++) { await next.tap(); await atSection(first, index); }
+    await next.tap(); await atSection(second, 0); await bookmark('little-prince', second, 0);
+    await previous.tap(); await atSection(first, first.sections.length - 1); await bookmark('little-prince', first, first.sections.length - 1);
     assert.equal((await readChapter('little-prince', 1)).progress.completed, false);
-    await next('reader').tap(); await atSection(second, 0);
+    await next.tap(); await atSection(second, 0);
 
     // Narration stops immediately while navigation waits for a save; late narration/teacher requests stay silent.
     await page.locator('[data-story="floating-toggle"]').tap();
     await page.waitForFunction(() => window.__audios.some(audio => audio.src.includes('/story-audio/') && !audio.paused));
-    holdProgress = true; await previous('floating').tap(); await until(() => heldProgress, 'save after narrator interruption');
+    holdProgress = true; await previous.tap(); await until(() => heldProgress, 'save after narrator interruption');
     assert(await allPaused()); await heldProgress.continue(); heldProgress = null; await atSection(first, first.sections.length - 1);
     holdNarration = true; await page.locator('[data-story="floating-toggle"]').tap(); await until(() => heldNarration, 'pending narrator');
-    await next('floating').tap(); await atSection(second, 0); const playsBeforeLateNarration = await page.evaluate(() => window.__plays.length);
+    await next.tap(); await atSection(second, 0); const playsBeforeLateNarration = await page.evaluate(() => window.__plays.length);
     await narrationReply(heldNarration); heldNarration = null; await page.waitForTimeout(120);
     assert.equal(await page.evaluate(() => window.__plays.length), playsBeforeLateNarration); assert(await allPaused());
     holdSpeech = true; await page.locator('[data-story="question-play"]').first().click(); await until(() => heldSpeech, 'pending teacher');
-    await previous('floating').tap(); await atSection(first, first.sections.length - 1); const playsBeforeLateTeacher = await page.evaluate(() => window.__plays.length);
+    await previous.tap(); await atSection(first, first.sections.length - 1); const playsBeforeLateTeacher = await page.evaluate(() => window.__plays.length);
     await speechReply(heldSpeech); heldSpeech = null; await page.waitForTimeout(120);
     assert.equal(await page.evaluate(() => window.__plays.length), playsBeforeLateTeacher); assert(await allPaused());
 
@@ -154,36 +154,43 @@ async function until(check, label) {
     const lastNumber = Math.max(...catalog.books.find(book => book.id === 'little-prince').chapters.map(chapter => chapter.number));
     const last = await readChapter('little-prince', lastNumber);
     await page.locator(`[data-story="chapter"][data-number="${lastNumber}"]`).click(); await atSection(last, 0);
-    for (let index = 1; index < last.sections.length; index++) { await next('floating').tap(); await atSection(last, index); }
-    assert(await next('reader').isDisabled()); assert(await next('floating').isDisabled());
+    for (let index = 1; index < last.sections.length; index++) { await next.tap(); await atSection(last, index); }
+    assert(await next.isDisabled());
     assert.equal((await readChapter('little-prince', lastNumber)).progress.completed, false);
 
-    // Both page bars fit on a narrow phone and retain an understandable position indicator.
+    // The single page bar fits on a narrow phone and stays visible at either end of the page.
     for (const [width, height] of [[320, 740], [390, 844]]) {
-      await page.setViewportSize({ width, height }); await top.evaluate(element => element.scrollIntoView({ block: 'center' })); await layout();
-      const topRect = await top.boundingBox(); assert(topRect.x >= 0 && topRect.x + topRect.width <= width + 1);
+      await page.setViewportSize({ width, height });
+      await page.waitForFunction(() => Math.abs(parseFloat(document.querySelector('.story-floating-controls').style.getPropertyValue('--story-visible-height')) - window.visualViewport.height) < .5);
+      for (const end of [false, true]) {
+        await page.evaluate(end => window.scrollTo(0, end ? document.documentElement.scrollHeight : 0), end);
+        await layout();
+        const rect = await floating.boundingBox();
+        assert(rect.x >= 0 && rect.x + rect.width <= width + 1 && rect.y >= 0 && rect.y + rect.height <= height + 1);
+        assert.match(await floating.locator('.story-page-position').textContent(), /chapitre|chapter/i);
+      }
       if (process.env.STORY_NAVIGATION_ARTIFACTS) { fs.mkdirSync(process.env.STORY_NAVIGATION_ARTIFACTS, { recursive: true }); await page.screenshot({ path: path.join(process.env.STORY_NAVIGATION_ARTIFACTS, `story-navigation-${width}.png`) }); }
     }
 
     // Paper chapters use the same controls and preserve unsaved notes and answers before moving.
     await page.locator('[data-story="book"][data-book="hitchhikers-guide"]').click(); await page.locator('.story-paper-reader').waitFor();
     const paperFirst = await readChapter('hitchhikers-guide', 1), paperSecond = await readChapter('hitchhikers-guide', 2);
-    await atSection(paperFirst, 0); assert(await previous('floating').isDisabled());
+    await atSection(paperFirst, 0); assert(await previous.isDisabled());
     const paperQuestion = paperFirst.sections[0].questions[0].id, notes = 'Parole da ricordare: viaggio, domanda, sorpresa.';
     await page.locator(`#story-notes`).fill(notes); await page.locator(`[data-question-card="${paperQuestion}"] textarea`).fill('Una risposta dal mio libro italiano.');
-    await next('floating').tap(); await atSection(paperSecond, 0);
+    await next.tap(); await atSection(paperSecond, 0);
     const savedPaper = await readChapter('hitchhikers-guide', 1);
     assert.equal(savedPaper.progress.notes, notes); assert.equal(savedPaper.progress.answers[paperQuestion].answer, 'Una risposta dal mio libro italiano.');
     assert.equal(savedPaper.progress.completed, false); assert.deepEqual(savedPaper.progress.completed_sections, []);
-    await previous('floating').tap(); await atSection(paperFirst, 0); assert.equal(await page.locator('#story-notes').inputValue(), notes);
+    await previous.tap(); await atSection(paperFirst, 0); assert.equal(await page.locator('#story-notes').inputValue(), notes);
     await page.locator('[data-story="guide-start"]').click(); await page.waitForFunction(() => audioPlayer.active && !audioPlayer.element.paused);
-    await next('floating').tap(); await atSection(paperSecond, 0); assert(await allPaused()); assert.equal(await page.locator('.story-guide').getAttribute('data-guide-stage'), 'idle');
+    await next.tap(); await atSection(paperSecond, 0); assert(await allPaused()); assert.equal(await page.locator('.story-guide').getAttribute('data-guide-stage'), 'idle');
     const paperLastNumber = Math.max(...catalog.books.find(book => book.id === 'hitchhikers-guide').chapters.map(chapter => chapter.number));
     await page.locator(`[data-story="chapter"][data-number="${paperLastNumber}"]`).click(); await atSection(await readChapter('hitchhikers-guide', paperLastNumber), 0);
-    assert(await next('reader').isDisabled()); assert(await next('floating').isDisabled());
+    assert(await next.isDisabled());
     assert.equal(await chapterNumber(), paperLastNumber); await layout();
     assert.deepEqual(errors, []); assert.deepEqual(external, []);
-    console.log(JSON.stringify({ passed: true, realDatabase: true, topAndFloatingNavigation: true, chapterAndPagePosition: true, crossChapterBothDirections: true, bookBoundaries: true, savedAnswersBeforeLeaving: true, failedSaveStaysAndRetries: true, destinationBookmark: true, paperNotesAndAnswers: true, narrationStopsImmediately: true, lateAudioCancelled: true, guideStopsOnNavigation: true, noAutomaticCompletion: true, mobile320And390: true, errors }));
+    console.log(JSON.stringify({ passed: true, realDatabase: true, singleFloatingNavigation: true, chapterAndPagePosition: true, crossChapterBothDirections: true, bookBoundaries: true, savedAnswersBeforeLeaving: true, failedSaveStaysAndRetries: true, destinationBookmark: true, paperNotesAndAnswers: true, narrationStopsImmediately: true, lateAudioCancelled: true, guideStopsOnNavigation: true, noAutomaticCompletion: true, mobile320And390: true, errors }));
   } catch (error) {
     if (browser) for (const context of browser.contexts()) for (const page of context.pages()) console.error(await page.evaluate(() => ({ navigation: [...document.querySelectorAll('.story-page-navigation')].map(element => element.outerHTML), error: document.querySelector('.story-error')?.textContent, chapter: document.querySelector('.story-chapter[aria-current="page"]')?.dataset.number, questions: [...document.querySelectorAll('[data-question-card]')].map(element => element.dataset.questionCard) })).catch(() => null));
     console.error(logs.slice(-1500)); throw error;

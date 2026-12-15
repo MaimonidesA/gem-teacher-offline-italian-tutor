@@ -7,20 +7,18 @@ TAGS = re.compile(r'<(/?)(it|fr|en)>', re.I)
 
 
 def speech_instructions(language):
-    return (f' Write text as plain prose, without Markdown, asterisks, headings, lists, or backticks. '
-            f'The default language of text is {language}. Inside text, put EVERY phrase in another language '
-            'inside its language tag: <it>Italian words</it>, <fr>French words</fr>, or <en>English words</en>. '
-            'Enclose each COMPLETE foreign sentence or expression in one matching tag pair, including its final words '
-            'and punctuation. Never tag only its first word and leave the rest in the default voice. '
-            'Tag Italian vocabulary, examples, and questions even when they are only one word; also tag English or French '
-            'translations when they differ from the default language. Quotation marks alone do not select a voice. '
-            'These tags only select the spoken voice; keep the requested JSON shape and do not add fields. '
-            'French explanation example: <it>Mettere da parte</it> signifie mettre de côté, ou <en>to set aside</en>. '
-            'Exemple italien : <it>Da bambino avevo paura del buio.</it> '
-            'English explanation example: <it>Aveva paura del buio.</it> means “He was afraid of the dark”, '
-            'or <fr>Il avait peur du noir.</fr> '
-            'Close every tag after the entire foreign phrase. Check the end of your response too: an Italian final '
-            'question or example must be fully inside <it>...</it>. Never translate or remove a phrase just to avoid changing languages.')
+    support, example = (
+        ('French', 'Cette expression signifie mettre de côté. Exemple : <it>Metto da parte qualche soldo.</it>')
+        if language == 'fr' else
+        ('English', 'This expression means to set aside. Example: <it>Metto da parte qualche soldo.</it>'))
+    return (f' Write explanations, definitions and transitions in {support} only, in plain prose without Markdown. '
+            'Keep each explanation together. Avoid repeating the original phrase unnecessarily or switching '
+            'languages word by word. Put each Italian word you quote, or each COMPLETE Italian expression, '
+            'example or question, inside its language tag: <it>...</it>. Use ONE pair for the entire phrase '
+            'including its final words and punctuation. Never put translated words or surrounding explanation '
+            'inside Italian tags. Only if the learner explicitly requests another language, mark that phrase '
+            'with <fr>...</fr> or <en>...</en>. Leave the default language untagged. '
+            f'Example of the requested voice formatting: {example}')
 
 
 def _untag(text, default):

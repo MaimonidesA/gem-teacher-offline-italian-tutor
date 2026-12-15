@@ -32,13 +32,18 @@ async function waitUntil(check){const deadline=Date.now()+10000;while(!check()){
  assert.equal(await page.locator('.story-book-choice').count(),2);assert.equal(await page.locator('.story-chapter').count(),27);
  await answer().fill('Mon brouillon du Petit Prince.');await page.locator('#story-discuss').fill('Discussion du Petit Prince.');
  // In-flight narration and queued progress retain their original book context.
- holdNarration=true;await page.locator('[data-story="play"]').click();await waitUntil(()=>heldNarration);
- holdProgress=true;await page.locator('[data-story="complete-section"]').click();await waitUntil(()=>heldProgress);await page.locator('[data-story="next"]').click();
+ holdNarration=true;await page.locator('[data-story="floating-toggle"]').click();await waitUntil(()=>heldNarration);
+ holdProgress=true;await page.locator('[data-story="complete-section"]').click();await waitUntil(()=>heldProgress);await page.locator('[data-story="page-next"]').click();
+ assert.equal(await page.locator('.story-page-navigation').getAttribute('aria-busy'),'true');
+ await page.locator(`[data-story="book"][data-book="${HG}"]`).click();
+ assert.equal(await page.locator('.story-book-cover').getAttribute('data-book'),LP,'The current page must finish saving before leaving');
+ await heldProgress.continue();heldProgress=null;await page.locator('[data-question-card^="c1-s2-"]').first().waitFor();
  await choose(HG,true);await narrationResponse(heldNarration);heldNarration=null;await page.waitForTimeout(100);
  assert.equal(await page.evaluate(()=>window.__narrators.length),0);assert.equal(await page.locator('.story-source').count(),0);assert.equal(await page.locator('.story-passage').count(),0);
  assert.equal(await page.locator('.story-chapter').count(),35);assert.match(await page.locator('.story-book-cover').textContent(),/Douglas Adams/);assert.equal(await page.locator('.story-offline').count(),0);assert.match(await page.locator('.story-paper-reader').textContent(),/Lisez dans votre livre papier/);
  await page.setViewportSize({width:360,height:800});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);await page.setViewportSize({width:1440,height:1000});
- await heldProgress.continue();heldProgress=null;await waitUntil(()=>calls.filter(c=>c.kind==='progress').length===2);assert(calls.filter(c=>c.kind==='progress').every(c=>c.book_id===LP));
+ const saves=calls.filter(c=>c.kind==='progress');
+ assert.deepEqual(saves.slice(0,3).map(c=>c.section_id),['c1-s1','c1-s1','c1-s2']);assert(saves.every(c=>c.book_id===LP));
  // Imported source and text belong to the selected book; chapter numbering is not capped at XXVII.
  await page.locator('.story-header [data-story="import-toggle"]').click();assert.match(await page.locator('.story-import').textContent(),/Guida galattica per gli autostoppisti/);
  const sample='I\nAda entra nella biblioteca di prova. Cerca un quaderno e saluta il bibliotecario.\n\nII\nAda trova un tavolo tranquillo. Legge una pagina e scrive una domanda.\n\nXXVIII\nLa biblioteca chiude. Ada mette il quaderno nella borsa e torna a casa.';
@@ -46,10 +51,11 @@ async function waitUntil(check){const deadline=Date.now()+10000;while(!check()){
  assert.equal(calls.find(c=>c.kind==='import').book_id,HG);assert.equal(await page.locator('.story-chapter').count(),35);assert.match(await page.locator(`[data-story="book"][data-book="${HG}"] .story-book-readiness`).textContent(),/32.*3/);assert.match(await page.locator('.story-source').textContent(),/Test-only library fixture/);assert.doesNotMatch(await page.locator('.story-source').textContent(),/Perini|Giuseppe/);
  assert.equal(await answer().inputValue(),'');assert.equal(await page.locator('#story-discuss').inputValue(),'');assert.equal(await page.locator('[data-story="complete-section"]').isDisabled(),false);
  await answer().fill('Mon brouillon de la bibliothèque.');await page.locator('#story-discuss').fill('Discussion de la bibliothèque.');
- await page.locator('[data-story="play"]').click();await page.waitForFunction(()=>window.__narrators.length===1&&!window.__narrators[0].paused);await page.locator('[data-story="ask-teacher"]').click();await page.locator('#story-ask').fill('Une question pour ce livre.');
- holdHelp=true;await page.locator('[data-story-form="ask"] button').click();await waitUntil(()=>heldHelp);
+ await page.locator('[data-story="floating-toggle"]').click();await page.waitForFunction(()=>window.__narrators.length===1&&!window.__narrators[0].paused);await page.locator('[data-story="floating-ask"]').click();await page.locator('#story-floating-question').fill('Une question pour ce livre.');
+ holdHelp=true;await page.locator('[data-story-form="floating-ask"] button').click();await waitUntil(()=>heldHelp);
  await choose(LP);assert.equal(await page.evaluate(()=>window.__narrators[0].getAttribute('src')),null);await helpResponse(heldHelp);heldHelp=null;await page.waitForTimeout(100);assert.equal(await page.locator('.story-feedback').count(),0);
- await page.locator('[data-story="previous"]').click();assert.equal(await answer().inputValue(),'Mon brouillon du Petit Prince.');assert.equal(await page.locator('#story-discuss').inputValue(),'Discussion du Petit Prince.');assert.equal(await page.locator('[data-story="complete-section"]').isDisabled(),true);
+ await page.locator('[data-question-card^="c1-s2-"]').first().waitFor();
+ await page.locator('[data-story="page-previous"]').click();assert.equal(await answer().inputValue(),'Mon brouillon du Petit Prince.');assert.equal(await page.locator('#story-discuss').inputValue(),'Discussion du Petit Prince.');assert.equal(await page.locator('[data-story="complete-section"]').isDisabled(),true);
  await page.locator('[data-story="chapter"][data-number="2"]').click();await page.locator('[data-draft="answer:c2-s1-q1"]').waitFor();
  await choose(HG);assert.equal(await answer().inputValue(),'Mon brouillon de la bibliothèque.');assert.equal(await page.locator('#story-discuss').inputValue(),'Discussion de la bibliothèque.');assert.equal(await page.locator('.story-feedback').count(),0);
  // The teacher uses this book and chosen support language; old history never appears.

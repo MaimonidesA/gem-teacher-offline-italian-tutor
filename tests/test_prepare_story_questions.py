@@ -105,6 +105,21 @@ class QuestionPreparationTests(unittest.TestCase):
         self.assertEqual(saved['c2-s1'], previous['c2-s1'])
         self.assertEqual(list(self.root.glob('.questions-*')), [])
 
+    def test_long_digital_chapter_fits_in_multiple_requests_and_counts_once(self):
+        text = '\n\n'.join(['Un viaggio in treno. ' * 29] * 11)
+        self.source.write_text(json.dumps({'book_id': 'hitchhikers-guide-digital',
+                                           'chapters': [{'number': 1, 'text': text}]}))
+        def answer(endpoint, request, **kwargs):
+            self.assertIn('B1+/B2', request['messages'][0]['content'])
+            ids = request['format']['required']
+            self.assertLessEqual(len(ids), 8)
+            return self.reply({sid: 'Quale mezzo di trasporto viene usato?' for sid in ids})
+        with patch.object(questions.engine, 'model_info'), patch.object(questions.engine, 'query', side_effect=answer) as query:
+            result = questions.prepare_questions(self.source, self.output)
+        self.assertEqual(query.call_count, 2)
+        self.assertEqual((result['prepared'], result['chapters_prepared']), (11, 1))
+        self.assertEqual(len(json.loads(self.output.read_text())), 11)
+
 
 if __name__ == '__main__':
     unittest.main()

@@ -1,10 +1,7 @@
-"""Local narration and conservative, acoustically measured word highlighting.
-
-Whisper timestamps are an automatic aid, not forced-alignment ground truth.
-Only matching recognized words are highlighted; no uniform-duration estimates.
-"""
+"""Local narration with Piper sample counts or matched recognition timestamps."""
 import base64
 import difflib
+import functools
 import hashlib
 import json
 import math
@@ -18,8 +15,8 @@ import unicodedata
 import wave
 from pathlib import Path
 from . import config
-from .speech import whisper_threads
-from .story import book_id as validate_book_id
+from .speech import voice_for, whisper_threads
+from .story import DIGITAL_GUIDE, book_id as validate_book_id
 
 ALIGN_LOCK = threading.Lock()
 MAX_AUDIO = 15 * 1024 * 1024
@@ -79,8 +76,15 @@ def duration_of(path):
         return audio.getnframes() / audio.getframerate()
 
 
+@functools.lru_cache(maxsize=1024)
+def _alignment_key(path, text, size, modified, changed):
+    # Avoid hashing an entire audiobook on every phone readiness refresh.
+    return hashlib.sha256(path.read_bytes() + text.encode() + b'word-segments-v1').hexdigest()
+
+
 def alignment_path(path, text):
-    key = hashlib.sha256(path.read_bytes() + text.encode() + b'word-segments-v1').hexdigest()
+    stat = path.stat()
+    key = _alignment_key(path, text, stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns)
     return config.DATA / 'story' / 'timings' / (key + '.json')
 
 
@@ -93,6 +97,43 @@ def cached_alignment(path, text):
     except (OSError, ValueError):
         pass
     return None
+
+
+def save_alignment(path, text, result):
+    cache = alignment_path(path, text)
+    cache.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.NamedTemporaryFile('w', dir=cache.parent, prefix='.timings-', suffix='.tmp', delete=False) as handle:
+        temp = Path(handle.name)
+        try:
+            handle.write(json.dumps(result, ensure_ascii=False))
+            handle.flush()
+            temp.replace(cache)
+        finally:
+            temp.unlink(missing_ok=True)
+
+
+def save_piper_timing(path, text, words):
+    duration = duration_of(path)
+    measured = validate_timings(text, words, duration)
+    if [word['index'] for word in measured] != [i for i, token in enumerate(text.split()) if normal(token)]:
+        return  # Fall back to recognition when a spoken word is missing.
+    save_alignment(path, text, {'words': measured, 'timing': 'aligned', 'duration': duration,
+                                'coverage': 1, 'timing_source': 'piper-phonemes'})
+
+
+def recording_timings(path, text, original):
+    """Prefer a verified refinement of automatic timings for this exact clip."""
+    if str(original.get('timing_source', '')).startswith('whisper'):
+        refined = cached_alignment(path, text)
+        if refined and refined.get('timing_source') == 'italian-ctc':
+            try:
+                duration = duration_of(path)
+                words = validate_timings(text, refined['words'], duration)
+                if len(words) >= .9 * sum(bool(normal(token)) for token in text.split()):
+                    return {**refined, 'timing': 'aligned', 'words': words, 'duration': duration}
+            except (OSError, EOFError, ValueError, wave.Error):
+                pass
+    return original
 
 
 def align(path, text):
@@ -120,17 +161,19 @@ def align(path, text):
                 result.update(words=words, coverage=coverage, timing='aligned' if words else 'unavailable')
             except (OSError, ValueError, subprocess.SubprocessError):
                 return result  # Playback still works; a later request can retry alignment.
-        cache = alignment_path(path, text)
-        cache.parent.mkdir(parents=True, exist_ok=True)
-        with tempfile.NamedTemporaryFile('w', dir=cache.parent, prefix='.timings-', suffix='.tmp', delete=False) as handle:
-            temp = Path(handle.name)
-            try:
-                handle.write(json.dumps(result, ensure_ascii=False))
-                handle.flush()
-                temp.replace(cache)
-            finally:
-                temp.unlink(missing_ok=True)
+        save_alignment(path, text, result)
     return result
+
+
+def narration_settings(book, prefs, voice='auto'):
+    """Keep the book narrator independent of each learner's teacher and speed."""
+    if book == DIGITAL_GUIDE and voice == 'auto':
+        try:
+            voice_for('it', 'giorgio')
+            return 'giorgio', 1.0
+        except ValueError:
+            pass
+    return prefs['teacher'], prefs['speech_rate']
 
 
 def section_from(library, data):
@@ -151,7 +194,7 @@ class StoryAudio:
                 book TEXT, chapter INTEGER, section TEXT, text_hash TEXT, audio_hash TEXT, timings TEXT,
                 PRIMARY KEY(book,chapter,section))''')
 
-    def speech_for(self, data):
+    def speech_for(self, data, *, use_imported=True):
         chapter, section = section_from(self.library, data)
         slow = data.get('slow', False)
         if type(slow) is not bool or data.get('voice', 'auto') not in ('auto', 'teacher'):
@@ -160,18 +203,19 @@ class StoryAudio:
             row = db.execute('SELECT * FROM story_audio WHERE book=? AND chapter=? AND section=?',
                              (chapter['book_id'], chapter['number'], section['id'])).fetchone()
         text_hash = hashlib.sha256(section['text'].encode()).hexdigest()
-        if row and row['text_hash'] == text_hash and data.get('voice') != 'teacher':
+        if use_imported and row and row['text_hash'] == text_hash and data.get('voice') != 'teacher':
             path = config.DATA / 'story/audio' / (row['audio_hash'] + '.wav')
             if path.is_file():
-                timings = json.loads(row['timings'])
+                timings = recording_timings(path, section['text'], json.loads(row['timings']))
                 return {**timings, 'url': '/story-audio/' + path.name, 'narration': 'imported', 'playback_rate': .8 if slow else 1}
         prefs = self.store.settings()
         rate = prefs['speech_rate']
-        path = self.speech.synthesize(section['text'], 'it', rate, teacher=prefs['teacher'],
-                                      cache_dir=config.DATA / 'story/audio')
-        playback_rate = rate / min(2, max(1.45, rate * 1.35)) if slow else 1
+        narrator, rendered_rate = narration_settings(chapter['book_id'], prefs, data.get('voice', 'auto'))
+        path = self.speech.synthesize(section['text'], 'it', rendered_rate, teacher=narrator,
+                                      cache_dir=config.DATA / 'story/audio', on_timing=save_piper_timing)
+        playback_rate = rendered_rate / (min(2, max(1.45, rate * 1.35)) if slow else rate)
         return {**align(path, section['text']), 'url': '/story-audio/' + path.name,
-                'narration': prefs['teacher'], 'playback_rate': playback_rate}
+                'narration': narrator, 'playback_rate': playback_rate}
 
     def readiness(self, book_id=None):
         """Inspect durable audio for this edition and current teacher, without work."""
@@ -188,6 +232,9 @@ class StoryAudio:
         for book in self.library.catalog()['books']:
             if book_id is not None and book['id'] != book_id:
                 continue
+            narrator, rendered_rate = narration_settings(book['id'], prefs)
+            if book_id is not None:
+                result['narrator'] = narrator
             for entry in book['chapters']:
                 if not entry['ready']:
                     continue
@@ -209,8 +256,8 @@ class StoryAudio:
                                 pass
                     if path is None:
                         try:
-                            path = self.speech.cached_path(section['text'], 'it', prefs['speech_rate'],
-                                teacher=prefs['teacher'], cache_dir=config.DATA / 'story/audio')
+                            path = self.speech.cached_path(section['text'], 'it', rendered_rate,
+                                teacher=narrator, cache_dir=config.DATA / 'story/audio')
                         except (OSError, ValueError):
                             continue
                     try:

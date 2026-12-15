@@ -592,8 +592,44 @@ saved locally for the active learner. Save notes before leaving; print the curre
 lesson or the whole notebook from the paper lesson to keep a worksheet or PDF with
 your questions, answers and feedback. Printing does not complete lessons. The
 notebook works without requesting a new model response, and its stored data is
-included in the existing export. A later digital-text import can replace a paper
-lesson; replacing saved notes or discussions requires the replacement checkbox.
+included in the existing export. The PDF workflow below preserves paper lessons.
+Using **Add an edition** with the paper book selected can replace those lessons.
+Review the replacement warning before continuing.
+
+### Digital Hitchhiker edition
+
+If already installed, choose **Guida galattica per gli autostoppisti**. From
+the paper lesson, choose **Lecture numérique / Digital read-along**. Tap
+**Listen** in the floating bar to hear Giorgio. Use the edition button under
+the shelf to return to the paper lessons. Notes, answers and bookmarks are
+separate. The first chapter includes the prologue.
+
+For a **new native installation**, use your own numbered Italian Laura Serra
+PDF with selectable text and Poppler’s `pdftotext` on your PATH. The converter
+checks the title, translator, page footers and all 35 chapter headings. It
+expects the layout of the 154-page Urania edition. It leaves out the cover,
+credits, translator’s footnote and closing marker.
+
+Run these commands in the repository after installing the local speech tools
+and starting Ollama. The Giorgio installer needs internet once. The question
+generator uses the local model. It saves progress so you can rerun it.
+
+```bash
+python3 scripts/import_story_pdf.py --input "/path/to/guida.pdf" --output data/story/editions/guida-source.json
+python3 scripts/prepare_story_questions.py --source data/story/editions/guida-source.json --output data/story/editions/guida-questions.json --import-output data/story/editions/hitchhikers-guide-digital.json
+python3 scripts/install_story_narrator.py
+python3 scripts/prepare_story_audio.py --book hitchhikers-guide-digital --all-profiles --workers 3
+python3 scripts/prepare_story_audio.py --book hitchhikers-guide-digital --all-profiles --verify-only
+```
+
+Refresh the library after preparation. Every local learner can use the edition.
+Keep a private backup of `data/story/editions/hitchhikers-guide-digital.json`
+with its text and questions, plus `data/story/audio/` and `data/story/timings/`.
+The PDF converter refuses to overwrite an existing file. For a text-only
+import with standard exercise prompts, omit `--output` from the first command
+and skip the question generation step.
+
+### Reading and listening
 
 The bundled Little Prince's **27 chapters** are included as chapter lessons, divided into **112 short
 reading sections**. Each section has a precise question about the passage or its
@@ -622,12 +658,10 @@ exercise. **Listen to your teacher again** replays the current step. Paper-book
 reading goals, chapter notes, language focus and French/English help also have
 listen buttons.
 
-Use **Previous / Next** just below the passage or in the floating bar to turn pages.
-The page counter shows your position within the chapter; these screen pages are
-the short reading sections, not page numbers in a printed edition. At a chapter
-boundary, the buttons name the previous or next chapter. Paper-book lessons move
-between chapters. Turning a page saves written answer drafts and pauses audio;
-it does not mark the page or chapter complete.
+Use **‹ / ›** in the floating bar to turn pages. The counter shows the reading
+section within the chapter. At a chapter boundary, the arrows open the next
+or previous chapter. Paper lessons move by chapter. Turning a page saves
+written answer drafts and pauses audio. Mark a section complete separately.
 
 Starting or replaying a step explicitly plays its voice. Automatic questions after
 narration and spoken feedback follow **Listen to teacher replies** in settings
@@ -646,16 +680,18 @@ not understand. **Simpler French** asks the teacher to rephrase the quoted words
 with familiar vocabulary. **Resume the book** returns to the paused narrator.
 Clarification does not complete an exercise or advance the lesson.
 
-Use **Listen**, pause/repeat, or slow reading. The selected local teacher voice
-reads the exact transcript. Audio and word timing are prepared on the first
-listen and retained in `data/story/`, separate from the limited conversation
-audio cache. Slow reading reuses the same recording and timings at a slower
-playback speed. The optional local Whisper runtime plus `ffmpeg` measure word
-times from the recording; highlighting follows only words that match the text.
-These are automatic timestamps, not verified phonetic alignment. If the runtime
-is absent, matching is poor, or alignment fails, listening still works with a
-visible notice that reliable word timing is unavailable. Words are never assigned
-uniform, guessed timings. No network request is needed for lessons or playback.
+**Listen** brings the passage into view. The highlighted word follows the audio.
+Scroll away to take control of the page. Select a word and use **Read from here**
+to follow it again. **From the start** replays the section. Slow reading uses
+the same audio and word markers.
+
+Automatic narration prefers an imported recording for the matching text,
+then Giorgio for the digital Guida when installed, then your local teacher.
+Choose **Teacher voice** to override it. The first listen stores any missing
+audio in `data/story/`. Giorgio supplies speech durations directly. For other
+voices, local Whisper and `ffmpeg` can measure matching words. Missing or
+uncertain timestamps can leave gaps in highlighting. Playback works without
+a timing model.
 
 To prepare the entire book before reading, using only the installed local models:
 
@@ -664,7 +700,7 @@ python3 scripts/prepare_story_audio.py --all-profiles --workers 3
 python3 scripts/prepare_story_audio.py --all-profiles --verify-only
 ```
 
-For an imported digital Hitchhiker edition, add `--book hitchhikers-guide` to both commands.
+For a legacy import made over a paper lesson, add `--book hitchhikers-guide` to both commands.
 Its preparation report is `data/story/offline-preparation-hitchhikers-guide.json`.
 Offline status in the library describes the selected book only. Paper lessons use
 the physical book: audio preparation skips them, and they are never counted as
@@ -682,11 +718,14 @@ command to prepare them ahead of time. Keep Parliamo and local Ollama running
 for translations, questions, and feedback. No internet connection is required
 once the local model and voices are installed.
 
-To ask about a word, sentence or shorter passage in Little Prince, select it in
+To ask about a word, sentence or shorter passage in either digital book, select it in
 the reading text (drag with a mouse, or long-press and adjust the handles on a
-phone). **Translate**, **Explain**, **Ask** and **Read from here** appear beside the selection. The
+phone). **FR**, **EN**, **Explain**, **Ask** and **Read from here** appear beside the selection. The
 card below the passage keeps the exact quote, your custom question and the
-teacher’s answer. Choose French or English with **Help language**. Selecting
+teacher’s answer. **Help language** sets the language for explanations.
+**FR** and **EN** translate the selection, full page, question or your recorded
+transcript in place. Your preferred language appears first. **Listen to translation**
+reads just the translation in one voice. Selecting
 text leaves playback alone; asking for help pauses the narrator, and **Resume**
 continues from the same position. **Read from here** starts the narrator at the
 selected word using the recording's measured timing. If a word has no reliable
@@ -696,8 +735,8 @@ Tap elsewhere or use **Clear selection** to dismiss the selection and its
 controls. Editing your selected-passage question keeps the quote available.
 Changing sections, books or profiles also clears the selection.
 
-New teacher explanations switch to an Italian voice for Italian words and
-examples, and use French or English voices for those languages. Emphasis stays
+Explanations use the selected French or English voice and switch to Italian
+for Italian terms and examples identified by the teacher. Emphasis stays
 visible without reading its formatting marks aloud. Saved answer feedback keeps
 these voice switches when replayed. Older feedback without language labels keeps
 its original support voice; ask for a fresh explanation to hear mixed languages.
@@ -809,15 +848,29 @@ ambiguous books; it does not fetch files or change learner data. Keep ebook file
 and converted copyrighted text under ignored `data/`, outside bundled resources.
 The [single-volume Kobo Italian edition](https://www.kobo.com/it/it/ebook/guida-galattica-per-gli-autostoppisti)
 is listed as EPUB3 DRM-Free, translated by Laura Serra. A separate digital file is
-needed for synchronized digital read-along, while the paper-book lessons need no
-ebook. A human narration by Valerio Aprea
-exists, but the historical official Rai download URLs returned access errors when
-checked on 2026-12-09; no Hitchhiker audiobook was downloaded. A matching locally
-supplied recording can use the preparation pipeline above; local speech works
-from imported text without one.
+needed for synchronized digital read-along. Paper lessons need no ebook.
 
-Story Time text and progress, including references to imported narration, are included
-in **Export all my data**. Back up `data/story/audio/` and `data/story/timings/`
+[Rai lists Valerio Aprea as narrator](https://www.radiocorrieretv.rai.it/wp-content/uploads/2020/03/RDTV-N13_download.pdf#page=17).
+All 15 historical episode downloads returned HTTP 403 when checked on
+2026-12-15. The digital workflow uses Giorgio’s synthetic Italian voice.
+You can still supply matching recordings that you have permission to use.
+
+For an existing Italian human recording with automatic Whisper timings,
+you can optionally refine the word markers. Put `model.int8.onnx` and
+`vocab.json` from [parseh/aligner-it](https://huggingface.co/parseh/aligner-it/tree/e2785517cb23ef5825e64fa87ca7a75546401731)
+in a local folder. Use the original recording manifest with mono 16 kHz WAVs.
+
+```bash
+python3 scripts/refine_story_timings.py /path/to/manifest.json --model-dir /path/to/aligner-it
+```
+
+The tool checks both files, leaves the original audio and timings in place,
+and stores new markers only for clips with at least 90% word coverage.
+Manual timings take precedence. Playback needs no alignment model.
+
+**Export all my data** includes progress, text imported through the web interface
+and references to imported narration. Back up `data/story/editions/`,
+`data/story/audio/` and `data/story/timings/`
 separately to preserve imported recordings, prepared narration, and word timing. The browser check
 `scripts/browser_story.cjs` uses real isolated storage with deterministic model and
 narration responses; backend behavior is covered in `tests/test_story.py` and

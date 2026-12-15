@@ -9,7 +9,7 @@ import wave
 from unittest.mock import patch
 from teacher import config, engine
 from teacher.store import Store
-from teacher.story import BOOKS, StoryLibrary, prepare_chapters, split_sections
+from teacher.story import BOOKS, DIGITAL_GUIDE, StoryLibrary, prepare_chapters, split_sections
 
 
 class StoryTests(unittest.TestCase):
@@ -36,7 +36,7 @@ class StoryTests(unittest.TestCase):
 
     def test_second_book_has_paper_lessons_without_borrowed_novel_text(self):
         books = self.library.catalog()['books']
-        self.assertEqual([book['id'] for book in books], list(BOOKS))
+        self.assertEqual([book['id'] for book in books], ['little-prince', 'hitchhikers-guide'])
         new = books[1]
         self.assertEqual(new['title'], 'Guida galattica per gli autostoppisti')
         self.assertEqual(new['author'], 'Douglas Adams')
@@ -53,6 +53,37 @@ class StoryTests(unittest.TestCase):
         with patch.object(engine, 'model_info', side_effect=AssertionError('No material to discuss')):
             with self.assertRaisesRegex(ValueError, 'Unknown reading section'):
                 self.library.help({'book_id': 'hitchhikers-guide', 'chapter': 36})
+
+    def test_local_digital_guide_shares_text_but_never_paper_or_profile_progress(self):
+        self.library.save_progress({'book_id': 'hitchhikers-guide', 'chapter': 1, 'notes': 'Paper notes'})
+        text = 'Vorrei un caffè. Grazie!'
+        path = config.DATA / 'story/editions' / (DIGITAL_GUIDE + '.json')
+        path.parent.mkdir(parents=True)
+        path.write_text(json.dumps({'book_id': DIGITAL_GUIDE, 'language': 'it',
+            'chapters': [{'number': i, 'text': text} for i in range(1, 36)],
+            'questions': {'c1-s1': {'sha256': hashlib.sha256(text.encode()).hexdigest(),
+                                      'prompt': 'Che cosa significa «vorrei»?'}}}))
+        book = self.library.catalog()['books'][-1]
+        self.assertEqual((book['id'], book['ready_chapters'], book['paper_chapters']), (DIGITAL_GUIDE, 35, 0))
+        chapter = self.library.chapter(DIGITAL_GUIDE, 1)
+        self.assertEqual(chapter['progress']['notes'], '')
+        self.assertEqual(chapter['sections'][0]['questions'][0]['prompt'], 'Che cosa significa «vorrei»?')
+        self.assertEqual(len(chapter['questions']), 2)
+        self.assertEqual(len(self.library.notebook(DIGITAL_GUIDE)['chapters']), 35)
+        self.library.save_progress({'book_id': DIGITAL_GUIDE, 'chapter': 1, 'notes': 'Digital notes'})
+        other = StoryLibrary(Store(config.DATA / 'other.sqlite3')).chapter(DIGITAL_GUIDE, 1)
+        self.assertEqual(other['sections'], chapter['sections'])
+        self.assertEqual(other['progress']['notes'], '')
+        self.assertEqual(self.library.chapter('hitchhikers-guide', 1)['progress']['notes'], 'Paper notes')
+        self.assertEqual(self.library.chapter(DIGITAL_GUIDE, 1)['progress']['notes'], 'Digital notes')
+
+    def test_damaged_optional_pdf_edition_does_not_hide_the_other_books(self):
+        path = config.DATA / 'story/editions' / (DIGITAL_GUIDE + '.json')
+        path.parent.mkdir(parents=True)
+        path.write_text('{')
+        self.assertEqual([book['id'] for book in self.library.catalog()['books']], ['little-prince', 'hitchhikers-guide'])
+        with self.assertRaises(ValueError):
+            self.library.chapter(DIGITAL_GUIDE, 1)
 
     def test_imports_and_progress_are_isolated_by_book_and_profile(self):
         before = self.library.chapter('little-prince', 1)

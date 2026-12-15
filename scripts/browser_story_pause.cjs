@@ -30,28 +30,28 @@ const microphoneFile=path.join(os.tmpdir(),'parliamo-story-pause-mic.wav'),pcm=w
  assert.match(await page.locator('.story-transcript-note').textContent(),/Transcription automatique/);
  const narrator=()=>page.evaluate(()=>{const p=window.__narrators.at(-1);return {count:window.__narrators.length,time:p.currentTime,paused:p.paused,src:p.getAttribute('src')};});
  const teacherPlaying=()=>page.waitForFunction(()=>audioPlayer.active&&!audioPlayer.element.paused);
- const resume=async()=>{await page.locator('[data-story="play"]').click();await page.waitForFunction(()=>!window.__narrators.at(-1).paused);assert.equal(await page.evaluate(()=>audioPlayer.active),false);assert.equal(await page.evaluate(()=>audioPlayer.element.paused),true);};
+ const resume=async()=>{const action=await page.evaluate(()=>audioPlayer.active)?'floating-book':'floating-toggle';await page.locator(`[data-story="${action}"]`).click();await page.waitForFunction(()=>!window.__narrators.at(-1).paused);assert.equal(await page.evaluate(()=>audioPlayer.active),false);assert.equal(await page.evaluate(()=>audioPlayer.element.paused),true);};
  const samePosition=async position=>{const p=await narrator();assert.equal(p.time,position);assert.equal(p.paused,true);assert.equal(p.count,1);assert.equal(p.src,narratorUrl);};
- await page.locator('[data-story="play"]').click();await page.waitForFunction(()=>window.__narrators.length&&!window.__narrators[0].paused&&window.__narrators[0].readyState>=2);
+ await page.locator('[data-story="floating-toggle"]').click();await page.waitForFunction(()=>window.__narrators.length&&!window.__narrators[0].paused&&window.__narrators[0].readyState>=2);
  await page.evaluate(()=>{window.__narrators[0].currentTime=7.25;});await page.waitForFunction(()=>window.__narrators[0].currentTime>=7.25);
- await page.locator('[data-story="ask-teacher"]').click();const typedPosition=(await narrator()).time;assert.equal(speechCalls.length,0);assert(typedPosition>=7.25&&typedPosition<12,`Pause position: ${typedPosition}`);
- await page.locator('#story-ask').fill('Che cosa significa questa parola?');await page.locator('[data-story-form="ask"] button').click();await teacherPlaying();
+ await page.locator('[data-story="floating-ask"]').click();const typedPosition=(await narrator()).time;assert.equal(speechCalls.length,0);assert(typedPosition>=7.25&&typedPosition<12,`Pause position: ${typedPosition}`);
+ await page.locator('#story-floating-question').fill('Che cosa significa questa parola?');await page.locator('[data-story-form="floating-ask"] button').click();await teacherPlaying();
  await samePosition(typedPosition);assert.equal(helpCalls.at(-1).action,'explain');assert.equal(helpCalls.at(-1).language,'fr');assert.equal(speechCalls.at(-1).teacher,await page.evaluate(()=>state.data.settings.teacher));
  await resume();assert.equal(narrationCalls.length,1);
  // The microphone pauses the narrator too; the teacher can answer without losing the position.
- await page.locator('[data-story="ask-record"]').click();await page.waitForFunction(()=>document.querySelector('[data-story="record"]').classList.contains('story-recording'));
+ await page.locator('[data-story="floating-record"]').click();await page.waitForFunction(()=>document.querySelector('[data-story="record"]').classList.contains('story-recording'));
  const spokenPosition=(await narrator()).time;await page.waitForTimeout(1000);await samePosition(spokenPosition);
- await page.locator('[data-story="ask-record"]').click();await teacherPlaying();await samePosition(spokenPosition);assert(helpCalls.at(-1).audio);assert.equal(helpCalls.at(-1).action,'explain');
+ await page.locator('[data-story="floating-record"]').click();await teacherPlaying();await samePosition(spokenPosition);assert(helpCalls.at(-1).audio);assert.equal(helpCalls.at(-1).action,'explain');
  // Translation of a selected word also preserves the narrator and speaks with the teacher.
  await resume();await page.evaluate(()=>{const range=document.createRange();range.selectNodeContents(document.querySelector('.story-word'));const selected=getSelection();selected.removeAllRanges();selected.addRange(range);});
- await page.locator('[data-story="translate"]').click();const translatedPosition=(await narrator()).time;await teacherPlaying();await samePosition(translatedPosition);assert.equal(helpCalls.at(-1).text,'Quando');assert.equal(helpCalls.at(-1).action,'translate');
+ await page.locator('[data-story="selection-toolbar-translate"][data-language="fr"]').click();const translatedPosition=(await narrator()).time;await teacherPlaying();await samePosition(translatedPosition);assert.equal(helpCalls.at(-1).selected_text,'Quando');assert.equal(helpCalls.at(-1).action,'translate');
  await page.locator('[data-field="support"]').selectOption('en');
  await page.locator('[data-result="ask:c1-s1"]').click();await teacherPlaying();await samePosition(translatedPosition);
  // A response arriving after Resume must stay as text and must not interrupt the narrator.
- holdHelp=true;await page.locator('#story-ask').fill('Why is this expression used?');await page.locator('[data-story-form="ask"] button').click();
- await page.waitForFunction(()=>document.querySelector('[data-story-form="ask"] button').disabled);await waitUntil(()=>heldHelp);
+ holdHelp=true;await page.locator('#story-floating-question').fill('Why is this expression used?');await page.locator('[data-story-form="floating-ask"] button').click();
+ await page.waitForFunction(()=>document.querySelector('[data-story-form="floating-ask"] button').disabled);await waitUntil(()=>heldHelp);
  const speechBefore=speechCalls.length;await resume();await helpResponse(heldHelp);heldHelp=null;
- await page.waitForFunction(()=>!document.querySelector('[data-story-form="ask"] button').disabled);assert.equal(speechCalls.length,speechBefore);assert.equal((await narrator()).paused,false);assert.equal(helpCalls.at(-1).language,'en');
+ await page.waitForFunction(()=>!document.querySelector('[data-story-form="floating-ask"] button').disabled);assert.equal(speechCalls.length,speechBefore);assert.equal((await narrator()).paused,false);assert.equal(helpCalls.at(-1).language,'en');
  // A pending teacher WAV must likewise never start after narration resumes.
  holdSpeech=true;await page.locator('[data-result="ask:c1-s1"]').click();await waitUntil(()=>heldSpeech);
  const pendingPosition=(await narrator()).time;await resume();await heldSpeech.fulfill({json:{url:teacherUrl}});heldSpeech=null;await page.waitForTimeout(150);
@@ -64,11 +64,11 @@ const microphoneFile=path.join(os.tmpdir(),'parliamo-story-pause-mic.wav'),pcm=w
  await page.evaluate(()=>{state.data.settings.auto_speak=false;});await page.locator('[data-story="repeat"]').click();await page.waitForFunction(()=>!window.__narrators[0].paused);const beforeQuietEnd=speechCalls.length;
  await page.evaluate(()=>{window.__narrators[0].currentTime=59.8;});await page.waitForFunction(()=>window.__narrators[0].ended);await page.waitForTimeout(100);assert.equal(speechCalls.length,beforeQuietEnd);assert.equal(await page.evaluate(()=>audioPlayer.active),false);await page.evaluate(()=>{state.data.settings.auto_speak=true;});
  // A voice change cancels a stale answer; switching sections really does reset the reader.
- holdHelp=true;await page.locator('#story-ask').fill('One more question');await page.locator('[data-story-form="ask"] button').click();await waitUntil(()=>heldHelp);
- const beforeVoiceChange=speechCalls.length;await page.locator('[data-field="voice"]').selectOption('teacher');await helpResponse(heldHelp);heldHelp=null;await page.waitForFunction(()=>!document.querySelector('[data-story-form="ask"] button').disabled);assert.equal(speechCalls.length,beforeVoiceChange);assert.equal((await narrator()).src,null);
- await page.locator('[data-story="play"]').click();await page.waitForFunction(()=>window.__narrators.length===2&&!window.__narrators[1].paused);await page.locator('[data-story="next"]').click();assert.equal((await narrator()).src,null);
+ holdHelp=true;await page.locator('#story-floating-question').fill('One more question');await page.locator('[data-story-form="floating-ask"] button').click();await waitUntil(()=>heldHelp);
+ const beforeVoiceChange=speechCalls.length;await page.locator('[data-field="voice"]').selectOption('teacher');await helpResponse(heldHelp);heldHelp=null;await page.waitForFunction(()=>!document.querySelector('[data-story-form="floating-ask"] button').disabled);assert.equal(speechCalls.length,beforeVoiceChange);assert.equal((await narrator()).src,null);
+ await page.locator('[data-story="floating-toggle"]').click();await page.waitForFunction(()=>window.__narrators.length===2&&!window.__narrators[1].paused);await page.locator('[data-story="page-next"]').click();assert.equal((await narrator()).src,null);
  await page.locator('[data-story="chapter"][data-number="12"]').click();await page.locator('.story-chapter-finish').waitFor();await page.locator('.story-chapter-finish [data-story="question-play"]').first().click();await teacherPlaying();assert.equal(speechCalls.at(-1).text,await page.locator('.story-chapter-finish .story-question-prompt').first().textContent());assert.equal(speechCalls.at(-1).language,'it');
- await page.setViewportSize({width:360,height:800});await page.locator('[data-story="ask-teacher"]').click();assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
+ await page.setViewportSize({width:360,height:800});await page.locator('[data-story="floating-ask"]').click();assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
  assert.deepEqual(errors,[]);assert.deepEqual(external,[]);
  console.log(JSON.stringify({passed:true,typedAndSpokenQuestions:true,preservedNarratorPosition:true,teacherVoiceSeparate:true,lateResponsesDoNotInterrupt:true,naturalEndTeacherQuestion:true,autoplayPreferenceHonored:true,sourceDisclosure:true,externalRequests:external.length,errors}));
  }finally{await browser.close();}

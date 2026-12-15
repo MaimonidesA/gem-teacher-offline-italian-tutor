@@ -18,6 +18,7 @@ def thread_count():
 def main():
     from piper import PiperVoice, SynthesisConfig
     from piper.config import PiperConfig
+    from story_voice import narration_text, word_timings
     import onnxruntime
     options = onnxruntime.SessionOptions()
     options.intra_op_num_threads = thread_count()
@@ -46,18 +47,26 @@ def main():
             voices.move_to_end(model)
             voice = voices[model]
             syn = SynthesisConfig(speaker_id=req.get("speaker"), length_scale=req.get("rate", 1.0), normalize_audio=True)
+            narrator = os.path.basename(model) == 'it-giorgio.onnx'
+            text = narration_text(req["text"]) if narrator else req["text"]
+            samples = []
             with wave.open(req["output"], "wb") as wav:
                 first = True
-                for chunk in voice.synthesize(req["text"], syn_config=syn):
+                for chunk in voice.synthesize(text, syn_config=syn, include_alignments=narrator):
                     if first:
                         wav.setframerate(chunk.sample_rate)
                         wav.setsampwidth(chunk.sample_width)
                         wav.setnchannels(chunk.sample_channels)
                         first = False
                     wav.writeframes(chunk.audio_int16_bytes)
+                    if narrator and chunk.phoneme_alignments:
+                        samples.extend((p.phoneme, int(p.num_samples)) for p in chunk.phoneme_alignments)
                 if first:
                     raise RuntimeError("Piper n’a pas produit d’audio.")
-            print(json.dumps({"ok": True}), flush=True)
+                result = {"ok": True}
+                if samples and sum(n for _, n in samples) == wav.getnframes():
+                    result["words"] = word_timings(req["text"], voice.phonemize, samples, wav.getframerate())
+            print(json.dumps(result), flush=True)
         except Exception as exc:
             print(json.dumps({"error": str(exc)}), flush=True)
 

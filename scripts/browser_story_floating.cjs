@@ -245,7 +245,9 @@ async function until(check, label) {
     await toggle.tap(); await teacherPlaying();
 
     // A pending narrator request can be paused; explicit resume remains available without overlapping the teacher.
-    await page.locator('[data-story="next"]').click(); holdNarration = true; await toggle.tap(); await until(() => heldNarration, 'held narrator speech');
+    await page.locator('[data-story="page-next"]').tap();
+    await page.waitForFunction(() => document.querySelector('[data-question-card]')?.dataset.questionCard.startsWith('c1-s2-'));
+    holdNarration = true; await toggle.tap(); await until(() => heldNarration, 'held narrator speech');
     await toggle.tap(); await narrationReply(heldNarration); heldNarration = null; await page.waitForTimeout(150);
     assert(await page.evaluate(() => window.__audios.every(item => item.paused || item.ended)));
     await toggle.tap(); await narratorPlaying();

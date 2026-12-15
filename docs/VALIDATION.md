@@ -15,7 +15,7 @@ cached starts, updates, CPU/GPU choices, resource defaults, phone sharing, stop,
 and failures. They do **not** install Docker Desktop or simulate its WSL backend.
 A Linux container cannot simulate Windows desktop behavior.
 
-The verified suite contains 259 Python tests and 156 Windows PowerShell
+The verified suite contains 278 Python tests and 156 Windows PowerShell
 assertions. Browser regressions also cover teacher-guided chapters, selected
 passage questions and mobile layouts.
 
@@ -93,7 +93,25 @@ storage and the speech HTTP handler. Local Gemma checks include selected phrases
 absent from its formatting examples; actual Piper WAV generation verifies all
 three installed voices. Language annotations still come from the teacher model:
 these checks verify routing and sampled replies, not every possible explanation.
-Book recordings and their existing word timings use a separate unchanged path.
+Plain translations have a separate prompt and use one target voice throughout.
+
+## Private editions checked on 15 December 2026
+
+- The native PDF import preserved the ordered narrative text of the 35 chapters,
+  including the prologue. All 408 passage questions matched their section hashes.
+  No book text, audio or learner records are in the test fixtures.
+- Both profiles played the same 408 local Giorgio clips at normal and slow speeds
+  without resynthesis. The 47,088 spoken tokens had measured phoneme boundaries.
+  This checks timing coverage. Pronunciation was sampled on three passages.
+- Across the 103 local Little Prince recordings, 12,913 of 13,148 spoken tokens
+  received automatic markers, up from 12,413. Coverage does not establish that
+  every timestamp is accurate.
+- Chromium used the computer’s Wi-Fi HTTPS address and real recordings to
+  check playback, three seek positions per book, highlighting and pause. The
+  separate phone regression checks switching editions, keeping distinct notes
+  and bookmarks, translation targets, and replay at three viewport sizes.
+  Local Gemma checks covered page, selection, exercise and transcript translations
+  in French and English and voice changes for Italian examples.
 
 ## Performance sample
 

@@ -39,6 +39,11 @@ def prune_cache(folder, keep):
 
 
 def voice_for(language, teacher):
+    if language == "it" and teacher == "giorgio":
+        model = config.RUNTIME / "voices/it-giorgio.onnx"
+        if model.is_file() and model.with_suffix(".onnx.json").is_file():
+            return model, None
+        raise ValueError("Giorgio is not installed.")
     if not isinstance(teacher, str) or teacher not in config.TEACHERS:
         raise ValueError("Professeur inconnu.")
     model, speaker = config.VOICES[language]
@@ -82,7 +87,7 @@ class Speech:
         digest = hashlib.sha256(f"{language}|{identity}|{float(rate)}|{text}".encode()).hexdigest()
         return (Path(cache_dir) if cache_dir is not None else config.DATA / "speech") / f"{digest}.wav"
 
-    def synthesize(self, text, language, rate=1.0, teacher="sofia", *, cache_dir=None):
+    def synthesize(self, text, language, rate=1.0, teacher="sofia", *, cache_dir=None, on_timing=None):
         """Speak locally, optionally retaining audio outside the evictable cache.
 
         Story Time uses a durable directory for prepared book recordings. The
@@ -113,7 +118,9 @@ class Speech:
                     except FileNotFoundError:
                         pass  # The regenerable cache may have been evicted.
                 model, speaker = voice_for(language, teacher)
-                self._synthesize_file(text, model, speaker, rate, temporary)
+                words = self._synthesize_file(text, model, speaker, rate, temporary)
+                if words and on_timing:
+                    on_timing(temporary, text, words)
                 try:
                     os.link(temporary, output)
                 except FileExistsError:
@@ -143,6 +150,7 @@ class Speech:
         result = self._line(30)
         if not result.get("ok"):
             raise ValueError(result.get("error", "La synthèse vocale a échoué."))
+        return result.get("words")
 
 def whisper_threads():
     """Share the same bounded CPU budget for listening and word alignment."""

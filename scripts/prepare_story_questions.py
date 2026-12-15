@@ -12,7 +12,7 @@ import sys
 import tempfile
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from teacher import config, engine
-from teacher.story import BOOK_ID, prepare_chapters
+from teacher.story import BOOK_ID, DIGITAL_GUIDE, prepare_chapters
 
 
 def text_hash(section):
@@ -81,13 +81,17 @@ def prepare_questions(source, destination, model=config.DEFAULT_MODEL):
     book = json.loads(source.read_text(encoding='utf-8'))
     if not isinstance(book, dict):
         raise ValueError('The source must contain a chapters list.')
-    chapters = prepare_chapters(book.get('chapters'), {}, book.get('book_id', BOOK_ID))
+    book_id = book.get('book_id', BOOK_ID)
+    chapters = prepare_chapters(book.get('chapters'), {}, book_id)
+    level = 'B1+/B2' if book_id == DIGITAL_GUIDE else 'A2-B1'
     saved = json.loads(destination.read_text(encoding='utf-8')) if destination.exists() else {}
     if not isinstance(saved, dict):
         raise ValueError('The existing question cache must be a JSON object.')
     work = [(n, [section for section in chapter['sections'] if not matches_saved(section, saved)])
             for n, chapter in sorted(chapters.items())]
-    work = [(n, pending) for n, pending in work if pending]
+    # A long imported chapter can contain dozens of pages. Bound each model
+    # request and checkpoint successful pages for the next run.
+    work = [(n, pending[i:i + 8]) for n, pending in work for i in range(0, len(pending), 8)]
     if work:
         engine.model_info(model)
     prepared = 0
@@ -96,7 +100,7 @@ def prepare_questions(source, destination, model=config.DEFAULT_MODEL):
                   'required': [s['id'] for s in pending], 'additionalProperties': False}
         response = engine.query('/api/chat', {'model': model, 'think': False, 'stream': False, 'format': schema,
             'messages': [{'role': 'system', 'content': (
-                'Write short Italian A2-B1 language-learning questions. For EACH labeled passage, write ONE precise question '
+                f'Write short Italian {level} language-learning questions. For EACH labeled passage, write ONE precise question '
                 'answerable from that passage alone. Vary concrete comprehension (who does what, where, when) with language '
                 'understanding: a word or everyday expression in context, who a pronoun refers to, the meaning of a connector '
                 'or verb form, or a short paraphrase in simpler words. Prefer understanding meaning to naming grammar rules. '
@@ -113,7 +117,7 @@ def prepare_questions(source, destination, model=config.DEFAULT_MODEL):
         saved = next_saved
         prepared += len(updates)
         print('Prepared chapter', n, 'sections', len(updates), flush=True)
-    return {'prepared': prepared, 'chapters_prepared': len(work), 'output': str(destination)}
+    return {'prepared': prepared, 'chapters_prepared': len({n for n, _ in work}), 'output': str(destination)}
 
 
 def main(argv=None):

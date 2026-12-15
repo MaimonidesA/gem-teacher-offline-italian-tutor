@@ -140,13 +140,27 @@ lesson content is part of this MIT application; the novel and linked third-party
 sources retain their own rights.
 
 No novel text, cover art or recording of this work is bundled. Users may supply their own
-digital edition for synchronized read-along; converted EPUB text and imported audio remain
+digital edition for synchronized read-along; converted EPUB or PDF text and imported audio remain
 under ignored `data/story/`. These materials retain their own copyright and are
 not licensed under this application's MIT license.
 
 The [Kobo single-volume Italian ebook](https://www.kobo.com/it/it/ebook/guida-galattica-per-gli-autostoppisti)
 credits Laura Serra's translation, Mondadori, ISBN 9788852022562, and is listed as
 EPUB3 DRM-Free. A listing is not a copy of the book: the application does not
-download purchased content or bypass DRM. Historical Rai metadata identifies a
-Valerio Aprea narration, but its official audio URLs were inaccessible during the
-2026-12-09 check. No such recording is included or claimed to be available offline.
+download purchased content or bypass DRM. [Rai lists a Valerio Aprea narration](https://www.radiocorrieretv.rai.it/wp-content/uploads/2020/03/RDTV-N13_download.pdf#page=17).
+Its historical download links returned HTTP 403 on 2026-12-15. No such recording
+is included.
+
+## Optional Story Time speech tools
+
+- [Giorgio by kirys79](https://huggingface.co/kirys79/piper_italiano/tree/37020d3892ae230be3b8da27cec260459ecb0594/Giorgio)
+  is an Italian Piper voice under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+  The optional installer verifies the source checksums and exposes the model’s
+  existing `/Ceil_output_0` tensor to measure phoneme durations. The weights
+  stay unchanged. Attribution and the model card are saved beside the voice.
+- The optional timing tool uses [parseh/aligner-it](https://huggingface.co/parseh/aligner-it/tree/e2785517cb23ef5825e64fa87ca7a75546401731),
+  an ONNX conversion of [Jonatas Grosman’s Italian Wav2Vec2](https://huggingface.co/jonatasgrosman/wav2vec2-large-xlsr-53-italian)
+  under the [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0).
+  Users supply the model and vocabulary separately.
+
+Neither model is distributed in this repository.

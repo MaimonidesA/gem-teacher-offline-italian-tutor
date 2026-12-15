@@ -174,12 +174,12 @@ function wav(seconds) {
     assert.equal(await page.evaluate(() => CSS.highlights?.has('story-selection') || false), false);
     assert.equal(await page.evaluate(() => getSelection().toString()), '');
 
-    // Four native touch actions fit beside selected text on the narrowest supported phone.
+    // Translation in both languages and the other selection actions fit beside selected text on the narrowest supported phone.
     await page.setViewportSize({ width: 320, height: 740 }); await selectWords(4);
     const toolbar = page.locator('.story-selection-toolbar');
-    assert.equal(await toolbar.locator('button').count(), 4);
+    assert.equal(await toolbar.locator('button').count(), 5);
     const rect = await toolbar.boundingBox();
-    assert(rect.x >= 0 && rect.x + rect.width <= 320 && rect.y >= 0 && rect.y + rect.height <= 740, 'Four selection actions must fit inside the phone viewport');
+    assert(rect.x >= 0 && rect.x + rect.width <= 320 && rect.y >= 0 && rect.y + rect.height <= 740, 'All selection actions must fit inside the phone viewport');
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
     for (const button of await toolbar.locator('button').all()) {
       const box = await button.boundingBox(); assert(box.width >= 36 && box.height >= 36, 'Selection actions must remain touch sized');
@@ -259,7 +259,7 @@ function wav(seconds) {
     }
     assert.deepEqual(await page.evaluate(() => window.__overlaps), []);
     assert.deepEqual(errors, []); assert.deepEqual(external, []);
-    console.log(JSON.stringify({ passed: true, realAudioHTTP: true, audioRangeResponses: mediaResponses.filter(response => response.range && response.status === 206).length, initialSeekBeforePlay: true, partialWordAndSentence: true, reusedPausedAndPlayingNarrator: true, teacherStopped: true, slowMediaTimeline: true, outsideAndPassageTapsDismiss: true, retainedNativeRangeDismissal: true, insideTextAndHandlesRetained: true, editorRetainsQuote: true, fourTouchActionsAt320: true, nearestWordDisclosed: true, clampedSeekStaysSilent: true, failedSeekCanRetry: true, untimedStaysSilent: true, noAudioOverlap: true, errors }));
+    console.log(JSON.stringify({ passed: true, realAudioHTTP: true, audioRangeResponses: mediaResponses.filter(response => response.range && response.status === 206).length, initialSeekBeforePlay: true, partialWordAndSentence: true, reusedPausedAndPlayingNarrator: true, teacherStopped: true, slowMediaTimeline: true, outsideAndPassageTapsDismiss: true, retainedNativeRangeDismissal: true, insideTextAndHandlesRetained: true, editorRetainsQuote: true, touchActionsAt320: true, nearestWordDisclosed: true, clampedSeekStaysSilent: true, failedSeekCanRetry: true, untimedStaysSilent: true, noAudioOverlap: true, errors }));
   } catch (error) {
     if (browser) for (const context of browser.contexts()) for (const page of context.pages()) console.error(await page.evaluate(() => ({ selection: document.querySelector('.story-selection')?.textContent, audio: document.querySelector('.story-audio-status')?.textContent, error: document.querySelector('.story-error')?.textContent, playback: window.__playStarts })).catch(() => null));
     console.error(logs.slice(-1500)); throw error;

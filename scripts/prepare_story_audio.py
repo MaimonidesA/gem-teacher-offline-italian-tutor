@@ -19,7 +19,7 @@ from teacher.profiles import Profiles
 from teacher.speech import Speech
 from teacher.store import Store
 from teacher.story import BOOK_ID, BOOKS, StoryLibrary
-from teacher.story_audio import StoryAudio
+from teacher.story_audio import StoryAudio, narration_settings
 
 _speech = None
 
@@ -42,13 +42,14 @@ def prepare_section(job):
     section = next(s for s in chapter['sections'] if s['id'] == job['section_id'])
     if hashlib.sha256(section['text'].encode()).hexdigest() != job['text_sha256']:
         raise ValueError('The passage changed during preparation; run the command again.')
+    # One profile's personal recording cannot satisfy another's fallback job.
     result = StoryAudio(store, library, _speech).speech_for({
-        'book_id': selected_book, 'chapter': job['chapter'], 'section_id': job['section_id'], 'voice': 'teacher',
-    })
+        'book_id': selected_book, 'chapter': job['chapter'], 'section_id': job['section_id'],
+    }, use_imported=False)
     path = config.DATA / 'story/audio' / result['url'].rsplit('/', 1)[-1]
     return {'book_id': selected_book, 'chapter': job['chapter'], 'section_id': job['section_id'],
-            'text_sha256': job['text_sha256'], 'teacher': job['settings']['teacher'],
-            'speech_rate': job['settings']['speech_rate'], 'url': result['url'],
+            'text_sha256': job['text_sha256'], 'teacher': result['narration'],
+            'speech_rate': narration_settings(selected_book, job['settings'])[1], 'url': result['url'],
             'audio_sha256': hashlib.sha256(path.read_bytes()).hexdigest(),
             'bytes': path.stat().st_size, 'duration': result['duration'],
             'timing': result['timing'], 'coverage': result.get('coverage', 0),
@@ -61,7 +62,10 @@ def jobs_for(profiles, ids, book=BOOK_ID):
     for pid in ids:
         _, store = profiles.resolve(pid)
         prefs, library = store.settings(), StoryLibrary(store)
-        selected = next(item for item in library.catalog()['books'] if item['id'] == book)
+        narrator, rate = narration_settings(book, prefs)
+        selected = next((item for item in library.catalog()['books'] if item['id'] == book), None)
+        if not selected:
+            continue
         for chapter in selected['chapters']:
             if not chapter['ready']:
                 continue
@@ -70,8 +74,8 @@ def jobs_for(profiles, ids, book=BOOK_ID):
                 continue
             for section in resolved['sections']:
                 # Identical editions/settings across profiles share one recording.
-                path = speech.cached_path(section['text'], 'it', prefs['speech_rate'],
-                                          teacher=prefs['teacher'], cache_dir=config.DATA / 'story/audio')
+                path = speech.cached_path(section['text'], 'it', rate,
+                                          teacher=narrator, cache_dir=config.DATA / 'story/audio')
                 jobs.setdefault(path.name, {'book_id': book, 'store': str(store.path), 'settings': prefs,
                     'chapter': chapter['number'], 'section_id': section['id'],
                     'text_sha256': hashlib.sha256(section['text'].encode()).hexdigest()})

@@ -11,7 +11,7 @@ from teacher import config
 from teacher.profiles import Profiles
 from teacher.speech import Speech
 from teacher.store import Store
-from teacher.story import StoryLibrary
+from teacher.story import DIGITAL_GUIDE, StoryLibrary
 from teacher.story_audio import StoryAudio
 
 
@@ -92,6 +92,48 @@ class AudioPreparationSelectionTests(unittest.TestCase):
         self.assertEqual(empty['paper_chapters'], 35)
         self.assertEqual(audio_path.read_bytes(), before)
         self.synth.assert_not_called()
+
+    def test_one_digital_narrator_job_serves_two_profiles_even_with_a_private_recording(self):
+        other = self.profiles.create('Second learner')['id']
+        _, other_store = self.profiles.resolve(other)
+        other_store.update_settings({'teacher': 'serena', 'speech_rate': 1.3})
+        with patch.object(config, 'RUNTIME', self.root / 'runtime'):
+            model = config.RUNTIME / 'voices/it-giorgio.onnx'
+            model.parent.mkdir(parents=True)
+            model.write_bytes(b'local test narrator')
+            model.with_suffix('.onnx.json').write_text('{}')
+            self.assertEqual(preparation.jobs_for(self.profiles, ['default'], DIGITAL_GUIDE), {})
+            text = 'Ciao!'
+            for store in [self.store, other_store]:
+                StoryLibrary(store).import_book({'book_id': DIGITAL_GUIDE,
+                                                 'chapters': [{'number': 1, 'text': text}]})
+            jobs = preparation.jobs_for(self.profiles, ['default', other], DIGITAL_GUIDE)
+            self.assertEqual(len(jobs), 1)
+            key, job = next(iter(jobs.items()))
+            story = StoryAudio(self.store, self.library, Speech())
+            audio = config.DATA / 'story/audio'
+            audio.mkdir(parents=True)
+            imported = 'e' * 64
+            (audio / (imported + '.wav')).write_bytes(b'private recording')
+            with self.store.connect() as db:
+                db.execute('INSERT INTO story_audio VALUES (?,?,?,?,?,?)', (
+                    DIGITAL_GUIDE, 1, 'c1-s1', job['text_sha256'], imported, '{}'))
+            selected = story.speech_for({'book_id': DIGITAL_GUIDE, 'chapter': 1, 'section_id': 'c1-s1'})
+            self.assertEqual(selected['narration'], 'imported')
+
+            def render(text, model, speaker, rate, temporary):
+                with wave.open(str(temporary), 'wb') as wav:
+                    wav.setnchannels(1)
+                    wav.setsampwidth(2)
+                    wav.setframerate(16000)
+                    wav.writeframes(b'\0\0' * 16000)
+                return [{'text': text, 'index': 0, 'start': .1, 'end': .8}]
+            self.synthesis.stop()
+            with patch.object(preparation, '_speech', Speech()), patch.object(Speech, '_synthesize_file', side_effect=render):
+                result = preparation.prepare_section(job)
+            self.assertEqual((result['teacher'], result['timing']), ('giorgio', 'aligned'))
+            self.assertEqual(result['url'], '/story-audio/' + key)
+            self.assertTrue(preparation.readiness(self.profiles, [other], DIGITAL_GUIDE)[other]['ready'])
 
     def test_reports_have_separate_paths_and_do_not_overwrite_the_other_book(self):
         first = {'book': 'little-prince', 'complete': True, 'recordings': {'first': {}}}

@@ -38,39 +38,126 @@ function wav(seconds){const b=Buffer.alloc(44+32000*seconds);b.write('RIFF');b.w
  await page.route('**'+narrator,serveAudio);await page.route('**'+teacher,serveAudio);
  await page.route('**/api/story/speech',route=>route.fulfill({json:{url:narrator,narration:'imported',timing:'aligned',duration:60,words:[{text:'Quando',index:0,start:0,end:60}]}}));
  await page.route('**/api/speech',route=>{speechCalls.push(route.request().postDataJSON());return route.fulfill({json:{url:teacher}});});
- const answer=route=>route.fulfill({json:{text:'Le professeur explique le sens avec un exemple italien.',language:route.request().postDataJSON().language,heard:route.request().postDataJSON().audio?'Una frase letta dal mio libro.':'',feedback_kind:'transcript'}});
+ const transcript='Una frase letta dal mio libro.', translations={en:'A sentence read from my book.',fr:'Une phrase lue dans mon livre.'};
+ const answer=route=>{
+   const {action,language,audio}=route.request().postDataJSON();
+   const text=action==='translate'?translations[language]:'Le professeur explique le sens avec un exemple italien.';
+   return route.fulfill({json:{text,language,heard:audio?transcript:'',feedback_kind:audio?'transcript':'text'}});
+ };
  await page.route('**/api/story/help',route=>{helpCalls.push(route.request().postDataJSON());if(holdHelp){holdHelp=false;heldHelp=route;return;}return answer(route);});
+ const submitDelayedQuestion=async text=>{
+   await page.locator('#story-floating-question').fill(text);
+   holdHelp=true;await page.locator('[data-story-form="floating-ask"] button').click();
+   await page.waitForFunction(()=>document.querySelector('[data-story-form="floating-ask"] button').disabled);
+   const deadline=Date.now()+10000;
+   while(!heldHelp){
+     if(Date.now()>deadline)throw Error('The delayed teacher request was never sent');
+     await new Promise(resolve=>setTimeout(resolve,20));
+   }
+ };
  const begin=Date.now();await page.goto(base);await page.waitForFunction(()=>state.data);metrics.initialLoadMs=Date.now()-begin;
  assert(await page.evaluate(()=>isSecureContext&&!!navigator.mediaDevices?.getUserMedia));
- await page.evaluate(async()=>{await api('/api/settings',{auto_speak:true});await refresh();});
+ await page.evaluate(async()=>{await api('/api/settings',{auto_speak:true,auto_translate:true});await refresh();});
  const enter=Date.now();await page.locator('.sidebar [data-view="story"]').click();await page.locator('.story-passage').waitFor();metrics.littlePrinceOpenMs=Date.now()-enter;
  const checkLayout=async(book)=>{for(const [width,height]of [[320,740],[390,844],[844,390]]){await page.setViewportSize({width,height});const overflow=await page.evaluate(()=>({page:document.documentElement.scrollWidth>innerWidth,reader:document.querySelector('.story-reader').getBoundingClientRect().right>innerWidth}));assert.deepEqual(overflow,{page:false,reader:false},`${book} ${width}x${height}`);layouts.push({book,width,height});}await page.setViewportSize({width:390,height:844});};
  await checkLayout('little-prince');
- await page.locator('[data-story="play"]').click();await page.waitForFunction(()=>window.__narrators.length&&!window.__narrators.at(-1).paused);await page.waitForFunction(()=>document.querySelector('.story-word.is-current'));
- await page.locator('[data-story="ask-teacher"]').click();const paused=await page.evaluate(()=>window.__narrators.at(-1).currentTime);assert(await page.evaluate(()=>window.__narrators.at(-1).paused));
- await page.locator('#story-ask').fill('Che cosa significa questa parola?');holdHelp=true;await page.locator('[data-story-form="ask"] button').click();await page.waitForFunction(()=>document.querySelector('[data-story-form="ask"] button').disabled);
- const resume=Date.now();await page.locator('[data-story="play"]').click();await page.waitForFunction(()=>!window.__narrators.at(-1).paused);metrics.resumeWhileTeacherPendingMs=Date.now()-resume;assert(await page.evaluate(t=>window.__narrators.at(-1).currentTime>=t,paused));
- const speechBefore=speechCalls.length;await answer(heldHelp);heldHelp=null;await page.waitForFunction(()=>!document.querySelector('[data-story-form="ask"] button').disabled);assert.equal(speechCalls.length,speechBefore);assert(await page.evaluate(()=>!window.__narrators.at(-1).paused));
- await page.locator('[data-story="ask-record"]').click();await page.waitForFunction(()=>document.querySelector('[data-story="record"]').classList.contains('story-recording'));await page.waitForTimeout(600);await page.locator('[data-story="ask-record"]').click();await page.waitForFunction(()=>audioPlayer.active);assert(helpCalls.at(-1).audio);assert.equal(helpCalls.at(-1).action,'explain');
- const switchStart=Date.now();await page.locator('[data-story="book"][data-book="hitchhikers-guide"]').click();await page.locator('.story-paper-reader').waitFor();metrics.hitchhikerOpenMs=Date.now()-switchStart;assert.equal(await page.locator('.story-chapter').count(),35);assert.equal(await page.locator('[data-story="play"]').count(),0);assert(await page.evaluate(()=>window.__streams.every(s=>s.getTracks().every(t=>t.readyState==='ended'))));
+ await page.locator('[data-story="floating-toggle"]').click();await page.waitForFunction(()=>window.__narrators.length&&!window.__narrators.at(-1).paused);await page.waitForFunction(()=>document.querySelector('.story-word.is-current'));
+ const inView=()=>page.locator('.story-word.is-current').evaluate(el=>{
+   const rect=el.getBoundingClientRect();
+   return rect.top>=0&&rect.bottom<=document.querySelector('.story-floating-controls').getBoundingClientRect().top;
+ });
+ assert(await inView(),'Listen from the shelf should bring the highlighted word into view');
+ await page.locator('[data-story="floating-ask"]').click();const paused=await page.evaluate(()=>window.__narrators.at(-1).currentTime);assert(await page.evaluate(()=>window.__narrators.at(-1).paused));
+ await submitDelayedQuestion('Che cosa significa questa parola?');
+ const resume=Date.now();await page.locator('[data-story="floating-toggle"]').click();await page.waitForFunction(()=>!window.__narrators.at(-1).paused);metrics.resumeWhileTeacherPendingMs=Date.now()-resume;assert(await page.evaluate(t=>window.__narrators.at(-1).currentTime>=t,paused));
+ const speechBefore=speechCalls.length;await answer(heldHelp);heldHelp=null;await page.waitForFunction(()=>!document.querySelector('[data-story-form="floating-ask"] button').disabled);assert.equal(speechCalls.length,speechBefore);assert(await page.evaluate(()=>!window.__narrators.at(-1).paused));
+ await page.locator('[data-story="floating-record"]').click();await page.waitForFunction(()=>document.querySelector('[data-story="floating-record"].story-recording:not(:disabled)'));await page.waitForTimeout(600);await page.locator('[data-story="floating-record"]').click();await page.waitForFunction(()=>audioPlayer.active);assert(helpCalls.at(-1).audio);assert.equal(helpCalls.at(-1).action,'explain');
+ // The heard transcript can be translated and replayed in either language without changing support.
+ const heard=page.locator('.story-floating-controls .story-heard');
+ assert.equal(await heard.locator(':scope > p').textContent(),transcript);
+ assert.deepEqual(await heard.locator('[data-story="transcript-translate"]').evaluateAll(buttons=>buttons.map(b=>b.dataset.language)),['fr','en']);
+ for(const language of ['en','fr']){
+   await heard.locator(`[data-story="transcript-translate"][data-language="${language}"]`).tap();
+   await page.waitForFunction(({language,text})=>audioPlayer.phase==='playing'&&audioPlayer.segment?.language===language&&audioPlayer.segment?.text===text,{language,text:translations[language]});
+   const call=helpCalls.at(-1);assert.equal(call.action,'translate');assert.equal(call.language,language);
+   assert.equal(call.transcript,transcript);assert.equal(call.selected_text,undefined);assert.equal(call.question_id,undefined);
+   assert.equal(await heard.locator('.story-feedback p').textContent(),translations[language]);assert.equal(await page.locator('[data-field="support"]').inputValue(),'fr');
+   await page.evaluate(()=>audioPlayer.stop());const beforeReplay=helpCalls.length;
+   await heard.locator('[data-story="feedback-play"]').tap();await page.waitForFunction(()=>audioPlayer.phase==='playing'&&!audioPlayer.element.paused);
+   assert.equal(speechCalls.at(-1).language,language);assert.equal(speechCalls.at(-1).text,translations[language]);assert.equal(helpCalls.length,beforeReplay);
+ }
+ await page.locator('[data-story="floating-book"]').tap();await page.waitForFunction(()=>!window.__narrators.at(-1).paused);
+ assert.equal(await page.evaluate(()=>audioPlayer.active),false);assert.equal(await page.evaluate(()=>window.__narrators.length),1);
+ await page.locator('[data-story="floating-ask"]').tap();
+ const switchStart=Date.now();await page.locator('[data-story="book"][data-book="hitchhikers-guide"]').click();await page.locator('.story-paper-reader').waitFor();metrics.hitchhikerOpenMs=Date.now()-switchStart;assert.equal(await page.locator('.story-chapter').count(),35);assert.equal(await page.locator('[data-story="play"],[data-story="floating-book"]:visible').count(),0);assert(await page.locator('[data-story="floating-toggle"]').isDisabled());assert(await page.evaluate(()=>window.__streams.every(s=>s.getTracks().every(t=>t.readyState==='ended'))));
  await checkLayout('hitchhikers-guide');
  // A slow teacher response must not dismiss the keyboard while notes are edited.
- await page.locator('[data-story="ask-teacher"]').click();await page.locator('#story-ask').fill('Spiegami questa idea.');holdHelp=true;await page.locator('[data-story-form="ask"] button').click();await page.waitForFunction(()=>document.querySelector('[data-story-form="ask"] button').disabled);
+ await page.locator('[data-story="floating-ask"]').click();await submitDelayedQuestion('Spiegami questa idea.');
  await page.locator('#story-notes').fill('La mia nota sul libro.');await page.locator('#story-notes').focus();await page.evaluate(()=>document.querySelector('#story-notes').setSelectionRange(6,9));
  // A short viewport approximates the space left by a phone keyboard.
- await page.setViewportSize({width:390,height:400});await answer(heldHelp);heldHelp=null;await page.waitForFunction(()=>!document.querySelector('[data-story-form="ask"] button').disabled);
+ await page.setViewportSize({width:390,height:400});await answer(heldHelp);heldHelp=null;await page.waitForFunction(()=>!document.querySelector('[data-story-form="floating-ask"] button').disabled);
  assert.equal(await page.evaluate(()=>document.activeElement.id),'story-notes','Teacher completion must preserve the active note editor');assert.deepEqual(await page.locator('#story-notes').evaluate(x=>[x.selectionStart,x.selectionEnd]),[6,9]);
  await page.locator('[data-story-form="notes"] button').click();await page.waitForFunction(()=>document.querySelector('[data-notes-status]').textContent.includes('enregistrées'));await page.setViewportSize({width:390,height:844});
  const saved=await page.evaluate(()=>api('/api/story/chapter?book_id=hitchhikers-guide&number=1'));assert.equal(saved.progress.notes,'La mia nota sul libro.');
  await page.locator('[data-story="record"]').click();await page.waitForFunction(()=>document.querySelector('[data-story="record"]').classList.contains('story-recording'));await page.waitForTimeout(600);await page.locator('[data-story="record"]').click();await page.locator('[data-result="read:c1-paper"]').waitFor();assert.equal(helpCalls.at(-1).action,'read');assert(helpCalls.at(-1).audio);
- await page.locator('[data-field="support"]').selectOption('en');await page.locator('[data-story="question-translation"]').first().click();await page.waitForFunction(()=>!document.querySelector('[data-story="question-translation"]').disabled);assert.equal(helpCalls.at(-1).language,'en');
+ await page.locator('[data-field="support"]').selectOption('en');
+ const question=page.locator('.story-question').first();
+ assert.deepEqual(await question.locator('[data-story="question-translation"]').evaluateAll(buttons=>buttons.map(b=>b.dataset.language)),['en','fr']);
+ for(const language of ['en','fr']){
+   await question.locator(`[data-story="question-translation"][data-language="${language}"]`).tap();
+   await question.locator(`.story-feedback p[lang="${language}"]`).waitFor();
+   assert.equal(helpCalls.at(-1).language,language);assert.equal(helpCalls.at(-1).question_id,await question.getAttribute('data-question-card'));
+   assert.equal(await page.locator('[data-field="support"]').inputValue(),'en');
+ }
  await page.locator('[data-story="chapter"][data-number="35"]').click();await page.waitForFunction(()=>document.querySelector('.story-reader-heading .story-eyebrow')?.textContent.includes('35'));const lastChapter=await page.locator('[data-story="chapter"][data-number="35"]').boundingBox();assert(lastChapter.x>=0&&lastChapter.x+lastChapter.width<=390,'Selected chapter should remain visible in the horizontal chapter strip');
  await page.locator('[data-story="notebook-chapter"]').click();await page.locator('.story-print-dialog').waitFor();assert.equal(await page.locator('.story-print-dialog').evaluate(x=>x.scrollWidth>x.clientWidth),false);await page.locator('[data-notebook-close]').click();
+ // Discover a private digital edition after a reload and keep the two notebooks independent.
+ const digital='hitchhikers-guide-digital',editions=path.join(temp,'story','editions');
+ const pages=['Ada aspetta il treno alla stazione. '.repeat(16).trim(),'Poi Ada sale sul treno per Torino. '.repeat(16).trim()];
+ const chapters=Array.from({length:35},(_,i)=>({number:i+1,text:i===0?pages.join('\n\n'):`Capitolo ${i+1}. Ada scrive una cartolina.`}));
+ fs.mkdirSync(editions,{recursive:true});
+ fs.writeFileSync(path.join(editions,digital+'.json'),JSON.stringify({book_id:digital,language:'it',chapters}));
+ await page.reload();await page.locator('.sidebar [data-view="story"]').click();await page.locator('.story-books').waitFor();
+ assert.equal(await page.locator('.story-books [data-story="book"]').count(),2,'One library entry per book');
+ await page.locator('.story-books [data-book="little-prince"]').tap();await page.locator('.story-passage').waitFor();
+ let releaseCheck;
+ const inventoryGate=new Promise(resolve=>{releaseCheck=resolve;});
+ await page.route('**/api/story/offline?book_id='+digital,async route=>{
+   await inventoryGate;await route.continue();
+ },{times:1});
+ await page.locator(`.story-books [data-book="${digital}"]`).tap();
+ const onDigitalPage=async index=>{
+   await page.waitForFunction(({book,text})=>document.querySelector('.story-book-cover')?.dataset.book===book&&document.querySelector('.story-passage')?.textContent===text,{book:digital,text:pages[index]});
+   assert.equal(await page.locator('.story-floating-controls').count(),1);
+   assert.equal(await page.locator('.story-page-navigation').count(),1);
+   assert.equal(await page.locator('.story-editions [data-story="book"]').count(),1);
+   assert.equal(await page.locator('.story-chapter').count(),35);
+ };
+ await onDigitalPage(0); // No waiting for the audio inventory before showing the page.
+ releaseCheck();
+ await page.locator('.story-offline').waitFor();
+ await checkLayout(digital);
+ assert.equal(await page.locator('#story-notes').inputValue(),'');
+ const digitalNote='Un appunto sulla lettura digitale.';
+ await page.locator('#story-notes').fill(digitalNote);
+ await page.locator('[data-story="page-next"]').tap();await onDigitalPage(1);
+ assert.equal(await page.locator('#story-notes').inputValue(),digitalNote);
+ await page.locator('#story-notes').fill(digitalNote+' Seconda pagina.');
+ await page.locator('.story-editions [data-book="hitchhikers-guide"]').tap();await page.locator('.story-paper-reader').waitFor();
+ assert.equal(await page.locator('.story-editions [data-story="book"]').count(),1);
+ await page.locator('[data-story="chapter"][data-number="1"]').tap();await page.locator('[data-question-card="c1-paper-q1"]').waitFor();
+ assert.equal(await page.locator('#story-notes').inputValue(),saved.progress.notes);
+ const digitalProgress=await page.evaluate(async book=>(await api('/api/story/chapter?book_id='+book+'&number=1')).progress,digital);
+ assert.equal(digitalProgress.section_id,'c1-s2');assert.equal(digitalProgress.notes,digitalNote+' Seconda pagina.');
+ assert.deepEqual(digitalProgress.completed_sections,[]);
+ await page.locator(`.story-editions [data-book="${digital}"]`).tap();await onDigitalPage(1);
+ assert.equal(await page.locator('#story-notes').inputValue(),digitalProgress.notes);
+ await page.locator('[data-story="page-previous"]').tap();await onDigitalPage(0);
  // Phone setup handles native and portable metadata without a pinned HTTPS port.
  for(const portable of [false,true]){await page.route('**/api/network',route=>route.fulfill({json:{enabled:false,portable,urls:[]}}));await page.goto(base+'/phone.html');await page.waitForFunction(()=>!document.querySelector('#phone-addresses').textContent.includes('Finding'));const text=await page.locator('#phone-addresses').textContent();assert(text.includes(portable?'portable launcher':'start_teacher.sh --lan'));await page.unroute('**/api/network');}
  await page.route('**/api/network',route=>route.fulfill({json:{enabled:true,portable:true,stable_url:base,urls:[base]}}));await page.reload();await page.locator('#phone-addresses a').waitFor();assert.equal(await page.locator('#phone-addresses a').count(),1);assert.equal(await page.locator('#phone-addresses a').getAttribute('href'),base);assert.equal(await page.locator('body').textContent().then(x=>x.includes('.local:9443')),false);
  assert.deepEqual(errors,[]);assert.deepEqual(external,[]);
- const report={passed:true,secureContext:true,syntheticAudio:true,realDatabase:true,layouts,metrics,keyboardFocusPreserved:true,notesSaved:true,bothBookMicrophones:true,pauseResumeDuringDelayedTeacher:true,phoneSetupNativeAndPortable:true,errors,external};
+ const report={passed:true,secureContext:true,syntheticAudio:true,realDatabase:true,layouts,metrics,keyboardFocusPreserved:true,notesSaved:true,bothBookMicrophones:true,pauseResumeDuringDelayedTeacher:true,transcriptTranslationReplay:true,explicitQuestionLanguages:true,resumeBookFromTeacher:true,digitalEditionNavigation:true,separateEditionNotebooks:true,phoneSetupNativeAndPortable:true,errors,external};
  const out=process.env.PHONE_STORY_REPORT;if(out){fs.mkdirSync(path.dirname(out),{recursive:true});fs.writeFileSync(out,JSON.stringify(report,null,2));}console.log(JSON.stringify(report));
  }catch(error){console.error(logs.slice(-1500));throw error;}finally{if(heldHelp)await heldHelp.abort().catch(()=>{});if(browser)await browser.close();if(server){server.kill('SIGTERM');await new Promise(resolve=>{if(server.exitCode!==null)return resolve();server.once('exit',resolve);setTimeout(()=>{if(server.exitCode===null)server.kill('SIGKILL');resolve();},5000).unref();});}fs.rmSync(temp,{recursive:true,force:true});}
 })().catch(error=>{console.error(error);process.exit(1);});
