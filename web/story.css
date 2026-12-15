@@ -27,7 +27,9 @@
 .story-page-navigation{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center;gap:8px;margin:16px 0;padding:12px 0;border-top:1px solid var(--story-line);border-bottom:1px solid var(--story-line)}.story-page-navigation .story-page-position{grid-column:1/-1;grid-row:1;text-align:center;color:var(--story-green);font-size:12px;font-weight:650;line-height:1.45;overflow-wrap:anywhere}.story-root .story-page-navigation button{min-height:44px;font-size:12px;padding:8px}.story-page-unavailable{grid-column:1/-1;color:var(--story-muted);font-size:11px;line-height:1.5;text-align:center}.story-page-navigation.is-floating{flex-shrink:0;grid-template-columns:44px minmax(0,1fr) 44px;gap:6px;margin:0;padding:0;border:0}.story-page-navigation.is-floating .story-page-position{grid-column:2;grid-row:1;font-size:11px}.story-page-navigation.is-floating button{grid-row:1;font-size:25px;line-height:1;padding:4px;min-height:44px}.story-page-navigation.is-floating button:last-of-type{grid-column:3}.story-page-navigation.is-floating .story-page-unavailable{font-size:10px}.story-floating-controls.is-keyboard .story-page-navigation{display:none}
 
 .story-editions,.story-translate,.story-floating-heading{display:flex;align-items:center;gap:6px}
-.story-editions{justify-content:flex-end;flex-wrap:wrap;margin:-10px 0 20px}
+.story-editions{justify-content:flex-end;flex-wrap:wrap;gap:12px;margin:-10px 0 20px}
+.story-editions strong{display:flex;align-items:center;gap:6px;color:var(--story-green);font-size:13px}
+.story-editions strong::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor;flex:none}
 .story-translate button[aria-pressed=true]{background:var(--story-green);border-color:var(--story-green);color:white;opacity:1}
 .story-floating-heading{justify-content:space-between;flex-shrink:0;min-width:0}
 .story-floating-heading .story-floating-status{min-width:0}
@@ -42,7 +44,8 @@
 .story-selection-slot:has(.story-selection)~.story-help-buttons{display:none}
 .story-feedback,.story-reader :is(button,input,textarea,select){scroll-margin-bottom:210px}
 @media(max-width:700px){
- .story-editions{justify-content:stretch;flex-wrap:nowrap}
+ .story-editions{justify-content:space-between;flex-wrap:nowrap;gap:8px}
+ .story-editions strong{flex:1;min-width:0;font-size:12px}
  .story-root .story-editions button{flex:1;min-width:0;font-size:12px;padding:8px 6px}
  .story-root .story-listen-toolbar{gap:10px}
  .story-voice-roles{line-height:1.55}

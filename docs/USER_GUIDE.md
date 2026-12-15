@@ -598,11 +598,15 @@ Review the replacement warning before continuing.
 
 ### Digital Hitchhiker edition
 
-If already installed, choose **Guida galattica per gli autostoppisti**. From
-the paper lesson, choose **Lecture numérique / Digital read-along**. Tap
-**Listen** in the floating bar to hear Giorgio. Use the edition button under
-the shelf to return to the paper lessons. Notes, answers and bookmarks are
-separate. The first chapter includes the prologue.
+Once the digital edition is installed, tap **Guida galattica per gli autostoppisti**
+on the shelf to bring the Italian text into view. Tap **Écouter / Listen** in the
+floating bar to hear Giorgio and follow the highlighted words.
+
+Refresh a phone that last opened Guida before the digital edition was added.
+It will now open the digital book. Choose **Livre papier / Paper book** for
+the printed-book lessons. The browser remembers that choice. Tap **Voir le
+texte / Open text** to return to the digital page. Each edition keeps separate
+notes, answers and bookmarks. The first digital chapter includes the prologue.
 
 For a **new native installation**, use your own numbered Italian Laura Serra
 PDF with selectable text and Poppler’s `pdftotext` on your PATH. The converter

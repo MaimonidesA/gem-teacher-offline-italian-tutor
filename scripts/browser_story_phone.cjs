@@ -36,7 +36,13 @@ function wav(seconds){const b=Buffer.alloc(44+32000*seconds);b.write('RIFF');b.w
  const narrator='/story-audio/'+'a'.repeat(64)+'.wav',teacher='/audio/'+'b'.repeat(64)+'.wav',audio=wav(60);
  const serveAudio=route=>route.fulfill({contentType:'audio/wav',body:audio});
  await page.route('**'+narrator,serveAudio);await page.route('**'+teacher,serveAudio);
- await page.route('**/api/story/speech',route=>route.fulfill({json:{url:narrator,narration:'imported',timing:'aligned',duration:60,words:[{text:'Quando',index:0,start:0,end:60}]}}));
+ const digital='hitchhikers-guide-digital',narrationCalls=[];
+ await page.route('**/api/story/speech',route=>{
+   const request=route.request().postDataJSON();narrationCalls.push(request);
+   const guide=request.book_id===digital;
+   const words=guide?[{text:'Ada',index:0,start:0,end:.5},{text:'aspetta',index:1,start:.5,end:60}]:[{text:'Quando',index:0,start:0,end:60}];
+   return route.fulfill({json:{url:narrator,narration:guide?'giorgio':'imported',timing:'aligned',duration:60,words}});
+ });
  await page.route('**/api/speech',route=>{speechCalls.push(route.request().postDataJSON());return route.fulfill({json:{url:teacher}});});
  const transcript='Una frase letta dal mio libro.', translations={en:'A sentence read from my book.',fr:'Une phrase lue dans mon livre.'};
  const answer=route=>{
@@ -112,20 +118,22 @@ function wav(seconds){const b=Buffer.alloc(44+32000*seconds);b.write('RIFF');b.w
  await page.locator('[data-story="chapter"][data-number="35"]').click();await page.waitForFunction(()=>document.querySelector('.story-reader-heading .story-eyebrow')?.textContent.includes('35'));const lastChapter=await page.locator('[data-story="chapter"][data-number="35"]').boundingBox();assert(lastChapter.x>=0&&lastChapter.x+lastChapter.width<=390,'Selected chapter should remain visible in the horizontal chapter strip');
  await page.locator('[data-story="notebook-chapter"]').click();await page.locator('.story-print-dialog').waitFor();assert.equal(await page.locator('.story-print-dialog').evaluate(x=>x.scrollWidth>x.clientWidth),false);await page.locator('[data-notebook-close]').click();
  // Discover a private digital edition after a reload and keep the two notebooks independent.
- const digital='hitchhikers-guide-digital',editions=path.join(temp,'story','editions');
+ const editions=path.join(temp,'story','editions'),editionFile=path.join(editions,digital+'.json');
  const pages=['Ada aspetta il treno alla stazione. '.repeat(16).trim(),'Poi Ada sale sul treno per Torino. '.repeat(16).trim()];
  const chapters=Array.from({length:35},(_,i)=>({number:i+1,text:i===0?pages.join('\n\n'):`Capitolo ${i+1}. Ada scrive una cartolina.`}));
  fs.mkdirSync(editions,{recursive:true});
- fs.writeFileSync(path.join(editions,digital+'.json'),JSON.stringify({book_id:digital,language:'it',chapters}));
- await page.reload();await page.waitForFunction(()=>state.data);await page.locator('.sidebar [data-view="story"]').click();await page.locator('.story-books').waitFor();
- assert.equal(await page.locator('.story-books [data-story="book"]').count(),2,'One library entry per book');
- await page.locator('.story-books [data-book="little-prince"]').tap();await page.locator('.story-passage').waitFor();
- let releaseCheck;
- const inventoryGate=new Promise(resolve=>{releaseCheck=resolve;});
- await page.route('**/api/story/offline?book_id='+digital,async route=>{
-   await inventoryGate;await route.continue();
- },{times:1});
- await page.locator(`.story-books [data-book="${digital}"]`).tap();
+ fs.writeFileSync(editionFile,JSON.stringify({book_id:digital,language:'it',chapters}));
+ const reloadReader=async()=>{
+   await page.reload();await page.waitForFunction(()=>state.data);
+   await page.locator('.sidebar [data-view="story"]').click();
+   await page.locator('.story-reader').waitFor();
+   assert.equal(await page.locator('.story-books [data-story="book"]').count(),2,'One library entry per book');
+ };
+ const digitalCard=page.locator(`.story-books [data-book="${digital}"]`);
+ const textInView=()=>page.waitForFunction(()=>{
+   const first=document.querySelector('.story-word')?.getBoundingClientRect();
+   return first&&first.top>=0&&first.bottom<document.querySelector('.story-floating-controls').getBoundingClientRect().top;
+ });
  const onDigitalPage=async index=>{
    await page.waitForFunction(({book,text})=>document.querySelector('.story-book-cover')?.dataset.book===book&&document.querySelector('.story-passage')?.textContent===text,{book:digital,text:pages[index]});
    assert.equal(await page.locator('.story-floating-controls').count(),1);
@@ -133,6 +141,28 @@ function wav(seconds){const b=Buffer.alloc(44+32000*seconds);b.write('RIFF');b.w
    assert.equal(await page.locator('.story-editions [data-story="book"]').count(),1);
    assert.equal(await page.locator('.story-chapter').count(),35);
  };
+ // The phone bookmarked the paper course when it was the only available edition.
+ await reloadReader();
+ assert.equal(await page.locator('.story-book-cover').getAttribute('data-book'),digital,'A pre-import bookmark should open the new read-along');
+ await onDigitalPage(0);
+ await digitalCard.tap();await textInView();
+ const play=page.locator('[data-story="floating-toggle"]');
+ assert(await play.isEnabled());
+ await play.tap();
+ await page.waitForFunction(()=>window.__narrators.at(-1)?.currentTime>=.5&&document.querySelector('.story-word.is-current')?.textContent==='aspetta');
+ assert.equal(narrationCalls.at(-1).book_id,digital);
+ assert.equal(narrationCalls.at(-1).section_id,'c1-s1');
+ assert(await inView(),'The Guida highlight should follow the recording above the phone controls');
+ await play.tap();
+ await page.waitForFunction(()=>window.__narrators.at(-1).paused);
+ await page.locator('.story-books [data-book="little-prince"]').tap();
+ await page.waitForFunction(()=>document.querySelector('.story-book-cover')?.dataset.book==='little-prince'&&document.querySelector('.story-passage'));
+ let releaseCheck;
+ const inventoryGate=new Promise(resolve=>{releaseCheck=resolve;});
+ await page.route('**/api/story/offline?book_id='+digital,async route=>{
+   await inventoryGate;await route.continue();
+ },{times:1});
+ await digitalCard.tap();
  await onDigitalPage(0); // No waiting for the audio inventory before showing the page.
  releaseCheck();
  await page.locator('.story-offline').waitFor();
@@ -144,6 +174,15 @@ function wav(seconds){const b=Buffer.alloc(44+32000*seconds);b.write('RIFF');b.w
  assert.equal(await page.locator('#story-notes').inputValue(),digitalNote);
  await page.locator('#story-notes').fill(digitalNote+' Seconda pagina.');
  await page.locator('.story-editions [data-book="hitchhikers-guide"]').tap();await page.locator('.story-paper-reader').waitFor();
+ // An intentional switch to paper after import must survive a reload.
+ await reloadReader();
+ assert(await page.locator('.story-paper-reader').isVisible());
+ assert(await digitalCard.isVisible(),'The library should always offer the read-along when imported');
+ assert(await play.isEnabled(),'The paper lesson should offer a shortcut to the digital text');
+ const beforeShortcut=narrationCalls.length;
+ await play.tap();await onDigitalPage(1);await textInView();
+ assert.equal(narrationCalls.length,beforeShortcut,'Opening text should wait for a separate Listen tap');
+ await page.locator('.story-editions [data-book="hitchhikers-guide"]').tap();await page.locator('.story-paper-reader').waitFor();
  assert.equal(await page.locator('.story-editions [data-story="book"]').count(),1);
  await page.locator('[data-story="chapter"][data-number="1"]').tap();await page.locator('[data-question-card="c1-paper-q1"]').waitFor();
  assert.equal(await page.locator('#story-notes').inputValue(),saved.progress.notes);
@@ -152,12 +191,26 @@ function wav(seconds){const b=Buffer.alloc(44+32000*seconds);b.write('RIFF');b.w
  assert.deepEqual(digitalProgress.completed_sections,[]);
  await page.locator(`.story-editions [data-book="${digital}"]`).tap();await onDigitalPage(1);
  assert.equal(await page.locator('#story-notes').inputValue(),digitalProgress.notes);
+ await page.locator('.story-editions [data-book="hitchhikers-guide"]').tap();await page.locator('.story-paper-reader').waitFor();
+ assert.equal(await page.locator('#story-notes').inputValue(),saved.progress.notes);
+ await digitalCard.tap();await onDigitalPage(1);await textInView();
+ // A missing file should temporarily reopen the paper course and preserve the digital bookmark.
+ await page.locator('.story-offline').waitFor();
+ fs.renameSync(editionFile,editionFile+'.bak');
+ await reloadReader();
+ assert(await page.locator('.story-paper-reader').isVisible());
+ assert.equal(await digitalCard.count(),0);
+ assert(await play.isDisabled(),'No narration is available for a paper-only lesson');
+ assert.equal(await page.locator('#story-notes').inputValue(),saved.progress.notes);
+ fs.renameSync(editionFile+'.bak',editionFile);
+ await reloadReader();await onDigitalPage(1);
+ assert.equal(await page.locator('#story-notes').inputValue(),digitalProgress.notes);
  await page.locator('[data-story="page-previous"]').tap();await onDigitalPage(0);
  // Phone setup handles native and portable metadata without a pinned HTTPS port.
  for(const portable of [false,true]){await page.route('**/api/network',route=>route.fulfill({json:{enabled:false,portable,urls:[]}}));await page.goto(base+'/phone.html');await page.waitForFunction(()=>!document.querySelector('#phone-addresses').textContent.includes('Finding'));const text=await page.locator('#phone-addresses').textContent();assert(text.includes(portable?'portable launcher':'start_teacher.sh --lan'));await page.unroute('**/api/network');}
  await page.route('**/api/network',route=>route.fulfill({json:{enabled:true,portable:true,stable_url:base,urls:[base]}}));await page.reload();await page.locator('#phone-addresses a').waitFor();assert.equal(await page.locator('#phone-addresses a').count(),1);assert.equal(await page.locator('#phone-addresses a').getAttribute('href'),base);assert.equal(await page.locator('body').textContent().then(x=>x.includes('.local:9443')),false);
  assert.deepEqual(errors,[]);assert.deepEqual(external,[]);
- const report={passed:true,secureContext:true,syntheticAudio:true,realDatabase:true,layouts,metrics,keyboardFocusPreserved:true,notesSaved:true,bothBookMicrophones:true,pauseResumeDuringDelayedTeacher:true,transcriptTranslationReplay:true,explicitQuestionLanguages:true,resumeBookFromTeacher:true,digitalEditionNavigation:true,separateEditionNotebooks:true,phoneSetupNativeAndPortable:true,errors,external};
+ const report={passed:true,secureContext:true,syntheticAudio:true,realDatabase:true,layouts,metrics,keyboardFocusPreserved:true,notesSaved:true,bothBookMicrophones:true,pauseResumeDuringDelayedTeacher:true,transcriptTranslationReplay:true,explicitQuestionLanguages:true,resumeBookFromTeacher:true,digitalEditionNavigation:true,legacyPaperBookmark:true,digitalNarration:true,explicitPaperChoice:true,separateEditionNotebooks:true,phoneSetupNativeAndPortable:true,errors,external};
  const out=process.env.PHONE_STORY_REPORT;if(out){fs.mkdirSync(path.dirname(out),{recursive:true});fs.writeFileSync(out,JSON.stringify(report,null,2));}console.log(JSON.stringify(report));
  }catch(error){console.error(logs.slice(-1500));throw error;}finally{if(heldHelp)await heldHelp.abort().catch(()=>{});if(browser)await browser.close();if(server){server.kill('SIGTERM');await new Promise(resolve=>{if(server.exitCode!==null)return resolve();server.once('exit',resolve);setTimeout(()=>{if(server.exitCode===null)server.kill('SIGKILL');resolve();},5000).unref();});}fs.rmSync(temp,{recursive:true,force:true});}
 })().catch(error=>{console.error(error);process.exit(1);});

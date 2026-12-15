@@ -113,8 +113,10 @@ Plain translations have a separate prompt and use one target voice throughout.
   every timestamp is accurate.
 - Chromium used the computer’s Wi-Fi HTTPS address and real recordings to
   check playback, three seek positions per book, highlighting and pause. The
-  separate phone regression checks switching editions, keeping distinct notes
-  and bookmarks, translation targets, and replay at three viewport sizes.
+  separate phone regression restores a bookmark saved before digital import,
+  checks that the book opens with text and synchronized audio, and tests
+  deliberate switches to paper. It also checks separate notes and bookmarks
+  when the digital file disappears and returns, translation targets and replay.
   Local Gemma checks covered page, selection, exercise and transcript translations
   in French and English and voice changes for Italian examples.
 
