@@ -29,7 +29,13 @@ async function waitUntil(check){const deadline=Date.now()+10000;while(!check()){
  await page.locator('.sidebar [data-view="story"]').click();await page.locator('.story-passage').waitFor();
  const choose=async(id,empty=false)=>{await page.locator(`[data-story="book"][data-book="${id}"]`).click();await page.waitForFunction(({id,empty})=>document.querySelector('.story-book-cover')?.dataset.book===id&&(empty?document.querySelector('.story-paper-reader'):document.querySelector('.story-passage')),{id,empty});};
  const answer=()=>page.locator('[data-draft="answer:c1-s1-q1"]');
+ const openPractice=async()=>{
+   await page.locator('.story-passage[data-section-id="c1-s1"]').waitFor();
+   await page.locator('[data-story="questions-toggle"][data-scope="section"]').click();
+   await page.locator('details.story-talk > summary').click();
+ };
  assert.equal(await page.locator('.story-book-choice').count(),2);assert.equal(await page.locator('.story-chapter').count(),27);
+ await openPractice();
  await answer().fill('Mon brouillon du Petit Prince.');await page.locator('#story-discuss').fill('Discussion du Petit Prince.');
  // In-flight narration and queued progress retain their original book context.
  holdNarration=true;await page.locator('[data-story="floating-toggle"]').click();await waitUntil(()=>heldNarration);
@@ -37,7 +43,7 @@ async function waitUntil(check){const deadline=Date.now()+10000;while(!check()){
  assert.equal(await page.locator('.story-page-navigation').getAttribute('aria-busy'),'true');
  await page.locator(`[data-story="book"][data-book="${HG}"]`).click();
  assert.equal(await page.locator('.story-book-cover').getAttribute('data-book'),LP,'The current page must finish saving before leaving');
- await heldProgress.continue();heldProgress=null;await page.locator('[data-question-card^="c1-s2-"]').first().waitFor();
+ await heldProgress.continue();heldProgress=null;await page.locator('.story-passage[data-section-id="c1-s2"]').waitFor();
  await choose(HG,true);await narrationResponse(heldNarration);heldNarration=null;await page.waitForTimeout(100);
  assert.equal(await page.evaluate(()=>window.__narrators.length),0);assert.equal(await page.locator('.story-source').count(),0);assert.equal(await page.locator('.story-passage').count(),0);
  assert.equal(await page.locator('.story-chapter').count(),35);assert.match(await page.locator('.story-book-cover').textContent(),/Douglas Adams/);assert.equal(await page.locator('.story-offline').count(),0);assert.match(await page.locator('.story-paper-reader').textContent(),/Lisez dans votre livre papier/);
@@ -49,28 +55,30 @@ async function waitUntil(check){const deadline=Date.now()+10000;while(!check()){
  const sample='I\nAda entra nella biblioteca di prova. Cerca un quaderno e saluta il bibliotecario.\n\nII\nAda trova un tavolo tranquillo. Legge una pagina e scrive una domanda.\n\nXXVIII\nLa biblioteca chiude. Ada mette il quaderno nella borsa e torna a casa.';
  await page.locator('[data-field="replace"]').check();await page.locator('[data-field="import-text"]').fill(sample);await page.locator('[data-field="source-title"]').fill('Test-only library fixture');await page.locator('[data-field="source-rights"]').fill('Original test sentences');await page.locator('[data-story-form="import"] button').click();await page.locator('.story-passage').waitFor();
  assert.equal(calls.find(c=>c.kind==='import').book_id,HG);assert.equal(await page.locator('.story-chapter').count(),35);assert.match(await page.locator(`[data-story="book"][data-book="${HG}"] .story-book-readiness`).textContent(),/32.*3/);assert.match(await page.locator('.story-source').textContent(),/Test-only library fixture/);assert.doesNotMatch(await page.locator('.story-source').textContent(),/Perini|Giuseppe/);
+ await openPractice();
  assert.equal(await answer().inputValue(),'');assert.equal(await page.locator('#story-discuss').inputValue(),'');assert.equal(await page.locator('[data-story="complete-section"]').isDisabled(),false);
  await answer().fill('Mon brouillon de la bibliothèque.');await page.locator('#story-discuss').fill('Discussion de la bibliothèque.');
  await page.locator('[data-story="floating-toggle"]').click();await page.waitForFunction(()=>window.__narrators.length===1&&!window.__narrators[0].paused);await page.locator('[data-story="floating-ask"]').click();await page.locator('#story-floating-question').fill('Une question pour ce livre.');
  holdHelp=true;await page.locator('[data-story-form="floating-ask"] button').click();await waitUntil(()=>heldHelp);
  await choose(LP);assert.equal(await page.evaluate(()=>window.__narrators[0].getAttribute('src')),null);await helpResponse(heldHelp);heldHelp=null;await page.waitForTimeout(100);assert.equal(await page.locator('.story-feedback').count(),0);
- await page.locator('[data-question-card^="c1-s2-"]').first().waitFor();
- await page.locator('[data-story="page-previous"]').click();assert.equal(await answer().inputValue(),'Mon brouillon du Petit Prince.');assert.equal(await page.locator('#story-discuss').inputValue(),'Discussion du Petit Prince.');assert.equal(await page.locator('[data-story="complete-section"]').isDisabled(),true);
- await page.locator('[data-story="chapter"][data-number="2"]').click();await page.locator('[data-draft="answer:c2-s1-q1"]').waitFor();
- await choose(HG);assert.equal(await answer().inputValue(),'Mon brouillon de la bibliothèque.');assert.equal(await page.locator('#story-discuss').inputValue(),'Discussion de la bibliothèque.');assert.equal(await page.locator('.story-feedback').count(),0);
+ await page.locator('.story-passage[data-section-id="c1-s2"]').waitFor();
+ await page.locator('[data-story="page-previous"]').click();await openPractice();assert.equal(await answer().inputValue(),'Mon brouillon du Petit Prince.');assert.equal(await page.locator('#story-discuss').inputValue(),'Discussion du Petit Prince.');assert.equal(await page.locator('[data-story="complete-section"]').isDisabled(),true);
+ await page.locator('[data-story="chapter"][data-number="2"]').click();await page.locator('.story-passage[data-section-id="c2-s1"]').waitFor();
+ await choose(HG);await openPractice();assert.equal(await answer().inputValue(),'Mon brouillon de la bibliothèque.');assert.equal(await page.locator('#story-discuss').inputValue(),'Discussion de la bibliothèque.');assert.equal(await page.locator('.story-feedback').count(),0);
  // The teacher uses this book and chosen support language; old history never appears.
  await page.locator('[data-field="support"]').selectOption('en');await page.locator('[data-story="explain"]').click();await page.locator('.story-reader .story-feedback').waitFor();assert.equal(calls.filter(c=>c.kind==='help').at(-1).book_id,HG);assert.equal(calls.filter(c=>c.kind==='help').at(-1).language,'en');
  await page.locator('[data-story="feedback-play"]').click();await page.waitForFunction(()=>audioPlayer.active&&!audioPlayer.element.paused);await choose(LP);assert.equal(await page.evaluate(()=>audioPlayer.active),false);assert.equal(await page.locator('.story-chapter.is-selected').getAttribute('data-number'),'2');
  // Microphone tracks stop at the book boundary, and neither recording nor its response can leak.
+ await page.locator('details.story-practice > summary').click();
  await page.locator('[data-story="record"]').click();await page.waitForFunction(()=>document.querySelector('[data-story="record"]').classList.contains('story-recording'));await choose(HG);assert.equal(await page.evaluate(()=>window.__streams.flatMap(s=>s.getTracks()).every(t=>t.readyState==='ended')),true);assert.equal(await page.locator('.story-recording').count(),0);
- await page.locator('[data-story="chapter"][data-number="28"]').click();await page.locator('[data-draft="answer:c28-s1-q1"]').waitFor();
+ await page.locator('[data-story="chapter"][data-number="28"]').click();await page.locator('.story-passage[data-section-id="c28-s1"]').waitFor();
  await page.locator('[data-story="import-toggle"]').first().click();await page.locator('[data-field="import-target"]').selectOption('chapter');assert.equal(await page.locator('[data-field="import-number"]').getAttribute('max'),'1000');await page.locator('[data-field="import-text"]').fill('Brouillon réservé à ce livre.');
  await choose(LP);assert.equal(await page.locator('.story-chapter.is-selected').getAttribute('data-number'),'2');await page.locator('[data-story="import-toggle"]').first().click();assert.equal(await page.locator('[data-field="import-text"]').inputValue(),'');await page.locator('[data-field="import-target"]').selectOption('chapter');assert.equal(await page.locator('[data-field="import-number"]').getAttribute('max'),'27');
  await choose(HG);assert.equal(await page.locator('.story-chapter.is-selected').getAttribute('data-number'),'28');await page.locator('[data-story="import-toggle"]').first().click();assert.equal(await page.locator('[data-field="import-text"]').inputValue(),'Brouillon réservé à ce livre.');
  // Profile changes and a reload preserve each profile's chosen book/chapter independently.
- await page.evaluate(async()=>{const p=await api('/api/profiles',{name:'Other library profile '+Date.now(),base:'fr'});await switchProfile(p.id);});await page.locator('.sidebar [data-view="story"]').click();await page.locator('.story-passage').waitFor();assert.equal(await page.locator('.story-book-cover').getAttribute('data-book'),LP);assert.equal(await answer().inputValue(),'');await choose(HG,true);
- await page.evaluate(async id=>{await switchProfile(id);},original);await page.locator('.sidebar [data-view="story"]').click();await page.locator('[data-draft="answer:c28-s1-q1"]').waitFor();
- await page.reload();await page.locator('.sidebar [data-view="story"]').click();await page.locator('[data-draft="answer:c28-s1-q1"]').waitFor();assert.equal(await page.locator('.story-book-cover').getAttribute('data-book'),HG);
+ await page.evaluate(async()=>{const p=await api('/api/profiles',{name:'Other library profile '+Date.now(),base:'fr'});await switchProfile(p.id);});await page.locator('.sidebar [data-view="story"]').click();await page.locator('.story-passage').waitFor();assert.equal(await page.locator('.story-book-cover').getAttribute('data-book'),LP);await openPractice();assert.equal(await answer().inputValue(),'');await choose(HG,true);
+ await page.evaluate(async id=>{await switchProfile(id);},original);await page.locator('.sidebar [data-view="story"]').click();await page.locator('.story-passage[data-section-id="c28-s1"]').waitFor();
+ await page.reload();await page.waitForFunction(()=>state.data);await page.locator('.sidebar [data-view="story"]').click();await page.locator('.story-passage[data-section-id="c28-s1"]').waitFor();assert.equal(await page.locator('.story-book-cover').getAttribute('data-book'),HG);
  await page.setViewportSize({width:360,height:800});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
  assert(offlineCalls.includes(LP)&&offlineCalls.includes(HG));assert.deepEqual(errors,[]);assert.deepEqual(external,[]);
  console.log(JSON.stringify({passed:true,bookChooser:true,paperBookDefault:true,dynamicChapterImport:true,bookScopedDraftsAndProgress:true,queuedSavesKeepOriginalBook:true,staleAudioAndHelpDiscarded:true,microphoneAndTeacherStopped:true,profileAndChapterSelectionIsolated:true,offlineRequestsScoped:true,mobile:true,externalRequests:external.length,errors}));

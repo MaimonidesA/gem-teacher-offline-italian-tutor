@@ -81,7 +81,9 @@ async function until(check, label) {
     const readChapter = (book, number) => page.evaluate(({ book, number }) => api(`/api/story/chapter?book_id=${book}&number=${number}`), { book, number });
     const chapterNumber = () => page.locator('.story-chapter[aria-current="page"]').getAttribute('data-number').then(Number);
     const atSection = async (chapter, index) => {
-      await page.waitForFunction(({ number, question }) => document.querySelector('.story-chapter[aria-current="page"]')?.dataset.number === String(number) && !!document.querySelector(`[data-question-card="${question}"]`), { number: chapter.number, question: chapter.sections[index].questions[0].id });
+      const section = chapter.sections[index];
+      const selector = chapter.mode === 'paper' ? `[data-question-card="${section.questions[0].id}"]` : `.story-passage[data-section-id="${section.id}"]`;
+      await page.waitForFunction(({ number, selector }) => document.querySelector('.story-chapter[aria-current="page"]')?.dataset.number === String(number) && !!document.querySelector(selector), { number: chapter.number, selector });
       await floating.waitFor();
       assert.equal(await page.locator('.story-page-navigation').count(), 1, 'Only the floating dock should have page navigation');
       assert.equal(await page.locator('[data-story="page-previous"], [data-story="page-next"]').count(), 2);
@@ -107,6 +109,7 @@ async function until(check, label) {
 
     // Saving a draft is a prerequisite to leaving; navigation is not a completion action.
     const firstQuestion = first.sections[0].questions[0].id, answer = 'La mia risposta rimane nel capitolo giusto.';
+    await page.locator('[data-story="questions-toggle"][data-scope="section"]').click();
     await page.locator(`[data-question-card="${firstQuestion}"] textarea`).fill(answer);
     holdProgress = true; await next.tap(); await until(() => heldProgress, 'held draft save');
     await atSection(first, 0); assert.equal(heldProgress.request().postDataJSON().answers[firstQuestion].answer, answer);
@@ -122,6 +125,7 @@ async function until(check, label) {
 
     // A failed save keeps the page and draft intact; a deliberate retry succeeds.
     const secondQuestion = first.sections[1].questions[0].id, secondAnswer = 'Un’altra risposta da conservare.';
+    await page.locator('[data-story="questions-toggle"][data-scope="section"]').click();
     await page.locator(`[data-question-card="${secondQuestion}"] textarea`).fill(secondAnswer);
     failProgress = true; await previous.tap(); await page.locator('.story-error').first().waitFor(); await atSection(first, 1);
     assert.equal(await page.locator(`[data-question-card="${secondQuestion}"] textarea`).inputValue(), secondAnswer);
@@ -145,6 +149,7 @@ async function until(check, label) {
     await next.tap(); await atSection(second, 0); const playsBeforeLateNarration = await page.evaluate(() => window.__plays.length);
     await narrationReply(heldNarration); heldNarration = null; await page.waitForTimeout(120);
     assert.equal(await page.evaluate(() => window.__plays.length), playsBeforeLateNarration); assert(await allPaused());
+    await page.locator('[data-story="questions-toggle"][data-scope="section"]').click();
     holdSpeech = true; await page.locator('[data-story="question-play"]').first().click(); await until(() => heldSpeech, 'pending teacher');
     await previous.tap(); await atSection(first, first.sections.length - 1); const playsBeforeLateTeacher = await page.evaluate(() => window.__plays.length);
     await speechReply(heldSpeech); heldSpeech = null; await page.waitForTimeout(120);

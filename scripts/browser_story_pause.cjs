@@ -56,20 +56,30 @@ const microphoneFile=path.join(os.tmpdir(),'parliamo-story-pause-mic.wav'),pcm=w
  holdSpeech=true;await page.locator('[data-result="ask:c1-s1"]').click();await waitUntil(()=>heldSpeech);
  const pendingPosition=(await narrator()).time;await resume();await heldSpeech.fulfill({json:{url:teacherUrl}});heldSpeech=null;await page.waitForTimeout(150);
  assert.equal(await page.evaluate(()=>audioPlayer.active),false);assert.equal((await narrator()).paused,false);assert((await narrator()).time>=pendingPosition);assert.equal(narrationCalls.length,1);
- // Only a natural end hands off to the teacher's first Italian section question.
- await page.evaluate(()=>{window.__narrators[0].currentTime=59.8;});await page.waitForFunction(()=>window.__narrators[0].ended);await teacherPlaying();
+ // At a natural end the learner can choose whether to hear the first question.
+ await page.keyboard.press('Escape');
+ await page.locator('[data-story="floating-ask"]').click();
+ await page.locator('#story-floating-question').waitFor({state:'hidden'});
+ await resume();
+ const beforeEnd=speechCalls.length;
+ await page.evaluate(()=>{window.__narrators[0].currentTime=59.8;});await page.waitForFunction(()=>window.__narrators[0].ended);
+ await page.locator('[data-story="end-questions"]').waitFor();
+ assert.equal(await page.locator('.story-question:visible').count(),0);
+ assert(!speechCalls.slice(beforeEnd).some(call=>call.language==='it'),'Do not read an Italian exercise before the learner opts in');
+ await page.locator('[data-story="end-questions"]').click();await teacherPlaying();
  assert.equal(speechCalls.at(-1).language,'it');assert.equal(speechCalls.at(-1).text,await page.locator('.story-question-prompt').first().textContent());assert.equal(speechCalls.at(-1).teacher,await page.evaluate(()=>state.data.settings.teacher));
  const endedPosition=(await narrator()).time;await page.locator('[data-story="question-play"]').first().click();await teacherPlaying();await samePosition(endedPosition);
  // With automatic speech disabled, the reader ends quietly; the question can still be played explicitly.
  await page.evaluate(()=>{state.data.settings.auto_speak=false;});await page.locator('[data-story="repeat"]').click();await page.waitForFunction(()=>!window.__narrators[0].paused);const beforeQuietEnd=speechCalls.length;
  await page.evaluate(()=>{window.__narrators[0].currentTime=59.8;});await page.waitForFunction(()=>window.__narrators[0].ended);await page.waitForTimeout(100);assert.equal(speechCalls.length,beforeQuietEnd);assert.equal(await page.evaluate(()=>audioPlayer.active),false);await page.evaluate(()=>{state.data.settings.auto_speak=true;});
  // A voice change cancels a stale answer; switching sections really does reset the reader.
+ await page.locator('[data-story="floating-ask"]').click();
  holdHelp=true;await page.locator('#story-floating-question').fill('One more question');await page.locator('[data-story-form="floating-ask"] button').click();await waitUntil(()=>heldHelp);
  const beforeVoiceChange=speechCalls.length;await page.locator('[data-field="voice"]').selectOption('teacher');await helpResponse(heldHelp);heldHelp=null;await page.waitForFunction(()=>!document.querySelector('[data-story-form="floating-ask"] button').disabled);assert.equal(speechCalls.length,beforeVoiceChange);assert.equal((await narrator()).src,null);
  await page.locator('[data-story="floating-toggle"]').click();await page.waitForFunction(()=>window.__narrators.length===2&&!window.__narrators[1].paused);await page.locator('[data-story="page-next"]').click();assert.equal((await narrator()).src,null);
- await page.locator('[data-story="chapter"][data-number="12"]').click();await page.locator('.story-chapter-finish').waitFor();await page.locator('.story-chapter-finish [data-story="question-play"]').first().click();await teacherPlaying();assert.equal(speechCalls.at(-1).text,await page.locator('.story-chapter-finish .story-question-prompt').first().textContent());assert.equal(speechCalls.at(-1).language,'it');
+ await page.locator('[data-story="chapter"][data-number="12"]').click();await page.locator('.story-chapter-finish').waitFor();await page.locator('[data-story="questions-toggle"][data-scope="chapter"]').click();await page.locator('.story-chapter-finish [data-story="question-play"]').first().click();await teacherPlaying();assert.equal(speechCalls.at(-1).text,await page.locator('.story-chapter-finish .story-question-prompt').first().textContent());assert.equal(speechCalls.at(-1).language,'it');
  await page.setViewportSize({width:360,height:800});await page.locator('[data-story="floating-ask"]').click();assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
  assert.deepEqual(errors,[]);assert.deepEqual(external,[]);
- console.log(JSON.stringify({passed:true,typedAndSpokenQuestions:true,preservedNarratorPosition:true,teacherVoiceSeparate:true,lateResponsesDoNotInterrupt:true,naturalEndTeacherQuestion:true,autoplayPreferenceHonored:true,sourceDisclosure:true,externalRequests:external.length,errors}));
+ console.log(JSON.stringify({passed:true,typedAndSpokenQuestions:true,preservedNarratorPosition:true,teacherVoiceSeparate:true,lateResponsesDoNotInterrupt:true,optionalEndTeacherQuestion:true,autoplayPreferenceHonored:true,sourceDisclosure:true,externalRequests:external.length,errors}));
  }finally{await browser.close();}
 })().catch(err=>{console.error(err);process.exit(1);});

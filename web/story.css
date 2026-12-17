@@ -105,3 +105,54 @@
   .story-root .story-selection-toolbar button {font-size:12px;padding:4px;gap:3px}
   .story-root .story-selection-toolbar .story-translate {padding-left:6px}
 }
+
+/* Keep the reading page quiet until a learner opens an activity. */
+.story-exercises {padding-block:8px 16px}
+.story-root .story-exercise-toggle,.story-extra>summary {
+  display:flex;align-items:center;gap:10px;width:100%;min-height:48px;
+  padding:10px 0;border:0;background:transparent;text-align:left;cursor:pointer;
+  color:var(--story-green);font-size:14px;font-weight:650;line-height:1.45;
+}
+.story-exercise-toggle small {color:var(--story-muted);font-size:12px;font-weight:500;white-space:nowrap}
+.story-extra>summary::-webkit-details-marker {display:none}
+.story-exercise-toggle::after,.story-extra>summary::after {
+  content:"";flex:none;width:7px;height:7px;margin:0 6px 3px auto;
+  border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg);
+}
+.story-exercise-toggle[aria-expanded=true]::after,.story-extra[open]>summary::after {transform:rotate(225deg);margin-block:4px 0}
+.story-extra {border-top:1px solid var(--story-line)}
+.story-extra[open] {padding-bottom:18px}
+.story-extra .story-read-aloud {padding:0;border:0;margin:0}
+.story-extra .story-paper-notes {padding:0;border:0;box-shadow:none}
+.story-extra .story-paper-notes>h2 {display:none}
+.story-exercise {scroll-margin-top:58px;min-width:0;padding:4px 0 16px}
+.story-exercise .story-question {margin:16px 0 0;padding:0;border:0}
+.story-exercise .story-question,.story-extra .story-discussion {display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.story-exercise .story-question form,.story-extra .story-discussion form {display:contents}
+.story-exercise :is(.story-question-prompt,.story-feedback,form label),.story-talk .story-feedback {flex-basis:100%}
+.story-exercise .story-question>.story-text-button {margin:0}
+.story-exercise .story-question form label {margin:4px 0}
+.story-question-steps,.story-exercise-actions {display:flex;flex-wrap:wrap;gap:8px}
+.story-root .story-question-steps button {min-width:44px;min-height:44px;padding:6px 10px;font-size:14px}
+.story-root .story-question-steps [aria-pressed=true] {color:white;background:var(--story-green);border-color:var(--story-green)}
+.story-exercise-actions:has(button) {margin-top:16px}
+.story-exercise .story-language-practice-hint,.story-exercises.story-chapter-finish>p {
+  color:var(--story-muted);font-size:13px;line-height:1.5;margin:10px 0;
+}
+.story-exercises .story-section-navigation {padding-top:12px;margin:0}
+@media(max-width:460px){
+  .story-exercise-actions button {flex:1 1 124px}
+}
+
+.story-page-break {padding: 9px 0 2px; border-top: 1px solid var(--story-line)}
+.story-page-break p {margin:0 0 9px;font-size:14px;line-height:1.4;color:var(--story-ink)}
+.story-page-break>div {display:flex;gap:8px}
+.story-root .story-page-break button {flex:1;min-width:0;min-height:44px;padding:8px;font-size:14px}
+.story-guide[data-guide-stage="idle"] {display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:10px 12px}
+.story-guide[data-guide-stage="idle"] .story-eyebrow {margin:0}
+.story-guide-message:empty {display:none}
+.story-root .story-listen-toolbar {flex-wrap:wrap}
+@media (max-height:490px) {
+  .story-page-break p {font-size:12px;margin-bottom:4px}
+  .story-page-break {padding-top:4px}
+}

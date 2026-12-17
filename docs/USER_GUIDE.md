@@ -600,7 +600,16 @@ Review the replacement warning before continuing.
 
 Once the digital edition is installed, tap **Guida galattica per gli autostoppisti**
 on the shelf to bring the Italian text into view. Tap **Écouter / Listen** in the
-floating bar to hear Giorgio and follow the highlighted words.
+floating bar to hear the narrator and follow the highlighted words. Under
+**Narration**, choose **Nicola** or **Giorgio** if installed. Both are local
+synthetic Italian voices. Adjust **Vitesse / Speed** from 0.75× to 1.2× while
+listening or paused. Switching between Nicola and Giorgio keeps your place
+at the current word. The browser remembers the pace for this book and learner.
+
+At the end of the page, tap **Page suivante / Keep reading** to hear the next
+page or **Questions** to practise. Turn on **Lecture continue / Continuous
+reading** for uninterrupted reading to the end of the chapter. You can still
+pause, select words and ask the teacher for help at any time.
 
 Refresh a phone that last opened Guida before the digital edition was added.
 It will now open the digital book. Choose **Livre papier / Paper book** for
@@ -615,15 +624,23 @@ expects the layout of the 154-page Urania edition. It leaves out the cover,
 credits, translator’s footnote and closing marker.
 
 Run these commands in the repository after installing the local speech tools
-and starting Ollama. The Giorgio installer needs internet once. The question
+and starting Ollama. Each narrator needs internet once for installation. The question
 generator uses the local model. It saves progress so you can rerun it.
 
 ```bash
 python3 scripts/import_story_pdf.py --input "/path/to/guida.pdf" --output data/story/editions/guida-source.json
 python3 scripts/prepare_story_questions.py --source data/story/editions/guida-source.json --output data/story/editions/guida-questions.json --import-output data/story/editions/hitchhikers-guide-digital.json
-python3 scripts/install_story_narrator.py
-python3 scripts/prepare_story_audio.py --book hitchhikers-guide-digital --all-profiles --workers 3
+python3 scripts/install_story_narrator.py --voice nicola
+python3 scripts/prepare_story_audio.py --book hitchhikers-guide-digital --all-profiles
 python3 scripts/prepare_story_audio.py --book hitchhikers-guide-digital --all-profiles --verify-only
+```
+
+Nicola needs about 311 MiB for the voice plus space for the recordings. To
+add the smaller Giorgio voice as a second choice, run these commands too.
+
+```bash
+python3 scripts/install_story_narrator.py --voice giorgio
+python3 scripts/prepare_story_audio.py --book hitchhikers-guide-digital --voice giorgio --all-profiles
 ```
 
 Refresh the library after preparation. Every local learner can use the edition.
@@ -656,21 +673,27 @@ conversation lesson XP and daily-goal counters.
 Choose **Start guided lesson** in either book to hear your teacher introduce the
 chapter and explain what to do. Listen to the narrator or read your paper copy,
 then answer one Italian question at a time by typing or using **Answer your
-teacher**. The guide waits for your answer and feedback; **Continue with your
+teacher**. The guide waits for your answer and feedback. **Continue with your
 teacher** moves to the next question, unfinished section, or final chapter
 exercise. **Listen to your teacher again** replays the current step. Paper-book
 reading goals, chapter notes, language focus and French/English help also have
 listen buttons.
+
+In digital books, **Page questions** and **Chapter questions** start closed.
+Open either panel and tap a number to choose a question. Use **Next question**
+to work through them in order. Tap the panel heading again to hide it. At a
+chapter ending you can review the last page or the chapter. Continuing to
+another page leaves skipped questions available and does not mark them done.
 
 Use **‹ / ›** in the floating bar to turn pages. The counter shows the reading
 section within the chapter. At a chapter boundary, the arrows open the next
 or previous chapter. Paper lessons move by chapter. Turning a page saves
 written answer drafts and pauses audio. Mark a section complete separately.
 
-Starting or replaying a step explicitly plays its voice. Automatic questions after
-narration and spoken feedback follow **Listen to teacher replies** in settings
+Starting or replaying a step explicitly plays its voice. Spoken page prompts
+and feedback follow **Listen to teacher replies** in settings
 (`auto_speak`). No voice or microphone starts merely from opening a chapter.
-**Stop guidance** pauses audio and releases the microphone; manual reading and
+**Stop guidance** pauses audio and releases the microphone. Manual reading and
 help controls remain available. Your answers and progress stay saved. If the
 phone blocks playback, tap the on-screen audio permission button to continue.
 
@@ -690,9 +713,9 @@ to follow it again. **From the start** replays the section. Slow reading uses
 the same audio and word markers.
 
 Automatic narration prefers an imported recording for the matching text,
-then Giorgio for the digital Guida when installed, then your local teacher.
+then Nicola or Giorgio for the digital Guida in that order, then your local teacher.
 Choose **Teacher voice** to override it. The first listen stores any missing
-audio in `data/story/`. Giorgio supplies speech durations directly. For other
+audio in `data/story/`. Nicola and Giorgio supply speech durations directly. For other
 voices, local Whisper and `ffmpeg` can measure matching words. Missing or
 uncertain timestamps can leave gaps in highlighting. Playback works without
 a timing model.
@@ -780,8 +803,8 @@ discussion and questions. **Ask your teacher** pauses the narrator without losin
 the playback position. Ask by typing or speaking in Italian, French or English,
 or select a phrase to translate/explain it; **Resume** continues the same recording.
 Teacher speech stops when narration resumes. Every section/chapter question has a
-listen button; when automatic speech is enabled, the teacher asks the first section
-question after the narration finishes. Automatic transcripts, when imported, are
+listen button. With automatic speech enabled, the teacher asks whether to keep
+reading or practise before opening any question. Automatic transcripts, when imported, are
 explicitly labeled.
 
 [Giuseppe Di Grande offers his own complete 27-chapter Italian narration](https://www.digrande.it/it/Blogs/audiobooks/antoine-de-saint-exupery-il-piccolo-principe-audiolibro-completo).
@@ -862,7 +885,7 @@ needed for synchronized digital read-along. Paper lessons need no ebook.
 
 [Rai lists Valerio Aprea as narrator](https://www.radiocorrieretv.rai.it/wp-content/uploads/2020/03/RDTV-N13_download.pdf#page=17).
 All 15 historical episode downloads returned HTTP 403 when checked on
-2026-12-15. The digital workflow uses Giorgio’s synthetic Italian voice.
+2026-12-17. The digital workflow supports Nicola and Giorgio offline.
 You can still supply matching recordings that you have permission to use.
 
 For an existing Italian human recording with automatic Whisper timings,

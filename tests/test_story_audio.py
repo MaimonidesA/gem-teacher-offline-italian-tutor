@@ -346,6 +346,44 @@ class DurableNarrationTests(unittest.TestCase):
             self.assertEqual(override['narration'], 'serena')
             self.assertNotEqual(override['url'], result['url'])
 
+    def test_digital_guide_offers_nicola_and_giorgio_with_independent_caches(self):
+        self.chapter.update(book_id=DIGITAL_GUIDE, sections=self.chapter['sections'][:1])
+        self.library.catalog.return_value['books'][0]['id'] = DIGITAL_GUIDE
+        words = [{'text': 'Ciao', 'index': 0, 'start': .1, 'end': .4},
+                 {'text': 'amico.', 'index': 1, 'start': .5, 'end': .9}]
+        request = {'book_id': DIGITAL_GUIDE, 'chapter': 1, 'section_id': 'c1-s1'}
+
+        def render(text, model, speaker, rate, temporary):
+            write_wav(temporary)
+            return words
+
+        self.synthesize.side_effect = render
+        with patch.object(config, 'RUNTIME', config.DATA / 'runtime'):
+            folder = config.RUNTIME / 'voices'
+            (folder / 'nicola').mkdir(parents=True)
+            for name in ('nicola/model.onnx', 'nicola/im_nicola.bin', 'it-giorgio.onnx', 'it-giorgio.onnx.json'):
+                (folder / name).write_bytes(b'test')
+            self.assertEqual(self.story.readiness(DIGITAL_GUIDE)['voices'], ['giorgio'])
+            with self.assertRaises(ValueError):
+                self.story.speech_for({**request, 'voice': 'nicola'})
+            (folder / 'nicola/tokenizer.json').write_text('{}')
+            first = self.story.speech_for(request)
+            self.assertEqual((first['narration'], first['timing_source']), ('nicola', 'kokoro-phonemes'))
+            self.assertEqual(first['words'], words)
+            status = self.story.readiness(DIGITAL_GUIDE)
+            self.assertEqual(status['voices'], ['nicola', 'giorgio'])
+            self.assertTrue(status['ready'])
+            self.assertFalse(self.story.readiness(DIGITAL_GUIDE, 'giorgio')['ready'])
+            other = self.story.speech_for({**request, 'voice': 'giorgio'})
+            self.assertNotEqual(first['url'], other['url'])
+            self.assertEqual(other['timing_source'], 'piper-phonemes')
+            self.assertTrue(self.story.readiness(DIGITAL_GUIDE, 'giorgio')['ready'])
+            self.assertEqual(self.story.speech_for(request)['url'], first['url'])
+            self.assertEqual(self.synthesize.call_count, 2)
+            self.chapter['book_id'] = 'little-prince'
+            with self.assertRaises(ValueError):
+                self.story.speech_for({**request, 'book_id': 'little-prince', 'voice': 'nicola'})
+
     def test_per_book_readiness_does_not_count_an_empty_book_as_ready(self):
         self.library.catalog.return_value['books'].append({'id': 'hitchhikers-guide', 'chapters': []})
         for section in self.chapter['sections']:

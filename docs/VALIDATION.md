@@ -15,7 +15,7 @@ cached starts, updates, CPU/GPU choices, resource defaults, phone sharing, stop,
 and failures. They do **not** install Docker Desktop or simulate its WSL backend.
 A Linux container cannot simulate Windows desktop behavior.
 
-The verified suite contains 287 Python tests and 156 Windows PowerShell
+The verified suite contains 299 Python tests and 156 Windows PowerShell
 assertions. Browser regressions also cover teacher-guided chapters, selected
 passage questions and mobile layouts.
 
@@ -99,6 +99,25 @@ absent from its formatting examples; actual Piper WAV generation verifies all
 three installed voices. Language annotations still come from the teacher model:
 these checks verify routing and sampled replies, not every possible explanation.
 Plain translations have a separate prompt and use one target voice throughout.
+
+## Offline narration and page choices checked on 17 December 2026
+
+- Both learner profiles found all 408 digital Guida pages ready for both
+  narrators. Each set of timings matched all 47,088 spoken tokens in order,
+  within its WAV files. Nicola ran for 320.2 minutes and Giorgio for 320.7.
+  Coverage alone cannot verify pronunciation or perceived expressiveness.
+- At 1,060 paragraph breaks followed by dialogue, the median quiet interval
+  measured 520 ms with Nicola and 419 ms with Giorgio. Measurements used
+  5 ms audio windows below −40 dBFS near the word boundaries.
+- A touch-enabled Chromium viewport at 390 × 844 used a temporary learner
+  with real recordings. Checks covered word tracking, a French page prompt,
+  opening a single question, continuing playback, changing pace and switching
+  narrators while playing and paused. The local Wi-Fi HTTPS service returned
+  byte ranges for both voices and for the imported Little Prince recording.
+  These checks used the host computer. A physical phone was not tested.
+- Isolated browser tests also check that selecting text suspends automatic
+  page turns, chapter endings stop playback and skipping exercises preserves
+  the learner’s completion record.
 
 ## Private editions checked on 15 December 2026
 

@@ -224,6 +224,7 @@ async function until(check, label) {
     await page.setViewportSize({ width: 390, height: 844 });
 
     // Italian spoken questions are also eligible for clarification without changing the learner's support language.
+    await page.locator('[data-story="questions-toggle"][data-scope="section"]').click();
     await page.locator('[data-story="question-play"]').first().click(); await teacherPlaying();
     const italianQuestion = speech.at(-1).text; assert.equal(speech.at(-1).language, 'it');
     await openQuestion(); await page.locator('#story-floating-question').fill('Que signifie cette question ?');
@@ -246,13 +247,14 @@ async function until(check, label) {
 
     // A pending narrator request can be paused; explicit resume remains available without overlapping the teacher.
     await page.locator('[data-story="page-next"]').tap();
-    await page.waitForFunction(() => document.querySelector('[data-question-card]')?.dataset.questionCard.startsWith('c1-s2-'));
+    await page.locator('.story-passage[data-section-id="c1-s2"]').waitFor();
     holdNarration = true; await toggle.tap(); await until(() => heldNarration, 'held narrator speech');
     await toggle.tap(); await narrationReply(heldNarration); heldNarration = null; await page.waitForTimeout(150);
     assert(await page.evaluate(() => window.__audios.every(item => item.paused || item.ended)));
     await toggle.tap(); await narratorPlaying();
 
     // Leave while teacher synthesis is pending: the finished request cannot speak in a different page/profile.
+    await page.locator('[data-story="questions-toggle"][data-scope="section"]').click();
     holdSpeech = true; await page.locator('[data-story="question-play"]').first().click(); await until(() => heldSpeech, 'held speech before navigation');
     await page.locator('.sidebar [data-view="learn"]').click(); await speechReply(heldSpeech); heldSpeech = null;
     await page.waitForTimeout(150); assert.equal(await dock.count(), 0);

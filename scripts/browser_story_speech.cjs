@@ -159,6 +159,7 @@ async function until(check, label) {
 
     // Per-language feedback survives the real progress API, reload and explicit replay without another model call.
     await page.locator('[data-story="selection-clear"]').click(); await page.locator('[data-field="support"]').selectOption('fr');
+    await page.locator('[data-story="questions-toggle"][data-scope="section"]').click();
     const question = page.locator('.story-question').first(), questionId = await question.getAttribute('data-question-card');
     response = responseFor(french); await question.locator('textarea').fill('La mia risposta usa un esempio italiano.');
     const answerStart = speechCalls.length; await question.locator('form button').click(); await finishSequence(french); assertRequests(answerStart, french);
@@ -168,6 +169,7 @@ async function until(check, label) {
     }, 'saved multilingual feedback');
     const beforeReload = helpCalls.length;
     await page.reload(); await page.waitForFunction(() => state.data); await page.locator('.sidebar [data-view="story"]').click();
+    await page.locator('[data-story="questions-toggle"][data-scope="section"]').click();
     await page.locator(`[data-result="answer:${questionId}"]`).waitFor(); const savedReplay = speechCalls.length;
     await page.locator(`[data-result="answer:${questionId}"]`).click(); await finishSequence(french); assertRequests(savedReplay, french); assert.equal(helpCalls.length, beforeReload);
 

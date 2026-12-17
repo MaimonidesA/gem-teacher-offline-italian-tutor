@@ -39,6 +39,11 @@ def prune_cache(folder, keep):
 
 
 def voice_for(language, teacher):
+    if language == "it" and teacher == "nicola":
+        folder = config.RUNTIME / "voices/nicola"
+        if all((folder / name).is_file() for name in ("model.onnx", "tokenizer.json", "im_nicola.bin")):
+            return folder / "model.onnx", None
+        raise ValueError("Nicola is not installed.")
     if language == "it" and teacher == "giorgio":
         model = config.RUNTIME / "voices/it-giorgio.onnx"
         if model.is_file() and model.with_suffix(".onnx.json").is_file():
@@ -84,6 +89,9 @@ class Speech:
         """Return the exact cache path without generating audio or creating files."""
         model, speaker = voice_for(language, teacher)
         identity = f"{model.name}|{model.stat().st_size}|{model.stat().st_mtime_ns}|{speaker}"
+        if teacher in ("giorgio", "nicola"):
+            # Older recordings joined dialogue without preserving its punctuation.
+            identity += f"|{teacher}-phrasing-v1"
         digest = hashlib.sha256(f"{language}|{identity}|{float(rate)}|{text}".encode()).hexdigest()
         return (Path(cache_dir) if cache_dir is not None else config.DATA / "speech") / f"{digest}.wav"
 
@@ -147,7 +155,7 @@ class Speech:
         self.process.stdin.write(json.dumps({"model": str(model), "speaker": speaker, "text": text,
                                             "rate": rate, "output": str(output)}) + "\n")
         self.process.stdin.flush()
-        result = self._line(30)
+        result = self._line(120 if model.parent.name == "nicola" else 30)
         if not result.get("ok"):
             raise ValueError(result.get("error", "La synthèse vocale a échoué."))
         return result.get("words")

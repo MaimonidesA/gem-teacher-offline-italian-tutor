@@ -1,4 +1,4 @@
-"""Local narration with Piper sample counts or matched recognition timestamps."""
+"""Local narration with measured phoneme lengths or matched recognition timestamps."""
 import base64
 import difflib
 import functools
@@ -112,13 +112,13 @@ def save_alignment(path, text, result):
             temp.unlink(missing_ok=True)
 
 
-def save_piper_timing(path, text, words):
+def save_voice_timing(path, text, words, source='piper-phonemes'):
     duration = duration_of(path)
     measured = validate_timings(text, words, duration)
     if [word['index'] for word in measured] != [i for i, token in enumerate(text.split()) if normal(token)]:
         return  # Fall back to recognition when a spoken word is missing.
     save_alignment(path, text, {'words': measured, 'timing': 'aligned', 'duration': duration,
-                                'coverage': 1, 'timing_source': 'piper-phonemes'})
+                                'coverage': 1, 'timing_source': source})
 
 
 def recording_timings(path, text, original):
@@ -165,14 +165,27 @@ def align(path, text):
     return result
 
 
+def book_voices(book):
+    if book != DIGITAL_GUIDE:
+        return []
+    available = []
+    for narrator in ('nicola', 'giorgio'):
+        try:
+            voice_for('it', narrator)
+        except ValueError:
+            continue
+        available.append(narrator)
+    return available
+
+
 def narration_settings(book, prefs, voice='auto'):
     """Keep the book narrator independent of each learner's teacher and speed."""
-    if book == DIGITAL_GUIDE and voice == 'auto':
-        try:
-            voice_for('it', 'giorgio')
-            return 'giorgio', 1.0
-        except ValueError:
-            pass
+    if voice not in ('auto', 'teacher'):
+        if voice not in book_voices(book):
+            raise ValueError('Narrateur indisponible / Narrator unavailable.')
+        return voice, 1.0
+    if voice == 'auto' and (voices := book_voices(book)):
+        return voices[0], 1.0
     return prefs['teacher'], prefs['speech_rate']
 
 
@@ -197,13 +210,13 @@ class StoryAudio:
     def speech_for(self, data, *, use_imported=True):
         chapter, section = section_from(self.library, data)
         slow = data.get('slow', False)
-        if type(slow) is not bool or data.get('voice', 'auto') not in ('auto', 'teacher'):
+        if type(slow) is not bool:
             raise ValueError('Invalid narration settings.')
         with self.store.connect() as db:
             row = db.execute('SELECT * FROM story_audio WHERE book=? AND chapter=? AND section=?',
                              (chapter['book_id'], chapter['number'], section['id'])).fetchone()
         text_hash = hashlib.sha256(section['text'].encode()).hexdigest()
-        if use_imported and row and row['text_hash'] == text_hash and data.get('voice') != 'teacher':
+        if use_imported and row and row['text_hash'] == text_hash and data.get('voice', 'auto') == 'auto':
             path = config.DATA / 'story/audio' / (row['audio_hash'] + '.wav')
             if path.is_file():
                 timings = recording_timings(path, section['text'], json.loads(row['timings']))
@@ -211,13 +224,15 @@ class StoryAudio:
         prefs = self.store.settings()
         rate = prefs['speech_rate']
         narrator, rendered_rate = narration_settings(chapter['book_id'], prefs, data.get('voice', 'auto'))
+        timing = (functools.partial(save_voice_timing, source='kokoro-phonemes')
+                  if narrator == 'nicola' else save_voice_timing)
         path = self.speech.synthesize(section['text'], 'it', rendered_rate, teacher=narrator,
-                                      cache_dir=config.DATA / 'story/audio', on_timing=save_piper_timing)
+                                      cache_dir=config.DATA / 'story/audio', on_timing=timing)
         playback_rate = rendered_rate / (min(2, max(1.45, rate * 1.35)) if slow else rate)
         return {**align(path, section['text']), 'url': '/story-audio/' + path.name,
                 'narration': narrator, 'playback_rate': playback_rate}
 
-    def readiness(self, book_id=None):
+    def readiness(self, book_id=None, voice='auto'):
         """Inspect durable audio for this edition and current teacher, without work."""
         if book_id is not None:
             validate_book_id(book_id)
@@ -232,9 +247,10 @@ class StoryAudio:
         for book in self.library.catalog()['books']:
             if book_id is not None and book['id'] != book_id:
                 continue
-            narrator, rendered_rate = narration_settings(book['id'], prefs)
+            narrator, rendered_rate = narration_settings(book['id'], prefs, voice)
             if book_id is not None:
                 result['narrator'] = narrator
+                result['voices'] = book_voices(book['id'])
             for entry in book['chapters']:
                 if not entry['ready']:
                     continue
@@ -246,7 +262,7 @@ class StoryAudio:
                     result['sections'] += 1
                     path, timings = None, None
                     row = imported.get((book['id'], entry['number'], section['id']))
-                    if row and row['text_hash'] == hashlib.sha256(section['text'].encode()).hexdigest():
+                    if voice == 'auto' and row and row['text_hash'] == hashlib.sha256(section['text'].encode()).hexdigest():
                         candidate = config.DATA / 'story/audio' / (row['audio_hash'] + '.wav')
                         if candidate.is_file():
                             path = candidate

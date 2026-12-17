@@ -146,6 +146,7 @@ function wav(seconds) {
     assert(await page.evaluate(() => window.__firstNarrator === window.__audios.filter(item => item.src.includes('/story-audio/')).at(-1)));
 
     // Seeking from a teacher explanation stops the teacher and uses the same book recording.
+    await page.locator('[data-story="questions-toggle"][data-scope="section"]').click();
     await page.locator('[data-story="question-play"]').first().click();
     await page.waitForFunction(() => audioPlayer.active && !audioPlayer.element.paused && audioPlayer.element.readyState >= 2);
     await selectWords(7); await readSelection(); await playingAt(9);
@@ -188,7 +189,15 @@ function wav(seconds) {
       fs.mkdirSync(path.dirname(process.env.STORY_SEEK_SCREENSHOT), { recursive: true });
       await page.screenshot({ path: process.env.STORY_SEEK_SCREENSHOT });
     }
-    await page.locator('[data-word="17"]').tap();
+    // The popup can fall above or below the selection, depending on the phone.
+    // Tap a different word that the learner can actually see.
+    const outsideWord = await page.evaluate(() => [...document.querySelectorAll('.story-word')].find(word => {
+      if (Math.abs(Number(word.dataset.word) - 4) < 3) return false;
+      const rect = word.getBoundingClientRect();
+      return document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2) === word;
+    })?.dataset.word);
+    assert(outsideWord, 'Some of the surrounding passage should remain visible');
+    await page.locator(`[data-word="${outsideWord}"]`).tap();
     await page.waitForFunction(() => !document.querySelector('.story-selection'));
 
     // Deterministic Chrome case: touch events can retain an unchanged native

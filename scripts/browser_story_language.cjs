@@ -88,7 +88,9 @@ function wav() {
       await page.waitForFunction(() => state.data);
       await page.locator('.sidebar [data-view="story"]').click();
       await page.locator('[data-story="chapter"][data-number="1"]').click();
-      await page.locator('[data-question-card="c1-s1-q3-language-v1"]').waitFor();
+      await page.locator('.story-passage[data-section-id="c1-s1"]').waitFor();
+      assert.equal(await page.locator('.story-question:visible').count(), 0);
+      await page.locator('[data-story="questions-toggle"][data-scope="section"]').click();
     };
     const checkArchive = async () => {
       const archive = page.locator('.story-previous-questions');
@@ -121,7 +123,23 @@ function wav() {
     assert.deepEqual(initial.previous_questions.map(question => question.id), ['c1-s1-q3', 'c1-q2']);
     assert.match(await page.locator('.story-language-practice-hint').textContent(), /répondre en français ou en anglais/);
     await checkArchive();
+    const first = initial.sections[0].questions[0].id;
+    const firstCard = page.locator(`[data-question-card="${first}"]`);
+    const draft = 'Penso che la parola descriva una forma.';
+    await firstCard.locator('textarea').fill(draft);
+    await page.locator('[data-story="question-select"][data-question="c1-s1-q3-language-v1"]').click();
+    assert.equal(await firstCard.isVisible(), false, 'Picking a different exercise hides the previous question');
     assert.equal(await page.locator('[data-question-card="c1-s1-q3-language-v1"] textarea').inputValue(), '');
+    await page.locator(`[data-story="question-select"][data-question="${first}"]`).click();
+    assert.equal(await firstCard.locator('textarea').inputValue(), draft);
+    await page.locator('[data-story="questions-toggle"][data-scope="section"]').click();
+    assert.equal(await page.locator('.story-question:visible').count(), 0, 'Collapsing questions returns to reading');
+    await page.locator('[data-story="questions-toggle"][data-scope="section"]').click();
+    assert.equal(await firstCard.locator('textarea').inputValue(), draft);
+    await firstCard.locator('textarea').fill('');
+    await page.locator('[data-story="questions-toggle"][data-scope="chapter"]').click();
+    await page.locator('[data-story="question-select"][data-question="c1-q2-language-v1"]').click();
+    assert.equal(await page.locator('.story-question:visible').count(), 1, 'Only the chosen chapter exercise should be open');
     assert.equal(await page.locator('[data-question-card="c1-q2-language-v1"] textarea').inputValue(), '');
 
     // The guide uses the revised exercise even though the old question was already answered.

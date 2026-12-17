@@ -37,7 +37,8 @@ and model storage and can coexist with the original native Linux installation.
 - Read **The Little Prince** with local narration, word highlighting and questions.
 - Study **The Hitchhiker’s Guide to the Galaxy** with 35 Italian paper lessons
   or [prepare your own PDF](docs/USER_GUIDE.md#digital-hitchhiker-edition) for
-  offline read-along with Giorgio. Each edition keeps a separate notebook.
+  offline reading with Nicola or Giorgio. Set the pace, listen through a chapter
+  or pause for one question at a time.
 - Tap **FR** or **EN** beside a page, selection, question or transcript to
   translate it and hear it in that language.
 - Choose French or English help and keep independent progress for each learner.

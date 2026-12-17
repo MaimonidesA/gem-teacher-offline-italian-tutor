@@ -18,7 +18,7 @@ from teacher import config
 from teacher.profiles import Profiles
 from teacher.speech import Speech
 from teacher.store import Store
-from teacher.story import BOOK_ID, BOOKS, StoryLibrary
+from teacher.story import BOOK_ID, BOOKS, DIGITAL_GUIDE, StoryLibrary
 from teacher.story_audio import StoryAudio, narration_settings
 
 _speech = None
@@ -43,26 +43,27 @@ def prepare_section(job):
     if hashlib.sha256(section['text'].encode()).hexdigest() != job['text_sha256']:
         raise ValueError('The passage changed during preparation; run the command again.')
     # One profile's personal recording cannot satisfy another's fallback job.
+    voice = job.get('voice', 'auto')
     result = StoryAudio(store, library, _speech).speech_for({
-        'book_id': selected_book, 'chapter': job['chapter'], 'section_id': job['section_id'],
+        'book_id': selected_book, 'chapter': job['chapter'], 'section_id': job['section_id'], 'voice': voice,
     }, use_imported=False)
     path = config.DATA / 'story/audio' / result['url'].rsplit('/', 1)[-1]
     return {'book_id': selected_book, 'chapter': job['chapter'], 'section_id': job['section_id'],
             'text_sha256': job['text_sha256'], 'teacher': result['narration'],
-            'speech_rate': narration_settings(selected_book, job['settings'])[1], 'url': result['url'],
+            'speech_rate': narration_settings(selected_book, job['settings'], voice)[1], 'url': result['url'],
             'audio_sha256': hashlib.sha256(path.read_bytes()).hexdigest(),
             'bytes': path.stat().st_size, 'duration': result['duration'],
             'timing': result['timing'], 'coverage': result.get('coverage', 0),
             'timed_words': len(result.get('words', []))}
 
 
-def jobs_for(profiles, ids, book=BOOK_ID):
+def jobs_for(profiles, ids, book=BOOK_ID, voice='auto'):
     jobs = {}
     speech = Speech()
     for pid in ids:
         _, store = profiles.resolve(pid)
         prefs, library = store.settings(), StoryLibrary(store)
-        narrator, rate = narration_settings(book, prefs)
+        narrator, rate = narration_settings(book, prefs, voice)
         selected = next((item for item in library.catalog()['books'] if item['id'] == book), None)
         if not selected:
             continue
@@ -76,26 +77,29 @@ def jobs_for(profiles, ids, book=BOOK_ID):
                 # Identical editions/settings across profiles share one recording.
                 path = speech.cached_path(section['text'], 'it', rate,
                                           teacher=narrator, cache_dir=config.DATA / 'story/audio')
-                jobs.setdefault(path.name, {'book_id': book, 'store': str(store.path), 'settings': prefs,
+                jobs.setdefault(path.name, {'book_id': book, 'voice': voice, 'store': str(store.path), 'settings': prefs,
                     'chapter': chapter['number'], 'section_id': section['id'],
                     'text_sha256': hashlib.sha256(section['text'].encode()).hexdigest()})
     return jobs
 
 
-def readiness(profiles, ids, book=BOOK_ID):
+def readiness(profiles, ids, book=BOOK_ID, voice='auto'):
     result = {}
     for pid in ids:
         _, store = profiles.resolve(pid)
-        result[pid] = StoryAudio(store, StoryLibrary(store), Speech()).readiness(book)
+        result[pid] = StoryAudio(store, StoryLibrary(store), Speech()).readiness(book, voice)
     return result
 
 
-def report_path(book):
-    return config.DATA / 'story' / ('offline-preparation.json' if book == BOOK_ID else f'offline-preparation-{book}.json')
+def report_path(book, voice='auto'):
+    suffix = '' if book == BOOK_ID else '-' + book
+    if voice != 'auto':
+        suffix += '-' + voice
+    return config.DATA / 'story' / f'offline-preparation{suffix}.json'
 
 
 def write_report(report):
-    destination = report_path(report['book'])
+    destination = report_path(report['book'], report.get('voice', 'auto'))
     destination.parent.mkdir(parents=True, exist_ok=True)
     temporary = destination.with_suffix('.tmp')
     temporary.write_text(json.dumps(report, ensure_ascii=False, indent=2) + '\n')
@@ -105,22 +109,26 @@ def write_report(report):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--book', choices=BOOKS, default=BOOK_ID, help='Book to prepare (default: little-prince)')
+    parser.add_argument('--voice', choices=('auto', 'nicola', 'giorgio'), default='auto',
+                        help='Prepare a specific installed Guida narrator without changing the selected teacher')
     selection = parser.add_mutually_exclusive_group()
     selection.add_argument('--all-profiles', action='store_true', help='Prepare each existing learner’s edition and selected teacher')
     selection.add_argument('--profile', action='append', help='Profile ID; repeat for several learners (default: default)')
     parser.add_argument('--workers', type=int, choices=range(1, 5), default=2, help='Local CPU preparation processes (default: 2)')
     parser.add_argument('--verify-only', action='store_true', help='Check stored narration/timings without synthesizing audio')
     args = parser.parse_args()
+    if args.voice != 'auto' and args.book != DIGITAL_GUIDE:
+        parser.error('Choose the digital Guida book for a named narrator.')
     profiles = Profiles(Store())
     ids = [p['id'] for p in profiles.list()] if args.all_profiles else args.profile or ['default']
     if args.verify_only:
-        status = readiness(profiles, ids, args.book)
+        status = readiness(profiles, ids, args.book, args.voice)
         print(json.dumps(status, ensure_ascii=False, indent=2))
         return 0 if all(value['ready'] for value in status.values()) else 1
-    jobs = jobs_for(profiles, ids, args.book)
+    jobs = jobs_for(profiles, ids, args.book, args.voice)
     if not jobs:
         raise ValueError('No digital reading sections are available. Paper-book lessons use your physical copy.')
-    report = {'book': args.book, 'started': datetime.now(timezone.utc).isoformat(),
+    report = {'book': args.book, 'voice': args.voice, 'started': datetime.now(timezone.utc).isoformat(),
               'expected': len(jobs), 'recordings': {}, 'errors': {}, 'complete': False}
     write_report(report)
     print(f'Preparing {len(jobs)} recordings for {len(ids)} profile(s), using local CPU models. Slow playback shares these recordings.', flush=True)
@@ -137,13 +145,13 @@ def main():
                 report['errors'][key] = str(exc)
                 print(f'Failed {key}: {exc}', file=sys.stderr, flush=True)
             write_report(report)
-    report['profiles'] = readiness(profiles, ids, args.book)
+    report['profiles'] = readiness(profiles, ids, args.book, args.voice)
     report['complete'] = not report['errors'] and all(s['ready'] for s in report['profiles'].values())
     report['finished'] = datetime.now(timezone.utc).isoformat()
     write_report(report)
     print(json.dumps({'complete': report['complete'], 'profiles': report['profiles'],
                       'bytes': sum(x['bytes'] for x in report['recordings'].values()),
-                      'report': str(report_path(args.book))}, indent=2), flush=True)
+                      'report': str(report_path(args.book, args.voice))}, indent=2), flush=True)
     return 0 if report['complete'] else 1
 
 

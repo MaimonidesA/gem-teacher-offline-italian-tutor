@@ -37,11 +37,17 @@ function wav(seconds){const b=Buffer.alloc(44+32000*seconds);b.write('RIFF');b.w
  const serveAudio=route=>route.fulfill({contentType:'audio/wav',body:audio});
  await page.route('**'+narrator,serveAudio);await page.route('**'+teacher,serveAudio);
  const digital='hitchhikers-guide-digital',narrationCalls=[];
+ const guideAudio='/story-audio/'+'c'.repeat(64)+'.wav';
+ // Use the real range handler so a narrator change can seek to the paused word.
+ fs.mkdirSync(path.join(temp,'story','audio'),{recursive:true});
+ fs.writeFileSync(path.join(temp,'story','audio',path.basename(guideAudio)),wav(2));
  await page.route('**/api/story/speech',route=>{
    const request=route.request().postDataJSON();narrationCalls.push(request);
    const guide=request.book_id===digital;
-   const words=guide?[{text:'Ada',index:0,start:0,end:.5},{text:'aspetta',index:1,start:.5,end:60}]:[{text:'Quando',index:0,start:0,end:60}];
-   return route.fulfill({json:{url:narrator,narration:guide?'giorgio':'imported',timing:'aligned',duration:60,words}});
+   const [first,second]=request.section_id==='c1-s1'?['Ada','aspetta']:['Poi','Ada'];
+   const words=guide?[{text:first,index:0,start:0,end:.5},{text:second,index:1,start:.5,end:2}]:[{text:'Quando',index:0,start:0,end:60}];
+   const voice=request.voice==='giorgio'?'giorgio':'nicola';
+   return route.fulfill({json:{url:guide?guideAudio:narrator,narration:guide?voice:'imported',timing:'aligned',duration:guide?2:60,words}});
  });
  await page.route('**/api/speech',route=>{speechCalls.push(route.request().postDataJSON());return route.fulfill({json:{url:teacher}});});
  const transcript='Una frase letta dal mio libro.', translations={en:'A sentence read from my book.',fr:'Une phrase lue dans mon livre.'};
@@ -142,11 +148,27 @@ function wav(seconds){const b=Buffer.alloc(44+32000*seconds);b.write('RIFF');b.w
    assert.equal(await page.locator('.story-chapter').count(),35);
  };
  // The phone bookmarked the paper course when it was the only available edition.
+ await page.route('**/api/story/offline?book_id='+digital,async route=>{
+   const response=await route.fetch();
+   return route.fulfill({response,json:{...await response.json(),narrator:'nicola',voices:['nicola','giorgio']}});
+ },{times:1});
  await reloadReader();
  assert.equal(await page.locator('.story-book-cover').getAttribute('data-book'),digital,'A pre-import bookmark should open the new read-along');
  await onDigitalPage(0);
  await digitalCard.tap();await textInView();
  const play=page.locator('[data-story="floating-toggle"]');
+ const autoContinue=page.locator('[data-field="auto-continue"]');
+ const questions=page.locator('[data-story="end-questions"]');
+ const nextRecording=page.locator('[data-story="end-continue"]');
+ const atSecondRecording=async()=>{
+   await onDigitalPage(1);
+   await page.waitForFunction(()=>window.__narrators.at(-1)?.paused===false&&document.querySelector('.story-word.is-current'));
+   assert.equal(narrationCalls.at(-1).section_id,'c1-s2');
+   assert.equal(await page.locator('.story-question:visible').count(),0);
+ };
+ assert.equal(await page.locator('.story-question:visible').count(),0);
+ assert.equal(await page.locator('details.story-practice[open],details.story-talk[open],details.story-notes[open]').count(),0);
+ assert.equal(await autoContinue.isChecked(),false,'Continuous playback should be opt-in');
  assert(await play.isEnabled());
  await play.tap();
  await page.waitForFunction(()=>window.__narrators.at(-1)?.currentTime>=.5&&document.querySelector('.story-word.is-current')?.textContent==='aspetta');
@@ -155,6 +177,36 @@ function wav(seconds){const b=Buffer.alloc(44+32000*seconds);b.write('RIFF');b.w
  assert(await inView(),'The Guida highlight should follow the recording above the phone controls');
  await play.tap();
  await page.waitForFunction(()=>window.__narrators.at(-1).paused);
+ // Changing pace must keep the original file and position, even on a phone.
+ const pace=page.locator('[data-field="pace"]');
+ const beforePace=narrationCalls.length;
+ const pausedTime=await page.evaluate(()=>{
+   window.__pausedGuide=window.__narrators.at(-1);
+   return window.__pausedGuide.currentTime;
+ });
+ await pace.selectOption('0.9');
+ assert(await page.evaluate(time=>window.__pausedGuide===window.__narrators.at(-1)&&
+   window.__pausedGuide.paused&&window.__pausedGuide.currentTime===time&&
+   Math.abs(window.__pausedGuide.playbackRate-.9)<.001,pausedTime));
+ assert.equal(narrationCalls.length,beforePace);
+ const voice=page.locator('[data-field="voice"]');
+ assert.deepEqual(await voice.locator('option').allTextContents().then(labels=>labels.slice(0,2)),['Nicola','Giorgio']);
+ await voice.selectOption('giorgio');
+ assert.equal(narrationCalls.length,beforePace,'A paused voice change should wait for Resume');
+ await play.tap();
+ await page.waitForFunction(()=>window.__narrators.at(-1)!==window.__pausedGuide&&!window.__narrators.at(-1).paused);
+ assert.equal(narrationCalls.at(-1).voice,'giorgio');
+ assert(await page.evaluate(()=>window.__narrators.at(-1).currentTime>=.5),'The new narrator should resume at the paused word');
+ await play.tap();
+ // Finishing a page should wait for a decision, then continue reading with one tap.
+ const beforePageEnd=speechCalls.length;
+ await play.tap();
+ await questions.waitFor();
+ assert(await nextRecording.isVisible());
+ assert(!speechCalls.slice(beforePageEnd).some(part=>part.language==='it'));
+ assert.equal(await page.locator('.story-question:visible').count(),0);
+ await nextRecording.tap();await atSecondRecording();await play.tap();
+ await page.locator('[data-story="page-previous"]').tap();await onDigitalPage(0);
  await page.locator('.story-books [data-book="little-prince"]').tap();
  await page.waitForFunction(()=>document.querySelector('.story-book-cover')?.dataset.book==='little-prince'&&document.querySelector('.story-passage'));
  let releaseCheck;
@@ -167,10 +219,15 @@ function wav(seconds){const b=Buffer.alloc(44+32000*seconds);b.write('RIFF');b.w
  releaseCheck();
  await page.locator('.story-offline').waitFor();
  await checkLayout(digital);
+ const openNotes=async()=>{
+   if(!await page.locator('#story-notes').isVisible())await page.locator('details.story-notes > summary').tap();
+ };
+ await openNotes();
  assert.equal(await page.locator('#story-notes').inputValue(),'');
  const digitalNote='Un appunto sulla lettura digitale.';
  await page.locator('#story-notes').fill(digitalNote);
  await page.locator('[data-story="page-next"]').tap();await onDigitalPage(1);
+ await openNotes();
  assert.equal(await page.locator('#story-notes').inputValue(),digitalNote);
  await page.locator('#story-notes').fill(digitalNote+' Seconda pagina.');
  await page.locator('.story-editions [data-book="hitchhikers-guide"]').tap();await page.locator('.story-paper-reader').waitFor();
@@ -206,11 +263,41 @@ function wav(seconds){const b=Buffer.alloc(44+32000*seconds);b.write('RIFF');b.w
  await reloadReader();await onDigitalPage(1);
  assert.equal(await page.locator('#story-notes').inputValue(),digitalProgress.notes);
  await page.locator('[data-story="page-previous"]').tap();await onDigitalPage(0);
+ // A text selection holds automatic reading. Closing it restores the end choices.
+ await autoContinue.check();
+ await play.tap();await page.locator('.story-word.is-current').first().waitFor();
+ await page.evaluate(()=>{
+   const range=document.createRange(),selection=getSelection();
+   range.selectNodeContents(document.querySelector('[data-word="2"]'));
+   selection.removeAllRanges();selection.addRange(range);
+ });
+ await page.locator('.story-selection').waitFor();
+ await page.waitForFunction(()=>window.__narrators.at(-1).ended);
+ await onDigitalPage(0);
+ assert(!await questions.isVisible());
+ await page.locator('[data-story="selection-clear"]').tap();
+ await questions.waitFor();
+ assert(await nextRecording.isVisible());
+ // Automatic reading may turn a page, but cannot skip the end-of-chapter choice.
+ const beforeContinuous=narrationCalls.length;
+ await play.tap();await atSecondRecording();await questions.waitFor();
+ assert.deepEqual(narrationCalls.slice(beforeContinuous).map(call=>call.section_id),['c1-s2'],
+   'Replay should reuse the first recording and request only the next page');
+ assert.equal(await page.locator('.story-chapter[aria-current="page"]').getAttribute('data-number'),'1');
+ assert.equal(await page.locator('.story-question:visible').count(),0);
+ await questions.tap();
+ await page.locator('.story-question:visible').first().waitFor();
+ assert.equal(await page.locator('.story-question:visible').count(),1);
+ assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
+ const afterContinuous=await page.evaluate(async book=>(await api('/api/story/chapter?book_id='+book+'&number=1')).progress,digital);
+ assert.equal(afterContinuous.section_id,'c1-s2');
+ assert.deepEqual(afterContinuous.completed_sections,[],'Listening alone must not award completion');
+ assert(!afterContinuous.completed);
  // Phone setup handles native and portable metadata without a pinned HTTPS port.
  for(const portable of [false,true]){await page.route('**/api/network',route=>route.fulfill({json:{enabled:false,portable,urls:[]}}));await page.goto(base+'/phone.html');await page.waitForFunction(()=>!document.querySelector('#phone-addresses').textContent.includes('Finding'));const text=await page.locator('#phone-addresses').textContent();assert(text.includes(portable?'portable launcher':'start_teacher.sh --lan'));await page.unroute('**/api/network');}
  await page.route('**/api/network',route=>route.fulfill({json:{enabled:true,portable:true,stable_url:base,urls:[base]}}));await page.reload();await page.locator('#phone-addresses a').waitFor();assert.equal(await page.locator('#phone-addresses a').count(),1);assert.equal(await page.locator('#phone-addresses a').getAttribute('href'),base);assert.equal(await page.locator('body').textContent().then(x=>x.includes('.local:9443')),false);
  assert.deepEqual(errors,[]);assert.deepEqual(external,[]);
- const report={passed:true,secureContext:true,syntheticAudio:true,realDatabase:true,layouts,metrics,keyboardFocusPreserved:true,notesSaved:true,bothBookMicrophones:true,pauseResumeDuringDelayedTeacher:true,transcriptTranslationReplay:true,explicitQuestionLanguages:true,resumeBookFromTeacher:true,digitalEditionNavigation:true,legacyPaperBookmark:true,digitalNarration:true,explicitPaperChoice:true,separateEditionNotebooks:true,phoneSetupNativeAndPortable:true,errors,external};
+ const report={passed:true,secureContext:true,syntheticAudio:true,realDatabase:true,layouts,metrics,keyboardFocusPreserved:true,notesSaved:true,bothBookMicrophones:true,pauseResumeDuringDelayedTeacher:true,transcriptTranslationReplay:true,explicitQuestionLanguages:true,resumeBookFromTeacher:true,digitalEditionNavigation:true,legacyPaperBookmark:true,digitalNarration:true,paceKeepsPosition:true,pageEndChoice:true,selectionHoldsReading:true,continuousReading:true,chapterBoundary:true,explicitPaperChoice:true,separateEditionNotebooks:true,phoneSetupNativeAndPortable:true,errors,external};
  const out=process.env.PHONE_STORY_REPORT;if(out){fs.mkdirSync(path.dirname(out),{recursive:true});fs.writeFileSync(out,JSON.stringify(report,null,2));}console.log(JSON.stringify(report));
  }catch(error){console.error(logs.slice(-1500));throw error;}finally{if(heldHelp)await heldHelp.abort().catch(()=>{});if(browser)await browser.close();if(server){server.kill('SIGTERM');await new Promise(resolve=>{if(server.exitCode!==null)return resolve();server.once('exit',resolve);setTimeout(()=>{if(server.exitCode===null)server.kill('SIGKILL');resolve();},5000).unref();});}fs.rmSync(temp,{recursive:true,force:true});}
 })().catch(error=>{console.error(error);process.exit(1);});

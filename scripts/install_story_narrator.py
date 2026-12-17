@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Install Giorgio for offline Italian book narration with Piper word timing."""
+"""Install a local Italian narrator with word timing for Story Time."""
 import argparse
 import hashlib
 import json
@@ -17,6 +17,42 @@ FILES = {
     'it-giorgio-MODEL_CARD.md': ('README.md', '2ef9ca3eaf3e94122f25d76bdd767a7e8c504c5eca231a705a14bb17e4afc040'),
 }
 ALIGNED_SHA256 = '5381c453c000c422b2c502ad4509d3978c7e546dd3697a0230c9323f0d8138f2'
+KOKORO = 'https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX'
+KOKORO_REVISION = '1939ad2a8e416c0acfeecc08a694d14ef25f2231'
+NICOLA_FILES = {
+    'model.onnx': ('onnx/model.onnx', '8fbea51ea711f2af382e88c833d9e288c6dc82ce5e98421ea61c058ce21a34cb'),
+    'im_nicola.bin': ('voices/im_nicola.bin', 'bc578e510d52a96d6940d46f12e96d7b3df00905dbea075113226d100e6e1ab0'),
+    'tokenizer.json': ('tokenizer.json', '77a02c8e164413299b4b4c403b14f8e0e1c1b727db4d46a09d6327b861060a34'),
+}
+
+
+def install_nicola(folder, local=None):
+    """Verify all three files before publishing the model. Bound memory on laptops."""
+    folder.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=folder) as temp:
+        for name, (remote, digest) in NICOLA_FILES.items():
+            path = folder / name
+            if path.is_file():
+                with path.open('rb') as current:
+                    check = hashlib.sha256()
+                    for chunk in iter(lambda: current.read(1024 * 1024), b''):
+                        check.update(chunk)
+                if check.hexdigest() == digest:
+                    continue
+            print(f'Preparing {name}…', flush=True)
+            source = ((local / name).open('rb') if local else
+                      urllib.request.urlopen(f'{KOKORO}/resolve/{KOKORO_REVISION}/{remote}', timeout=120))
+            check = hashlib.sha256()
+            with source, (Path(temp) / name).open('wb') as output:
+                for chunk in iter(lambda: source.read(1024 * 1024), b''):
+                    output.write(chunk)
+                    check.update(chunk)
+            if check.hexdigest() != digest:
+                raise ValueError(f'Checksum mismatch for {name}. No files installed.')
+        for name in ('tokenizer.json', 'im_nicola.bin', 'model.onnx'):
+            staged = Path(temp) / name
+            if staged.exists():
+                staged.replace(folder / name)
 
 
 def with_durations(model):
@@ -60,7 +96,12 @@ def install(folder):
 
 
 if __name__ == '__main__':
-    argparse.ArgumentParser(description=__doc__).parse_args()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--voice', choices=('nicola', 'giorgio'), default='giorgio')
+    args = parser.parse_args()
     runtime = Path(os.environ.get('PARLIAMO_RUNTIME', Path(__file__).resolve().parents[1] / 'runtime'))
-    install(runtime / 'voices')
-    print('Giorgio is ready for offline narration.')
+    if args.voice == 'nicola':
+        install_nicola(runtime / 'voices/nicola')
+    else:
+        install(runtime / 'voices')
+    print(f'{args.voice.title()} is ready for offline narration.')
