@@ -15,7 +15,7 @@ cached starts, updates, CPU/GPU choices, resource defaults, phone sharing, stop,
 and failures. They do **not** install Docker Desktop or simulate its WSL backend.
 A Linux container cannot simulate Windows desktop behavior.
 
-The verified suite contains 299 Python tests and 156 Windows PowerShell
+The verified suite contains 316 Python tests and 156 Windows PowerShell
 assertions. Browser regressions also cover teacher-guided chapters, selected
 passage questions and mobile layouts.
 
@@ -99,6 +99,26 @@ absent from its formatting examples; actual Piper WAV generation verifies all
 three installed voices. Language annotations still come from the teacher model:
 these checks verify routing and sampled replies, not every possible explanation.
 Plain translations have a separate prompt and use one target voice throughout.
+
+## Italian series and library checked on 19 December 2026
+
+- The translator’s EPUB yielded 122 ordered chapters in six volumes. All 5,648
+  pages preserved the extracted words, with three exercises per page and two
+  review questions per chapter. The quoted exercises matched the corresponding
+  pages. All 122 PDF links matched chapter headings in the 2,304-page PDF.
+- A phoneme check for Nicola and Giorgio covered 652,511 spoken tokens in each
+  voice. Actual WAV checks covered 400 Nicola pages and 637 Giorgio pages,
+  including the first two pages of every chapter where present. Every stored
+  marker matched the text in order and stayed within the clip. Remaining pages
+  render locally when needed. These checks do not rate accent or expressiveness.
+- Mobile Chromium loaded all six volumes over the host’s Wi-Fi HTTPS address.
+  Three seeks on each opening page highlighted the requested word. An isolated
+  phone test also swiped through the shelf, checked automatic next-page
+  preparation and verified that it leaves the bookmark and completion alone.
+- On the test computer a new 100-word page in chapter 122 took 14 seconds
+  with Nicola and 2 seconds with Giorgio. Reusing the saved recordings took
+  under 10 ms. While Nicola rendered, the teacher returned a short French
+  speech clip in 0.65 seconds. Hardware, load and text length affect these times.
 
 ## Offline narration and page choices checked on 17 December 2026
 

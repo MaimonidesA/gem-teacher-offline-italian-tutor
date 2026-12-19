@@ -568,9 +568,9 @@ Related projects by the same author:
 
 ## Story Time · Lire ensemble
 
-Open **Lire ensemble / Story Time** beside the coffee room and choose between
-*Il piccolo principe* and *Guida galattica per gli autostoppisti* by Douglas Adams,
-in **Italian**, with French support and optional English. Book selections,
+Open **Lire ensemble / Story Time** beside the coffee room. Swipe the shelf
+or use its arrows, then tap a cover. A gold bookmark shows your current book.
+Read in **Italian** with French support and optional English. Book selections,
 chapter positions, answers, discussion history and recordings are independent
 for each book and learner. Changing books stops the reader, teacher and microphone.
 Hitchhiker includes **35 paper-book lessons**, aimed at **B1+/B2**, for reading from
@@ -595,6 +595,51 @@ notebook works without requesting a new model response, and its stored data is
 included in the existing export. The PDF workflow below preserves paper lessons.
 Using **Add an edition** with the paper book selected can replace those lessons.
 Review the replacement warning before continuing.
+
+### Six-volume Italian HPMOR edition
+
+1. Start Parliamo. Open a terminal in the project folder.
+2. Run the command for your installation once with internet access.
+
+   **Portable Windows or Linux**
+
+   ```bash
+   docker compose exec app python scripts/install_hpmor.py --voice nicola
+   ```
+
+   **Native Linux**
+
+   ```bash
+   python3 scripts/install_hpmor.py --voice nicola
+   ```
+
+3. Refresh **Story Time** on your computer or phone. Choose **I metodi della
+   razionalità** for volume one and tap **Listen**. Use **Start guided lesson**
+   to work with your teacher.
+
+The [translator’s Italian edition](https://sites.google.com/site/hpeimdr/)
+has six volumes and 122 chapters. Chapter numbers restart in each volume.
+Tap the **PDF** link above the text to open the corresponding chapter in the
+combined PDF. If your phone’s viewer ignores page links, use the displayed
+chapter number. **EPUB ↓** saves the whole book to your device. The installer
+keeps the original `italiano.pdf` and `italiano.epub` in
+`data/story/downloads/hpmor/` (the portable app’s data volume on Docker).
+It uses the EPUB for selectable text. Wording can vary slightly from the newer
+PDF. Each volume has its own bookmark, answers and notebook.
+
+Nicola and Giorgio are local Italian voices. The
+[original podcast](https://hpmorpodcast.com/) is in English. After setup the
+computer can read any page offline. A first listen may take a moment. While
+you listen, the computer prepares the next page and saves the audio and word
+timings. To add Giorgio, repeat step 2 with `--voice giorgio`.
+
+**Optional full audio preparation** takes several hours and about 13 GB per
+voice. For all six volumes on native Linux, run
+`python3 scripts/prepare_story_audio.py --book hpmor --all-profiles`.
+For one volume use `--book hpmor-1` through `--book hpmor-6`. On Docker,
+replace `python3` with `docker compose exec app python` and add `--workers 1`.
+You can interrupt preparation and rerun the same command to reuse completed
+recordings. Add `--verify-only` to check stored pages without generating audio.
 
 ### Digital Hitchhiker edition
 
@@ -670,7 +715,7 @@ Written answers, teacher feedback, reading position and completion
 are saved separately for each learner. Story completion is separate from the
 conversation lesson XP and daily-goal counters.
 
-Choose **Start guided lesson** in either book to hear your teacher introduce the
+Choose **Start guided lesson** in any book to hear your teacher introduce the
 chapter and explain what to do. Listen to the narrator or read your paper copy,
 then answer one Italian question at a time by typing or using **Answer your
 teacher**. The guide waits for your answer and feedback. **Continue with your
@@ -697,7 +742,7 @@ and feedback follow **Listen to teacher replies** in settings
 help controls remain available. Your answers and progress stay saved. If the
 phone blocks playback, tap the on-screen audio permission button to continue.
 
-A floating bar stays within reach while you scroll through either book. It shows
+A floating bar stays within reach while you scroll through any book. It shows
 whether the narrator or teacher is speaking. **Pause / Resume** keeps that
 speaker's exact place; **Speak** interrupts playback immediately and records your
 question. Tap **Send** to finish, or **Cancel recording** to discard it.
@@ -713,7 +758,8 @@ to follow it again. **From the start** replays the section. Slow reading uses
 the same audio and word markers.
 
 Automatic narration prefers an imported recording for the matching text,
-then Nicola or Giorgio for the digital Guida in that order, then your local teacher.
+then Nicola or Giorgio for digital Guida and HPMOR volumes in that order,
+then your local teacher.
 Choose **Teacher voice** to override it. The first listen stores any missing
 audio in `data/story/`. Nicola and Giorgio supply speech durations directly. For other
 voices, local Whisper and `ffmpeg` can measure matching words. Missing or
@@ -745,7 +791,7 @@ command to prepare them ahead of time. Keep Parliamo and local Ollama running
 for translations, questions, and feedback. No internet connection is required
 once the local model and voices are installed.
 
-Select a word or passage in either digital book. On a phone, long-press a word
+Select a word or passage in any digital book. On a phone, long-press a word
 and adjust the handles. The popup keeps your Italian quote and the reply together.
 
 - **Italiano** reads just the selection with the local Italian teacher voice.

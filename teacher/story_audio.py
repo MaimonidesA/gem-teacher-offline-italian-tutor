@@ -16,7 +16,7 @@ import wave
 from pathlib import Path
 from . import config
 from .speech import voice_for, whisper_threads
-from .story import DIGITAL_GUIDE, book_id as validate_book_id
+from .story import NARRATED_BOOKS, book_id as validate_book_id
 
 ALIGN_LOCK = threading.Lock()
 MAX_AUDIO = 15 * 1024 * 1024
@@ -76,9 +76,10 @@ def duration_of(path):
         return audio.getnframes() / audio.getframerate()
 
 
-@functools.lru_cache(maxsize=1024)
+@functools.lru_cache(maxsize=16384)
 def _alignment_key(path, text, size, modified, changed):
-    # Avoid hashing an entire audiobook on every phone readiness refresh.
+    # Keep both narrators' hashes for the whole library. A single volume can
+    # exceed 1,100 files and otherwise evict its own keys on every refresh.
     return hashlib.sha256(path.read_bytes() + text.encode() + b'word-segments-v1').hexdigest()
 
 
@@ -166,7 +167,7 @@ def align(path, text):
 
 
 def book_voices(book):
-    if book != DIGITAL_GUIDE:
+    if book not in NARRATED_BOOKS:
         return []
     available = []
     for narrator in ('nicola', 'giorgio'):

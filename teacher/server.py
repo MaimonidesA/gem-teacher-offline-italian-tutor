@@ -12,13 +12,13 @@ import time
 import urllib.error
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlsplit, parse_qs
-from . import config, engine, network, lessons
+from . import config, engine, hpmor, network, lessons
 from .curriculum import TOPICS, BY_ID
 from .speech import Speech, transcribe
 from .spoken_text import speech_text
 from .store import Store
 from .profiles import Profiles
-from .story import StoryLibrary
+from .story import NARRATED_BOOKS, StoryLibrary
 from .story_audio import StoryAudio
 
 TURN_LOCK = threading.Lock()
@@ -88,6 +88,9 @@ class AppServer(ThreadingHTTPServer):
         self.store = shared.store if shared else store or Store()
         self.profiles = shared.profiles if shared else Profiles(self.store)
         self.speech = shared.speech if shared else Speech()
+        # A long book page can render while the learner interrupts to ask
+        # the teacher a question. Workers start lazily and are shared over LAN.
+        self.narrator = shared.narrator if shared else Speech()
         self.local_interfaces = local_interfaces
         self.container = config.CONTAINER
         self.scheme = scheme
@@ -98,6 +101,7 @@ class AppServer(ThreadingHTTPServer):
     def server_close(self):
         if not self.shared:
             self.speech.close()
+            self.narrator.close()
         super().server_close()
 
     def get_request(self):
@@ -257,6 +261,15 @@ class Handler(BaseHTTPRequestHandler):
                 return self.json({"profiles": self.server.profiles.list()})
             if path == "/api/network":
                 return self.json(self.server.phone)
+            if path in ('/story/hpmor.pdf', '/story/hpmor.epub'):
+                ext = path.rsplit('.', 1)[1]
+                document = hpmor.original_file(ext)
+                if document is None:
+                    return self.json({'error': 'Introuvable'}, 404)
+                mime = 'application/pdf' if ext == 'pdf' else 'application/epub+zip'
+                self.send_headers(200, mime, len(document))
+                self.wfile.write(document)
+                return
             if path.startswith("/api/"):
                 profile, store = self.server.profiles.resolve(self.headers.get("X-Parliamo-Profile", "default"))
             if path == "/api/state":
@@ -322,7 +335,8 @@ class Handler(BaseHTTPRequestHandler):
                 if path == '/api/story/progress':
                     return self.json(library.save_progress(data))
                 if path == '/api/story/speech':
-                    return self.json(StoryAudio(store, library, self.server.speech).speech_for(data))
+                    reader = self.server.narrator if data.get('book_id') in NARRATED_BOOKS else self.server.speech
+                    return self.json(StoryAudio(store, library, reader).speech_for(data))
                 if path == '/api/story/audio':
                     return self.json(StoryAudio(store, library, self.server.speech).import_audio(data))
                 if path in ('/api/story/import', '/api/story/help'):

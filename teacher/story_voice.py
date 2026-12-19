@@ -4,10 +4,19 @@ import re
 from typing import NamedTuple
 
 # Italian stress, length, vowel quality and glides vary with nearby words.
-_PHONE_KEY = str.maketrans('ɾɛɔɪʊj', 'reoiui', 'ˈˌːʲ')
 _BOUNDARIES = ' ^$.,:;?!'
+_PHONE_KEY = str.maketrans('ɾɛɔɪʊjw', 'reoiuiu', 'ˈˌːʲ' + _BOUNDARIES)
 _ABBREVIATION = re.compile(r'(?:[A-Z]|(?:[A-Z]\.)+[A-Z]|(?i:sig|sigg|dott|prof|ing|n|pag|cap|es|dr|mr|mrs))\.$')
 _DASH = ('–', '—', '-')
+# Speech-only spellings keep eSpeak from spelling out "Mc" or pronouncing
+# silent English vowels. The reader and the teacher keep the printed names.
+_READ_AS = {
+    'NON': 'non', 'DAL': 'dal', 'McGonagall': 'Macgonagall', 'Snape': 'Sneip',
+    'Granger': 'Grèinger', 'Voldemort': 'Voldemòrt', 'Weasley': 'Wìsli',
+    'Neville': 'Nèvil', 'Moody': 'Mùdi', 'Tracey': 'Trèisi', 'Riddle': 'Ridol',
+}
+_SPELLINGS = re.compile(r'\b(?:' + '|'.join(_READ_AS) + r')\b')
+_NUMBERS = re.compile(r'(?<=\d)(?:¾|,\d{4,}\b)')
 
 
 class NarrationPhrase(NamedTuple):
@@ -46,7 +55,7 @@ def narration_phrases(text):
         elif tag:
             pause = .20
         elif paragraph:
-            pause = .40 if dash else .52
+            pause = .40 if dash or tokens[i + 1][0].startswith('«') else .52
         elif hesitation:
             pause = .42
         else:
@@ -70,52 +79,76 @@ def narration_phrases(text):
     return phrases
 
 
-def narration_text(text):
+def _read_number(match):
+    part = match[0]
+    if part == '¾':
+        return ' e tre quarti'
+    # eSpeak can drop the first digits of a long decimal fraction.
+    return ' virgola ' + ' '.join(part[1:])
+
+
+def _context_readings(text):
+    """Resolve ambiguous signs without changing the number of printed tokens."""
+    text = re.sub(r'(?<=\d )=(?=\s)', 'uguale', text)
+    return re.sub(r'(?<=\d)°(?=\s+percentile\b)', 'º', text)
+
+
+def _pronounce(text):
     # eSpeak otherwise joins the words on either side of an ellipsis and
     # reads layout marks in verse and glossaries as "barra" or "uguale".
-    text = re.sub(r'(?<!\S)[/=](?!\S)|…', ',', text)
-    return re.sub(r'\b(?:NON|DAL)\b', lambda match: match[0].lower(), text)
+    text = re.sub(r'(?<!\S)[/=](?!\S)|…', ',', text.replace('×', ' per '))
+    text = _NUMBERS.sub(_read_number, text)
+    return _SPELLINGS.sub(lambda match: _READ_AS[match[0]], text)
+
+
+def narration_text(text):
+    return _pronounce(_context_readings(text))
 
 
 def word_timings(text, phonemize, samples, sample_rate, *, frame_offset=0, token_offset=0):
     """Map utterance phone boundaries to transcript tokens, including expansions.
 
-    Isolated phonemization tells us how many spoken words each written token
-    represents. Only the full utterance supplies durations and pronunciation.
-    Never estimate boundaries if the two streams do not agree.
+    Italian eSpeak sometimes joins words like "tutto quanto" or expands one
+    number into several words. Match each token's phonemes in order, ignoring
+    the model's spaces. Only use durations from the actual utterance.
     """
-    spans, phones = [], []
-    start = None
+    phones, spans = [], []
+    prefix = None
     cursor = frame_offset
     for phone, length in samples:
+        end = cursor + int(length)
         if phone in _BOUNDARIES:
-            if start is not None:
-                spans.append((start, cursor, ''.join(phones).translate(_PHONE_KEY)))
-                phones.clear()
-                start = None
-        else:
-            if start is None:
-                start = cursor
-            phones.append(phone)
-        cursor += int(length)
-    if start is not None:
-        spans.append((start, cursor, ''.join(phones).translate(_PHONE_KEY)))
+            prefix = None
+        elif phone in 'ˈˌ':
+            prefix = cursor
+        elif key := phone.translate(_PHONE_KEY):
+            phones.append(key)
+            spans.append((cursor if prefix is None else prefix, end))
+            prefix = None
+        elif spans:
+            spans[-1] = (spans[-1][0], end)
+        cursor = end
+    stream = ''.join(phones)
     words = []
     offset = 0
-    for index, token in enumerate(text.split(), token_offset):
-        if not any(c.isalnum() for c in token):
+    readings = _context_readings(text).split()
+    for i, (token, reading) in enumerate(zip(text.split(), readings, strict=True)):
+        lexical = any(c.isalnum() for c in token)
+        # Spoken operators occupy time even though the UI skips punctuation.
+        if not lexical and reading == token and token not in ('&', '$', '+', '×', '%'):
             continue
-        expected = [part.translate(_PHONE_KEY) for sentence in phonemize(narration_text(token))
-                    for part in re.findall(f'[^{_BOUNDARIES}]+', ''.join(sentence))]
-        count = len(expected)
-        if not count or [span[2] for span in spans[offset:offset + count]] != expected:
+        expected = ''.join(''.join(seq) for seq in phonemize(_pronounce(reading))).translate(_PHONE_KEY)
+        if not expected or not stream.startswith(expected, offset):
             return []
-        first, last = spans[offset][0], spans[offset + count - 1][1]
+        first = spans[offset][0]
+        offset += len(expected)
+        if not lexical:
+            continue
+        last = spans[offset - 1][1]
         if last <= first:
             return []
-        words.append({'index': index, 'text': token, 'start': first / sample_rate, 'end': last / sample_rate})
-        offset += count
-    return words if offset == len(spans) else []
+        words.append({'index': i + token_offset, 'text': token, 'start': first / sample_rate, 'end': last / sample_rate})
+    return words if offset == len(stream) else []
 
 
 def _quiet_frames(audio, rate):

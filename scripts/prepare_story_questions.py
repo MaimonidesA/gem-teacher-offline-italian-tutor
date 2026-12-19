@@ -12,7 +12,7 @@ import sys
 import tempfile
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from teacher import config, engine
-from teacher.story import BOOK_ID, DIGITAL_GUIDE, prepare_chapters
+from teacher.story import BOOK_ID, NARRATED_BOOKS, prepare_chapters
 
 
 def text_hash(section):
@@ -83,7 +83,7 @@ def prepare_questions(source, destination, model=config.DEFAULT_MODEL):
         raise ValueError('The source must contain a chapters list.')
     book_id = book.get('book_id', BOOK_ID)
     chapters = prepare_chapters(book.get('chapters'), {}, book_id)
-    level = 'B1+/B2' if book_id == DIGITAL_GUIDE else 'A2-B1'
+    level = 'B1+/B2' if book_id in NARRATED_BOOKS else 'A2-B1'
     saved = json.loads(destination.read_text(encoding='utf-8')) if destination.exists() else {}
     if not isinstance(saved, dict):
         raise ValueError('The existing question cache must be a JSON object.')

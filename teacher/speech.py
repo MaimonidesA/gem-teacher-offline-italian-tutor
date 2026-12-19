@@ -102,6 +102,10 @@ class Speech:
         filename still identifies the exact text, voice version and speed.
         """
         output = self.cached_path(text, language, rate, teacher, cache_dir=cache_dir)
+        # Durable WAVs are published atomically and never evicted. A prepared
+        # page can play immediately while the worker is generating another.
+        if cache_dir is not None and output.is_file():
+            return output
         ordinary = config.DATA / "speech" / output.name
         with self.lock:
             if output.exists():

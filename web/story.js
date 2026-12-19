@@ -8,6 +8,9 @@
   let root=null,m=null,profile=null,generation=0,chapterTicket=0,speechTicket=0,teacherTicket=0,narrationTicket=0,offlineTimer=0,printDialog=null,selectionTimer=0,selectionListener=null,selectionFrame=0,selectionGesture=null,selectionDismissTimer=0;
   let activeSpeechKey='',player=null,timings=[],frame=0,wordIndex=-1,recorder=null,handlers=null,saveQueue=Promise.resolve(),dockObserver=null;
   const copy={
+    openPdf:['Ouvrir ce chapitre dans le PDF','Open this chapter in the PDF'],
+    saveEpub:['Télécharger le livre complet','Download the complete book'],
+    previousBooks:['Livres précédents','Previous books'],nextBooks:['Livres suivants','Next books'],volume:['Tome','Volume'],
     pageQuestions:['Questions de la page','Page questions'],chapterQuestions:['Questions du chapitre','Chapter questions'],
     nextQuestion:['Question suivante','Next question'],
     digital:['Lecture numérique','Digital read-along'],edition:['Édition','Edition'],
@@ -87,7 +90,8 @@
     reflection:['Reprenons le chapitre avec une question de compréhension et un petit exercice d’italien.','Let’s review the chapter with a comprehension question and a short Italian exercise.'],
     finishHint:['Comprendre le chapitre et réutiliser son italien.','Understand the chapter and practise its Italian.']
   };
-  const languageLesson=()=>[DEFAULT_BOOK,DIGITAL_GUIDE].includes(m?.bookId)&&m?.chapter?.mode!=='paper';
+  const narratedBook=()=>m?.bookId===DIGITAL_GUIDE||!!m?.book?.series;
+  const languageLesson=()=>(m?.bookId===DEFAULT_BOOK||narratedBook())&&m?.chapter?.mode!=='paper';
   const lt=k=>languageCopy[k]?.[state.data?.settings.base==='en'?1:0]||k;
   const gt=k=>(languageLesson()&&languageCopy[k]||guidedCopy[k])?.[m?.support==='en'?1:0]||k;
   const tr=k=>copy[k]?.[state.data?.settings.base==='en'?1:0]||k;
@@ -166,6 +170,13 @@
   const button=(action,label,attrs='')=>`<button type="button" data-story="${action}" ${attrs}>${e(label)}</button>`;
   const busy=k=>m.busy.has(k);
   function url(value){try{const u=new URL(value);return ['http:','https:'].includes(u.protocol)?u.href:'';}catch{return '';}}
+  function originalLinks(c){
+    if(!c.original_number)return '';
+    const label='PDF '+e(tr('chapter'))+' '+e(c.original_number);
+    const pdf=c.pdf_page?`<a href="/story/hpmor.pdf#page=${e(c.pdf_page)}" target="_blank" rel="noopener" title="${e(tr('openPdf'))}">${label} ↗</a>`:label;
+    const epub=c.has_epub?` · <a href="/story/hpmor.epub" download="HPMOR-Italiano.epub" title="${e(tr('saveEpub'))}">EPUB ↓</a>`:'';
+    return ' · '+pdf+epub;
+  }
   function source(s={}){
     const link=url(s.url),license=url(s.license_url);
     return `<div class="story-source">${e(tr('source'))}: ${link?`<a href="${e(link)}" target="_blank" rel="noopener noreferrer">${e(s.title)}</a>`:e(s.title||'')}${s.translator?` · ${e(s.translator)}`:''} ${license?` · <a href="${e(license)}" target="_blank" rel="noopener noreferrer">${e(s.rights)}</a>`:e(s.rights||'')}</div>`;
@@ -322,19 +333,78 @@
     if(live(token)&&!offlineFinished())offlineTimer=setTimeout(()=>void refreshOffline(token),30000);
   }
   const hasDigitalGuide=()=>m.books.some(book=>book.id===DIGITAL_GUIDE&&book.ready_chapters>book.paper_chapters);
+  // Original gilt stamps stay sharp on phones and require no image downloads.
+  const volumeMarks=[
+    '<path d="M32 1 47 19 32 37 17 19ZM10 19h44M32 1v36M17 19l15-8 15 8-15 8Z"/><circle cx="32" cy="19" r="13"/><circle cx="8" cy="19" r="2"/><circle cx="56" cy="19" r="2"/>',
+    '<path d="M33 19a2 2 0 0 0-4 0 5 5 0 0 0 10 0 8 8 0 0 0-16 0 11 11 0 0 0 22 0 14 14 0 0 0-28 0 17 17 0 0 0 34 0"/><circle cx="9" cy="22" r="2"/><circle cx="54" cy="11" r="2"/>',
+    '<path d="M35 3a16 16 0 1 0 11 25A17 17 0 0 1 35 3ZM41 7l2 5 5 2-5 2-2 5-2-5-5-2 5-2Z"/><circle cx="11" cy="8" r="1"/><circle cx="53" cy="24" r="1"/>',
+    '<path d="M21 25a11 11 0 0 1 22 0ZM6 25h52m-44 5h36m-26 5h16M32 2v8M17 6l5 7m-13 1 8 5m30-13-5 7m13 1-8 5"/>',
+    '<path d="M32 1l4 6-2 17h-4L28 7ZM23 24h18M32 24v8M13 11l8 7m30-7-8 7"/><circle cx="32" cy="34" r="2"/><circle cx="10" cy="9" r="2"/><circle cx="54" cy="9" r="2"/>',
+    '<path d="M12 14l9-10h22l9 10-20 21ZM12 14h40M21 4l11 31L43 4M24 14l8-10 8 10M5 22l6 4m48-4-6 4"/>'
+  ];
+  function coverMark(book){
+    const motif=volumeMarks[book.volume-1]||(book.id===DEFAULT_BOOK
+      ? '<path d="M32 2l3 13 12 4-12 3-3 14-3-14-12-3 12-4Z"/><path d="m9 6 1 4 4 1-4 1-1 4-1-4-4-1 4-1Zm45 15 1 4 4 1-4 1-1 4-1-4-4-1 4-1Z" fill="currentColor"/>'
+      : '<circle cx="32" cy="19" r="14"/><ellipse cx="32" cy="19" rx="29" ry="5" transform="rotate(-20 32 19)"/><path d="M19 14q10 3 21-7M25 31q9-7 20-7"/><circle cx="9" cy="8" r="2"/>');
+    return `<svg class="story-book-symbol" aria-hidden="true" viewBox="0 0 64 38" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" fill="none">${motif}</svg>`;
+  }
+  function bookReadiness(book){
+    const ready=book.ready_chapters-book.paper_chapters;
+    return [book.paper_chapters?`${book.paper_chapters} ${tr('paperReady')}`:'',
+      ready?`${ready} / ${book.chapter_count} ${tr('chaptersReady')}`:''].filter(Boolean).join(' · ')||tr('textNeeded');
+  }
   function bookChooser(){
     const digital=hasDigitalGuide();
     const books=m.books.filter(book=>book.id!==(digital?GUIDE:DIGITAL_GUIDE));
     if(!books.length)return '';
-    return `<section class="story-books" aria-label="${e(tr('chooseBook'))}"><h2 class="story-visually-hidden">${e(tr('library'))}</h2>${books.map(b=>{
-      const guide=b.id===DIGITAL_GUIDE,selected=b.id===m.bookId;
-      const ready=b.ready_chapters-b.paper_chapters;
-      const status=[b.paper_chapters?`${b.paper_chapters} ${tr('paperReady')}`:'',ready?`${ready} / ${b.chapter_count} ${tr('chaptersReady')}`:''].filter(Boolean).join(' · ')||tr('textNeeded');
-      return `<button type="button" class="story-book-choice ${selected?'is-selected':''}" data-story="book" data-book="${e(b.id)}" aria-pressed="${selected}"><span class="story-book-symbol" aria-hidden="true">${b.id===DEFAULT_BOOK?'✦':'◎'}</span><span><strong>${e(b.title)}</strong><small>${e(b.author)}</small><span class="story-book-readiness">${guide?e(tr('readListen'))+' · ':''}${e(status)}</span></span></button>`;
-    }).join('')}</section>`;
+    const turn=(step,label)=>button('shelf-scroll',step<0?'‹':'›',
+      `class="story-shelf-arrow" aria-controls="story-shelf" aria-label="${e(tr(label))}" data-step="${step}" hidden`);
+    return `<section class="story-books" aria-label="${e(tr('chooseBook'))}">
+      <div class="story-shelf-heading">
+        <h2>${e(tr('library'))} <span>· ${books.length}</span></h2>
+        ${turn(-1,'previousBooks')}${turn(1,'nextBooks')}
+      </div>
+      <div class="story-shelf" id="story-shelf">${books.map(b=>{
+        const selected=b.id===m.bookId||(m.bookId===GUIDE&&b.id===DIGITAL_GUIDE);
+        const status=(b.id===DIGITAL_GUIDE?tr('readListen')+' · ':'')+bookReadiness(b);
+        const volume=b.volume?`${tr('volume')} ${b.volume}`:'';
+        const label=[b.series,volume,b.title,b.author,status].filter(Boolean).join(' · ');
+        return `<button type="button" class="story-book-choice ${selected?'is-selected':''}"
+          data-story="book" data-book="${e(b.id)}" data-volume="${e(b.volume)}"
+          aria-pressed="${selected}" aria-label="${e(label)}" title="${e(label)}">
+          ${b.series?`<span class="story-collection" lang="it">${e(b.id.startsWith('hpmor-')?'Harry Potter':b.series)}</span>`:''}
+          ${coverMark(b)}
+          <strong lang="it">${e(b.title)}</strong>
+          <small>${e(volume||b.author)}</small>
+          <span class="story-book-readiness story-visually-hidden">${e(status)}</span>
+        </button>`;
+      }).join('')}</div>
+    </section>`;
+  }
+  function updateShelf(event){
+    const shelf=root?.querySelector('.story-shelf');
+    if(!shelf)return;
+    if(event?.type==='resize')revealVolume(shelf);
+    const max=shelf.scrollWidth-shelf.clientWidth;
+    for(const arrow of root.querySelectorAll('.story-shelf-arrow')){
+      arrow.hidden=max<=1;
+      arrow.disabled=arrow.dataset.step<0?shelf.scrollLeft<=1:shelf.scrollLeft>=max-1;
+    }
+  }
+  function revealVolume(shelf){
+    const active=shelf.querySelector('.is-selected');
+    if(active)shelf.scrollLeft=active.offsetLeft+(active.offsetWidth-shelf.clientWidth)/2;
+  }
+  function positionShelf(previous){
+    const shelf=root.querySelector('.story-shelf');
+    if(!shelf)return;
+    if(previous!=null)shelf.scrollLeft=previous;
+    else revealVolume(shelf);
+    shelf.onscroll=updateShelf;
+    updateShelf();
   }
   function editionSwitch(){
-    if(m.bookId===DEFAULT_BOOK||!hasDigitalGuide())return '';
+    if(![GUIDE,DIGITAL_GUIDE].includes(m.bookId)||!hasDigitalGuide())return '';
     const id=m.bookId===GUIDE?DIGITAL_GUIDE:GUIDE;
     return `<div class="story-editions" role="group" aria-label="${e(tr('edition'))}">
       <strong>${e(tr(m.bookId===GUIDE?'paper':'digital'))}</strong>
@@ -342,8 +412,22 @@
     </div>`;
   }
   function library(){
-    const offline=offlinePanel();
-    return `<aside class="story-library story-card"><div class="story-book-cover" data-book="${e(m.bookId)}"><span class="story-cover-star" aria-hidden="true">${m.bookId!==DEFAULT_BOOK?'◎':'✦'}</span><span class="story-cover-title">${e(m.book.title)}</span><small>${e(m.book.author)}</small><span class="story-orbit" aria-hidden="true"></span></div>${offline}${m.book.chapters.length?`<h2>${e(tr('chapters'))}</h2><nav class="story-chapter-list" aria-label="${e(tr('chapters'))}">${m.book.chapters.map(c=>`<button type="button" data-story="chapter" data-number="${c.number}" class="story-chapter ${m.selected===c.number?'is-selected':''}" ${m.selected===c.number?'aria-current="page"':''}><span class="story-chapter-number">${c.number}</span><span class="story-chapter-copy"><span>${e(c.title)}</span><small>${e(tr(c.completed?'done':c.mode==='paper'?'paper':c.ready?'ready':'missing'))}</small></span>${c.completed?'✓':''}</button>`).join('')}</nav>`:''}</aside>`;
+    const b=m.book;
+    return `<aside class="story-library story-card">
+      <div class="story-book-cover" data-book="${e(b.id)}">
+        ${b.series?`<span class="story-series">${e(b.series)} · ${e(tr('volume'))} ${e(b.volume)}</span>`:''}
+        <span class="story-cover-title" lang="it">${e(b.title)}</span>
+        <small>${e(b.author)}</small>
+        <span class="story-book-readiness">${e(bookReadiness(b))}</span>
+      </div>
+      ${offlinePanel()}
+      ${b.chapters.length?`<h2>${e(tr('chapters'))}</h2>
+      <nav class="story-chapter-list" aria-label="${e(tr('chapters'))}">${b.chapters.map(c=>
+        `<button type="button" data-story="chapter" data-number="${c.number}" class="story-chapter ${m.selected===c.number?'is-selected':''}" ${m.selected===c.number?'aria-current="page"':''}>
+          <span class="story-chapter-number">${c.number}</span>
+          <span class="story-chapter-copy"><span title="${e(c.title)}">${e(c.title)}</span><small>${e(tr(c.completed?'done':c.mode==='paper'?'paper':c.ready?'ready':'missing'))}</small></span>${c.completed?'✓':''}
+        </button>`).join('')}</nav>`:''}
+    </aside>`;
   }
   function passage(text){let n=0;return text.split(/(\s+)/).map(w=>/^\s+$/.test(w)||!w?e(w):`<span class="story-word" data-word="${n++}">${e(w)}</span>`).join('');}
   function selectedRange(){
@@ -597,7 +681,7 @@
   }
   const readingRates=[.75,.85,.9,.95,1,1.05,1.1,1.2];
   function paceControl(){
-    if(m.bookId!==DIGITAL_GUIDE)return `<label class="story-check"><input type="checkbox" data-field="slow" ${m.slow?'checked':''}>${e(tr('slow'))}</label>`;
+    if(!narratedBook())return `<label class="story-check"><input type="checkbox" data-field="slow" ${m.slow?'checked':''}>${e(tr('slow'))}</label>`;
     return `<label class="story-pace">${e(tr('pace'))}<select data-field="pace">
       ${readingRates.map(rate=>`<option value="${rate}" ${m.pace===rate?'selected':''}>${rate}×</option>`).join('')}
     </select></label>`;
@@ -696,7 +780,7 @@
     </div>`;
     return `<div class="story-reader-column">
       <section class="story-card story-reader">
-        <div class="story-reader-heading"><div><p class="story-eyebrow">${e(tr('chapter'))} ${c.number}</p><h2>${e(c.title)}</h2></div>${languageSelect()}</div>
+        <div class="story-reader-heading"><div><p class="story-eyebrow">${e(tr('chapter'))} ${c.number}${originalLinks(c)}</p><h2>${e(c.title)}</h2></div>${languageSelect()}</div>
         ${inlineGuide()?'':guidePanel()}
         <div class="story-progress-label"><span>${e(pagePosition())}</span><span>${m.completedSections.length} / ${c.sections.length} ${e(tr('progress'))}</span></div>
         <progress value="${m.completedSections.length}" max="${c.sections.length}" aria-label="${e(tr('progress'))}"></progress>
@@ -715,7 +799,7 @@
         ${exercises('section')}
         ${practicePanel('practice',tr('yourTurn'),practice)}
         ${practicePanel('talk',tr('discuss'),discussion)}
-        ${m.bookId===DIGITAL_GUIDE?practicePanel('notes',tr('notes'),notesPanel()):''}
+        ${narratedBook()?practicePanel('notes',tr('notes'),notesPanel()):''}
         <div class="story-section-navigation">${button('complete-section',tr(completed?'sectionDone':'completeSection'),`class="story-primary" ${completed?'disabled':''}`)}</div>
       </section>
       ${last||all?`<section class="story-card story-chapter-finish story-exercises">
@@ -824,9 +908,11 @@
     const active=document.activeElement,field=root.contains(active)&&active.matches('input,textarea,select')?active:null;
     const selector=field?(field.dataset.draft?`[data-draft="${CSS.escape(field.dataset.draft)}"]`:field.dataset.field?`[data-field="${CSS.escape(field.dataset.field)}"]`:field.id?`#${CSS.escape(field.id)}`:null):null;
     const selection=field&&typeof field.selectionStart==='number'?[field.selectionStart,field.selectionEnd,field.selectionDirection]:null,scroll=field?.scrollTop;
+    const shelfLeft=root.querySelector('.story-shelf')?.scrollLeft;
     const chapterList=root.querySelector('.story-chapter-list'),chapterScroll=chapterList?{left:chapterList.scrollLeft,top:chapterList.scrollTop}:null;
     root.innerHTML=`<div class="story-root" data-verbatim><header class="story-header"><div><p class="story-eyebrow">LEGGIAMO INSIEME</p><h1>${e(tr('title'))}</h1><p>${e(tr('intro'))}</p></div>${button('import-toggle',tr('import'),m.book?'class="story-text-button"':'class="story-text-button" disabled')}</header>${m.error?`<div class="story-error" role="alert">${e(m.error)}${!m.book?button('retry',tr('retry')):''}</div>`:''}${m.saveError?`<div class="story-error">${e(tr('saveError'))}${button('save',tr('save'))}</div>`:''}${bookChooser()}${editionSwitch()}${m.importOpen?importer():''}${m.loading?`<div class="story-card story-empty" role="status">${e(tr('loading'))}</div>`:m.book?`<div class="story-layout">${library()}${reader()}</div>`:''}${floatingControls()}</div>`;
     const replacement=selector&&root.querySelector(selector);if(replacement){replacement.focus({preventScroll:true});if(selection)replacement.setSelectionRange(...selection);replacement.scrollTop=scroll;}
+    positionShelf(shelfLeft);
     const list=root.querySelector('.story-chapter-list');if(list&&chapterScroll){list.scrollLeft=chapterScroll.left;list.scrollTop=chapterScroll.top;}
     markSelection();if(nativeSelection&&!field&&m.selection?.key===nativeSelection.key){const range=rangeForSelection();if(range){const selection=window.getSelection();selection.removeAllRanges();selection.addRange(range);}}
     wordIndex=-1;highlight();updateFloating();updateSpeechButtons();
@@ -851,7 +937,7 @@
   }
   function stopAudio(){
     speechTicket++;teacherTicket++;cancelAnimationFrame(frame);
-    if(player){player.onplay=player.onpause=player.onended=player.onerror=null;player.pause();player.removeAttribute('src');player.load();player=null;}
+    if(player){player.onplay=player.onplaying=player.onpause=player.onended=player.onerror=null;player.pause();player.removeAttribute('src');player.load();player=null;}
     timings=[];wordIndex=-1;followY=null;
     if(m){m.atEnd=false;m.speechLoading=false;m.seekWord=null;m.resumeWord=null;m.audioMessage='';m.timing='';m.narration='';}
   }
@@ -941,6 +1027,16 @@
       p.preservesPitch=true;
       p.playbackRate=m.baseRate*m.pace;
       p.onplay=p.onpause=()=>{if(live(token)&&player===p)updateNarration();};
+      p.onplaying=()=>{
+        p.onplaying=null;
+        if(!live(token)||player!==p||!m.book.series||!hasNextPage()||r.narration==='imported')return;
+        // Ask the computer to prepare just the next page. No audio is sent
+        // to the phone until the learner actually turns the page.
+        if(m.voice==='auto'&&m.offline?.ready)return;
+        const next=c.sections[m.active+1];
+        void request('/api/story/speech',{book_id:m.bookId,chapter:c.number,section_id:next.id,
+          voice:m.voice,slow:m.slow}).catch(()=>{}); // Normal play can retry and show errors.
+      };
       p.onended=()=>{
         if(live(token)&&player===p&&p.ended&&narrationTicket===teacherTicket)finishPage();
       };
@@ -990,8 +1086,8 @@
       m.importDraft=importDraftFor(bookKey());
       m.continuous=stored('continuous.'+bookKey(),'0')==='1';
       const pace=Number(stored('pace.'+bookKey(),'1'));
-      m.pace=m.bookId===DIGITAL_GUIDE&&readingRates.includes(pace)?pace:1;
-      if(m.bookId===DIGITAL_GUIDE){
+      m.pace=narratedBook()&&readingRates.includes(pace)?pace:1;
+      if(narratedBook()){
         const voice=stored('voice.'+bookKey(),'auto');
         if(['teacher','giorgio'].includes(voice))m.voice=voice;
       }
@@ -1017,7 +1113,7 @@
       lastBook.set(profile,choice);remember('book.'+profile,choice);await render();
     }
     // The shelf can fill the whole phone screen, even for an open book.
-    if(m?.bookId===id&&m.chapter&&id===DIGITAL_GUIDE)scrollToPage('instant');
+    if(m?.bookId===id&&m.chapter&&m.chapter.mode!=='paper')scrollToPage('instant');
   }
   async function help(action,options={}){
     const c=m?.chapter,s=section();if(!c||!s||m.navigating)return;
@@ -1045,7 +1141,7 @@
         quote.translations||={};
         quote.translations[language]=m.results[k];
       }
-      if(c.mode==='paper'||m.bookId===DIGITAL_GUIDE){
+      if(c.mode==='paper'||narratedBook()){
         const when=new Date().toISOString(),question=options.text||options.transcript||r.heard||'';
         const content=[options.selectedText,question].filter(Boolean).join('\n\n')||action;
         c.history||=[];
@@ -1197,6 +1293,11 @@
     if(action==='guide-write')return focusQuestion();
     if(action==='guide-answer'){const q=guideQuestion();if(q)return record('answer',q.id);return;}
     if(action==='lesson-play')return speakLessonPart(b.dataset.lessonPart);
+    if(action==='shelf-scroll'){
+      const shelf=root.querySelector('.story-shelf');
+      shelf.scrollBy({left:+b.dataset.step*shelf.clientWidth*.85,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
+      return;
+    }
     if(action==='book')return selectBook(b.dataset.book);
     if(action==='chapter'){
       if(!await saveBeforeLeaving())return;
@@ -1238,7 +1339,7 @@
     if(f.dataset.storyForm==='answer'){const id=f.dataset.question,saved=m.answers[id],text=(m.drafts['answer:'+id]??(typeof saved==='string'?saved:saved?.answer)??'').trim();if(!text)throw Error(tr('noAnswer'));return help('answer',{questionId:id,text,key:'answer:'+id});}
     if(f.dataset.storyForm==='discuss'){const k='discuss:'+section().id,text=(m.drafts[k]||'').trim();if(!text)throw Error(tr('noAnswer'));return help('discuss',{text,key:k});}
   }
-  function input(event){const x=event.target;if(x.dataset.draft){m.drafts[x.dataset.draft]=x.value;if(x.dataset.draft==='notes')m.notes=x.value;if((m.chapter?.mode==='paper'||m.bookId===DIGITAL_GUIDE)&&(x.dataset.draft==='notes'||x.dataset.draft.startsWith('answer:'))){m.savedMessage=tr('unsavedNotes');const status=root.querySelector('[data-notes-status]');if(status)status.textContent=m.savedMessage;}return;}const d=m.importDraft;const fields={'import-text':'text','source-title':'title','source-url':'url','source-rights':'rights','import-number':'number'};if(fields[x.dataset.field]){d[fields[x.dataset.field]]=x.value;if(x.dataset.field==='import-text')d.format='text';}}
+  function input(event){const x=event.target;if(x.dataset.draft){m.drafts[x.dataset.draft]=x.value;if(x.dataset.draft==='notes')m.notes=x.value;if((m.chapter?.mode==='paper'||narratedBook())&&(x.dataset.draft==='notes'||x.dataset.draft.startsWith('answer:'))){m.savedMessage=tr('unsavedNotes');const status=root.querySelector('[data-notes-status]');if(status)status.textContent=m.savedMessage;}return;}const d=m.importDraft;const fields={'import-text':'text','source-title':'title','source-url':'url','source-rights':'rights','import-number':'number'};if(fields[x.dataset.field]){d[fields[x.dataset.field]]=x.value;if(x.dataset.field==='import-text')d.format='text';}}
   async function change(event){
     const x=event.target,f=x.dataset.field;
     if(f==='transcript-language'){
@@ -1257,7 +1358,7 @@
       return;
     }
     if(f==='voice'||f==='slow'){
-      const switching=f==='voice'&&m.bookId===DIGITAL_GUIDE;
+      const switching=f==='voice'&&narratedBook();
       const resume=switching&&player&&!player.paused,atEnd=m.atEnd;
       // Voices have different timelines. During a pause between speakers,
       // pick up at the next spoken word instead of replaying the page.
@@ -1276,7 +1377,7 @@
     if((f==='audio-file'||f==='timing-file')&&section()){m.audioFiles[section().id]||={};m.audioFiles[section().id][f==='audio-file'?'audio':'timing']=x.files[0];}
   }
   function guard(handler){return event=>{const token=generation;if(!live(token))return;if(event.type==='click'&&event.target.closest('[data-story]')||event.type==='submit'&&event.target.closest('[data-story-form]')){event.preventDefault();event.stopPropagation();}try{Promise.resolve(handler(event)).catch(error=>{if(live(token)){m.error=error.message||tr('error');draw();}});}catch(error){if(live(token)){m.error=error.message;draw();}}};}
-  function stop(){dockObserver?.disconnect();dockObserver=null;window.removeEventListener('teacher-audio-state',teacherAudioChanged);closeNotebook();clearSelection();cancelAnimationFrame(selectionFrame);document.removeEventListener('scroll',scheduleSelectionPosition,true);document.removeEventListener('pointerdown',selectionPointerDown,true);document.removeEventListener('pointermove',selectionPointerMove,true);document.removeEventListener('pointerup',selectionPointerUp,true);document.removeEventListener('pointercancel',selectionPointerCancel,true);window.removeEventListener('resize',scheduleSelectionPosition);window.visualViewport?.removeEventListener('resize',scheduleSelectionPosition);window.visualViewport?.removeEventListener('scroll',scheduleSelectionPosition);if(selectionListener)document.removeEventListener('selectionchange',selectionListener);document.removeEventListener('keydown',dismissOnEscape);root?.removeEventListener('toggle',rememberPanel,true);selectionListener=null;if(m)audioPlayer.stop();clearTimeout(offlineTimer);generation++;chapterTicket++;stopAudio();cancelRecording();if(root&&handlers)for(const [name,fn]of Object.entries(handlers))root.removeEventListener(name,fn);root=null;m=null;handlers=null;}
+  function stop(){dockObserver?.disconnect();dockObserver=null;window.removeEventListener('teacher-audio-state',teacherAudioChanged);window.removeEventListener('resize',updateShelf);closeNotebook();clearSelection();cancelAnimationFrame(selectionFrame);document.removeEventListener('scroll',scheduleSelectionPosition,true);document.removeEventListener('pointerdown',selectionPointerDown,true);document.removeEventListener('pointermove',selectionPointerMove,true);document.removeEventListener('pointerup',selectionPointerUp,true);document.removeEventListener('pointercancel',selectionPointerCancel,true);window.removeEventListener('resize',scheduleSelectionPosition);window.visualViewport?.removeEventListener('resize',scheduleSelectionPosition);window.visualViewport?.removeEventListener('scroll',scheduleSelectionPosition);if(selectionListener)document.removeEventListener('selectionchange',selectionListener);document.removeEventListener('keydown',dismissOnEscape);root?.removeEventListener('toggle',rememberPanel,true);selectionListener=null;if(m)audioPlayer.stop();clearTimeout(offlineTimer);generation++;chapterTicket++;stopAudio();cancelRecording();if(root&&handlers)for(const [name,fn]of Object.entries(handlers))root.removeEventListener(name,fn);root=null;m=null;handlers=null;}
   function importDraftFor(draftKey){
     let importDraft=importDrafts.get(draftKey);
     if(!importDraft){importDraft={text:'',target:'book',number:1,title:'',url:'',rights:'',replace:false,format:'text'};importDrafts.set(draftKey,importDraft);}
@@ -1285,7 +1386,7 @@
   async function render(){
     stop();root=document.getElementById('app');profile=state.profileId;
     m={selection:null,guide:null,atEnd:false,exercise:null,expanded:new Set(),continuous:false,navigating:false,dockOpen:false,lastTeacherContext:null,bookId:null,books:[],book:null,chapter:null,selected:null,loading:true,chapterLoading:false,active:0,answers:{},drafts:{},notes:'',savedMessage:'',completedSections:[],completed:false,results:{},busy:new Set(),error:'',saveError:false,support:state.data.settings.base,slow:false,voice:'auto',recording:'',speechLoading:false,seekWord:null,audioMessage:'',timing:'',audioFiles:{},importOpen:false,importDraft:null};
-    window.addEventListener('teacher-audio-state',teacherAudioChanged);selectionListener=selectionChanged;document.addEventListener('selectionchange',selectionListener);document.addEventListener('keydown',dismissOnEscape);root.addEventListener('toggle',rememberPanel,true);document.addEventListener('scroll',scheduleSelectionPosition,true);document.addEventListener('pointerdown',selectionPointerDown,true);document.addEventListener('pointermove',selectionPointerMove,true);document.addEventListener('pointerup',selectionPointerUp,true);document.addEventListener('pointercancel',selectionPointerCancel,true);window.addEventListener('resize',scheduleSelectionPosition);window.visualViewport?.addEventListener('resize',scheduleSelectionPosition);window.visualViewport?.addEventListener('scroll',scheduleSelectionPosition);
+    window.addEventListener('teacher-audio-state',teacherAudioChanged);window.addEventListener('resize',updateShelf);selectionListener=selectionChanged;document.addEventListener('selectionchange',selectionListener);document.addEventListener('keydown',dismissOnEscape);root.addEventListener('toggle',rememberPanel,true);document.addEventListener('scroll',scheduleSelectionPosition,true);document.addEventListener('pointerdown',selectionPointerDown,true);document.addEventListener('pointermove',selectionPointerMove,true);document.addEventListener('pointerup',selectionPointerUp,true);document.addEventListener('pointercancel',selectionPointerCancel,true);window.addEventListener('resize',scheduleSelectionPosition);window.visualViewport?.addEventListener('resize',scheduleSelectionPosition);window.visualViewport?.addEventListener('scroll',scheduleSelectionPosition);
     handlers={click:guard(click),submit:guard(submit),input:guard(input),change:guard(change),pointerdown:guard(selectionPointer),focusin:guard(scheduleSelectionPosition),focusout:guard(scheduleSelectionPosition)};for(const[name,fn]of Object.entries(handlers))root.addEventListener(name,fn);await loadLibrary();
   }
   function pause(){pauseNarration();cancelRecording();if(m){m.guide=null;stopTeacher();draw();}}

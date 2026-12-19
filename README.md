@@ -31,6 +31,8 @@ and model storage and can coexist with the original native Linux installation.
 
 ## What you can do
 
+![Story Time shelf with the two original books and six optional Italian volumes](docs/story-shelf.png)
+
 - Speak or type through guided Italian lessons with feedback and saved recaps.
 - Switch between two Italian teacher voices without losing your conversation.
 - Discuss books, films and everyday ideas in the coffee room.
@@ -39,6 +41,8 @@ and model storage and can coexist with the original native Linux installation.
   or [prepare your own PDF](docs/USER_GUIDE.md#digital-hitchhiker-edition) for
   offline reading with Nicola or Giorgio. Set the pace, listen through a chapter
   or pause for one question at a time.
+- [Add the six Italian volumes of Harry Potter e i metodi della razionalità](docs/USER_GUIDE.md#six-volume-italian-hpmor-edition)
+  from the translator’s site. Swipe the library shelf and tap a cover to read.
 - Tap **FR** or **EN** beside a page, selection, question or transcript to
   translate it and hear it in that language.
 - Choose French or English help and keep independent progress for each learner.

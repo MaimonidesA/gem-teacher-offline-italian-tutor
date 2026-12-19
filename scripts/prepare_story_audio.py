@@ -14,11 +14,11 @@ from pathlib import Path
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from teacher import config
+from teacher import config, hpmor
 from teacher.profiles import Profiles
 from teacher.speech import Speech
 from teacher.store import Store
-from teacher.story import BOOK_ID, BOOKS, DIGITAL_GUIDE, StoryLibrary
+from teacher.story import BOOK_ID, BOOKS, NARRATED_BOOKS, StoryLibrary
 from teacher.story_audio import StoryAudio, narration_settings
 
 _speech = None
@@ -108,31 +108,42 @@ def write_report(report):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--book', choices=BOOKS, default=BOOK_ID, help='Book to prepare (default: little-prince)')
+    parser.add_argument('--book', choices=(*BOOKS, 'hpmor'), default=BOOK_ID,
+                        help='One book ID, or hpmor for all six volumes (default: little-prince)')
     parser.add_argument('--voice', choices=('auto', 'nicola', 'giorgio'), default='auto',
-                        help='Prepare a specific installed Guida narrator without changing the selected teacher')
+                        help='Prepare a specific installed story narrator without changing the selected teacher')
     selection = parser.add_mutually_exclusive_group()
     selection.add_argument('--all-profiles', action='store_true', help='Prepare each existing learner’s edition and selected teacher')
     selection.add_argument('--profile', action='append', help='Profile ID; repeat for several learners (default: default)')
     parser.add_argument('--workers', type=int, choices=range(1, 5), default=2, help='Local CPU preparation processes (default: 2)')
     parser.add_argument('--verify-only', action='store_true', help='Check stored narration/timings without synthesizing audio')
     args = parser.parse_args()
-    if args.voice != 'auto' and args.book != DIGITAL_GUIDE:
-        parser.error('Choose the digital Guida book for a named narrator.')
+    books = tuple(hpmor.VOLUMES) if args.book == 'hpmor' else (args.book,)
+    if args.voice != 'auto' and args.book not in (*NARRATED_BOOKS, 'hpmor'):
+        parser.error('Choose a digital Guida or HPMOR volume for a named narrator.')
     profiles = Profiles(Store())
     ids = [p['id'] for p in profiles.list()] if args.all_profiles else args.profile or ['default']
-    if args.verify_only:
-        status = readiness(profiles, ids, args.book, args.voice)
+    if args.book == 'hpmor':
+        installed = {b['id'] for b in StoryLibrary(profiles.resolve(ids[0])[1]).catalog()['books']}
+        if not set(books) <= installed:
+            parser.error('Install all six volumes first with scripts/install_hpmor.py.')
+    results = [prepare_book(profiles, ids, book, args.voice, args.verify_only, args.workers) for book in books]
+    return max(results)
+
+
+def prepare_book(profiles, ids, book, voice, verify_only, workers):
+    if verify_only:
+        status = readiness(profiles, ids, book, voice)
         print(json.dumps(status, ensure_ascii=False, indent=2))
         return 0 if all(value['ready'] for value in status.values()) else 1
-    jobs = jobs_for(profiles, ids, args.book, args.voice)
+    jobs = jobs_for(profiles, ids, book, voice)
     if not jobs:
         raise ValueError('No digital reading sections are available. Paper-book lessons use your physical copy.')
-    report = {'book': args.book, 'voice': args.voice, 'started': datetime.now(timezone.utc).isoformat(),
+    report = {'book': book, 'voice': voice, 'started': datetime.now(timezone.utc).isoformat(),
               'expected': len(jobs), 'recordings': {}, 'errors': {}, 'complete': False}
     write_report(report)
     print(f'Preparing {len(jobs)} recordings for {len(ids)} profile(s), using local CPU models. Slow playback shares these recordings.', flush=True)
-    with ProcessPoolExecutor(max_workers=min(args.workers, len(jobs))) as pool:
+    with ProcessPoolExecutor(max_workers=min(workers, len(jobs))) as pool:
         pending = {pool.submit(prepare_section, job): key for key, job in jobs.items()}
         for future in as_completed(pending):
             key = pending[future]
@@ -144,14 +155,17 @@ def main():
             except Exception as exc:
                 report['errors'][key] = str(exc)
                 print(f'Failed {key}: {exc}', file=sys.stderr, flush=True)
-            write_report(report)
-    report['profiles'] = readiness(profiles, ids, args.book, args.voice)
+            # WAVs and timings are saved immediately. Avoid rewriting an
+            # increasingly large manifest for each of thousands of pages.
+            if (len(report['recordings']) + len(report['errors'])) % 25 == 0:
+                write_report(report)
+    report['profiles'] = readiness(profiles, ids, book, voice)
     report['complete'] = not report['errors'] and all(s['ready'] for s in report['profiles'].values())
     report['finished'] = datetime.now(timezone.utc).isoformat()
     write_report(report)
     print(json.dumps({'complete': report['complete'], 'profiles': report['profiles'],
                       'bytes': sum(x['bytes'] for x in report['recordings'].values()),
-                      'report': str(report_path(args.book, args.voice))}, indent=2), flush=True)
+                      'report': str(report_path(book, voice))}, indent=2), flush=True)
     return 0 if report['complete'] else 1
 
 

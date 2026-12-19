@@ -1,4 +1,5 @@
 import base64
+import hashlib
 import io
 import json
 from pathlib import Path
@@ -9,7 +10,7 @@ import urllib.error
 import urllib.request
 import wave
 from unittest.mock import patch
-from teacher import config, engine
+from teacher import config, engine, hpmor
 from teacher.server import AppServer, TURN_LOCK
 from teacher.store import Store
 
@@ -35,6 +36,23 @@ class StoryHTTPTests(unittest.TestCase):
             headers={'Content-Type': 'application/json', 'X-Parliamo-Profile': profile, **(headers or {})})
         with self.opener.open(req) as response:
             return json.load(response)
+
+    def test_local_omnibus_links_only_serve_exact_verified_files(self):
+        folder = config.DATA / 'story/downloads/hpmor'
+        folder.mkdir(parents=True)
+        for ext, mime in [('pdf', 'application/pdf'), ('epub', 'application/epub+zip')]:
+            content = b'A test document'
+            path = folder / ('italiano.' + ext)
+            path.write_bytes(content)
+            url = self.url + '/story/hpmor.' + ext
+            with patch.dict(hpmor.FILES, {ext: ('id', len(content), hashlib.sha256(content).hexdigest())}):
+                with self.opener.open(url) as response:
+                    self.assertEqual(response.headers['Content-Type'], mime)
+                    self.assertEqual(response.read(), content)
+                path.write_bytes(b'X' * len(content))
+                with self.assertRaises(urllib.error.HTTPError) as error:
+                    self.opener.open(url)
+                self.assertEqual(error.exception.code, 404)
 
     def test_teacher_speech_removes_formatting_and_keeps_requested_voice(self):
         output = config.DATA / ('a' * 64 + '.wav')

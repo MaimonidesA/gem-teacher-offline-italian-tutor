@@ -43,8 +43,9 @@ function wav(seconds){const b=Buffer.alloc(44+32000*seconds);b.write('RIFF');b.w
  fs.writeFileSync(path.join(temp,'story','audio',path.basename(guideAudio)),wav(2));
  await page.route('**/api/story/speech',route=>{
    const request=route.request().postDataJSON();narrationCalls.push(request);
-   const guide=request.book_id===digital;
-   const [first,second]=request.section_id==='c1-s1'?['Ada','aspetta']:['Poi','Ada'];
+   const series=request.book_id.startsWith('hpmor-');
+   const guide=request.book_id===digital||series;
+   const [first,second]=series?['Il','volume']:request.section_id==='c1-s1'?['Ada','aspetta']:['Poi','Ada'];
    const words=guide?[{text:first,index:0,start:0,end:.5},{text:second,index:1,start:.5,end:2}]:[{text:'Quando',index:0,start:0,end:60}];
    const voice=request.voice==='giorgio'?'giorgio':'nicola';
    return route.fulfill({json:{url:guide?guideAudio:narrator,narration:guide?voice:'imported',timing:'aligned',duration:guide?2:60,words}});
@@ -129,11 +130,11 @@ function wav(seconds){const b=Buffer.alloc(44+32000*seconds);b.write('RIFF');b.w
  const chapters=Array.from({length:35},(_,i)=>({number:i+1,text:i===0?pages.join('\n\n'):`Capitolo ${i+1}. Ada scrive una cartolina.`}));
  fs.mkdirSync(editions,{recursive:true});
  fs.writeFileSync(editionFile,JSON.stringify({book_id:digital,language:'it',chapters}));
- const reloadReader=async()=>{
+ const reloadReader=async(count=2)=>{
    await page.reload();await page.waitForFunction(()=>state.data);
    await page.locator('.sidebar [data-view="story"]').click();
    await page.locator('.story-reader').waitFor();
-   assert.equal(await page.locator('.story-books [data-story="book"]').count(),2,'One library entry per book');
+   assert.equal(await page.locator('.story-books [data-story="book"]').count(),count,'One library entry per book');
  };
  const digitalCard=page.locator(`.story-books [data-book="${digital}"]`);
  const textInView=()=>page.waitForFunction(()=>{
@@ -293,6 +294,60 @@ function wav(seconds){const b=Buffer.alloc(44+32000*seconds);b.write('RIFF');b.w
  assert.equal(afterContinuous.section_id,'c1-s2');
  assert.deepEqual(afterContinuous.completed_sections,[],'Listening alone must not award completion');
  assert(!afterContinuous.completed);
+ // Exercise all six bindings without requiring a downloaded novel or any voices.
+ for(const [index,count] of [21,16,27,21,14,23].entries()){
+   const book='hpmor-'+(index+1);
+   const chapters=Array.from({length:count},(_,i)=>{
+     const sentence=`Il volume ${index+1} contiene il capitolo ${i+1}. Ada prende appunti.`;
+     return {number:i+1,text:i===0?[sentence.repeat(11),sentence.repeat(12)].join('\n\n'):sentence};
+   });
+   fs.writeFileSync(path.join(editions,book+'.json'),JSON.stringify({book_id:book,language:'it',chapters}));
+ }
+ await reloadReader(8);
+ const shelf=page.locator('.story-shelf');
+ await shelf.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
+ const bounds=await shelf.boundingBox(),start=await shelf.evaluate(el=>el.scrollLeft);
+ const touch=await page.context().newCDPSession(page);
+ // Native horizontal touch scrolling must stay inside the shelf.
+ for(const fraction of [.86,.68,.44,.17,0]){
+   const type=fraction===.86?'touchStart':fraction?'touchMove':'touchEnd';
+   await touch.send('Input.dispatchTouchEvent',{type,touchPoints:fraction?[{x:bounds.x+bounds.width*fraction,y:bounds.y+bounds.height/2}]:[]});
+ }
+ await page.waitForFunction(left=>document.querySelector('.story-shelf').scrollLeft>left+40,start);
+ await touch.detach();
+ await page.emulateMedia({reducedMotion:'reduce'});
+ await shelf.evaluate(el=>el.scrollLeft=el.scrollWidth);
+ await page.waitForFunction(()=>document.querySelector('.story-shelf-arrow[data-step="1"]').disabled);
+ const end=await shelf.evaluate(el=>el.scrollLeft);
+ await page.locator('[data-story="shelf-scroll"][data-step="-1"]').tap();
+ await page.waitForFunction(left=>document.querySelector('.story-shelf').scrollLeft<left-40,end);
+ await page.locator('[data-story="shelf-scroll"][data-step="1"]').tap();
+ await page.waitForFunction(left=>document.querySelector('.story-shelf').scrollLeft>=left-1,end);
+ const last=page.locator('.story-books [data-book="hpmor-6"]');
+ await last.tap();await page.locator('.story-book-cover[data-book="hpmor-6"]').waitFor();
+ await textInView();
+ assert.match(await page.locator('.story-passage').textContent(),/volume 6 contiene il capitolo 1/);
+ assert.equal(await page.locator('.story-editions').count(),0);
+ assert.equal(await last.getAttribute('aria-pressed'),'true');
+ assert.match(await page.locator('.story-reader-heading').innerText(),/PDF [^\d]+100/i);
+ assert.equal(await page.locator('.story-question:visible').count(),0);
+ const seriesStart=narrationCalls.length;
+ await play.tap();
+ await page.waitForFunction(()=>document.querySelector('.story-word.is-current'));
+ await play.tap();
+ assert.deepEqual(narrationCalls.slice(seriesStart).map(a=>[a.book_id,a.section_id]),
+   [['hpmor-6','c1-s1'],['hpmor-6','c1-s2']],'Prepare exactly one page ahead in the selected volume');
+ assert.equal(await page.locator('.story-passage').getAttribute('data-section-id'),'c1-s1');
+ const volumeProgress=await page.evaluate(async()=>(await api('/api/story/chapter?book_id=hpmor-6&number=1')).progress);
+ assert.equal(volumeProgress.section_id,'c1-s1');
+ assert.deepEqual(volumeProgress.completed_sections,[]);
+ const box=await last.boundingBox();
+ assert(box.x>=0&&box.x+box.width<=390,'The selected binding must stay within the phone shelf');
+ await checkLayout('hpmor-6');
+ await page.setViewportSize({width:1280,height:900});
+ assert(await shelf.evaluate(el=>el.scrollWidth===el.clientWidth),'All eight bindings should fit a wide desktop');
+ await page.setViewportSize({width:390,height:844});
+ await page.waitForFunction(()=>document.querySelector('.story-book-choice.is-selected').getBoundingClientRect().right<=innerWidth);
  // Phone setup handles native and portable metadata without a pinned HTTPS port.
  for(const portable of [false,true]){await page.route('**/api/network',route=>route.fulfill({json:{enabled:false,portable,urls:[]}}));await page.goto(base+'/phone.html');await page.waitForFunction(()=>!document.querySelector('#phone-addresses').textContent.includes('Finding'));const text=await page.locator('#phone-addresses').textContent();assert(text.includes(portable?'portable launcher':'start_teacher.sh --lan'));await page.unroute('**/api/network');}
  await page.route('**/api/network',route=>route.fulfill({json:{enabled:true,portable:true,stable_url:base,urls:[base]}}));await page.reload();await page.locator('#phone-addresses a').waitFor();assert.equal(await page.locator('#phone-addresses a').count(),1);assert.equal(await page.locator('#phone-addresses a').getAttribute('href'),base);assert.equal(await page.locator('body').textContent().then(x=>x.includes('.local:9443')),false);

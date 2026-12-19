@@ -7,12 +7,13 @@ import re
 import threading
 import unicodedata
 from datetime import datetime, timezone
-from . import config, engine
+from . import config, engine, hpmor
 from .story_curriculum import LANGUAGE_PRODUCTION, apply_language_curriculum
 from .spoken_text import speech_instructions, speech_text, spoken_response, validate_speech_segments
 
 BOOK_ID = 'little-prince'
 DIGITAL_GUIDE = 'hitchhikers-guide-digital'
+NARRATED_BOOKS = (DIGITAL_GUIDE, *hpmor.VOLUMES)
 # Reuse the same local model for listening and answering. Changing the context
 # size between these passes can reload several GB twice per spoken question.
 STORY_CONTEXT = 8192
@@ -23,6 +24,7 @@ BOOKS = {
                         'language': 'it', 'chapter_count': None},
     DIGITAL_GUIDE: {'title': 'Guida galattica per gli autostoppisti', 'author': 'Douglas Adams',
                     'language': 'it', 'chapter_count': 35},
+    **hpmor.VOLUMES,
 }
 MAX_CHAPTERS = 1000
 LOCK = threading.RLock()
@@ -124,7 +126,11 @@ def split_sections(text, chapter):
             boundaries = [m.end() for m in re.finditer(r'[.!?…][»”’\x22\x27]?\s+', paragraph[:900])]
             cut = boundaries[-1] if boundaries else paragraph.rfind(' ', 0, 900)
             if cut < 300:
-                cut = 900
+                # An early full stop followed by a long sentence must not
+                # split a spoken word between two pages.
+                cut = paragraph.rfind(' ', 0, 901)
+                if cut < 1:
+                    cut = 900
             chunks.append(paragraph[:cut].strip())
             paragraph = paragraph[cut:].strip()
         combined = pending + '\n\n' + paragraph if pending else paragraph
@@ -390,13 +396,21 @@ def paper_seed_file(path, modified):
     return result
 
 
-@functools.lru_cache(maxsize=2)
-def digital_guide_file(path, modified, paper_path, paper_modified):
-    """Share the local edition across profiles while keeping each notebook separate."""
+@functools.lru_cache(maxsize=len(NARRATED_BOOKS) + 1)
+def digital_edition_file(book, path, modified, paper_path=None, paper_modified=None):
+    """Share each validated local volume across profiles, never its learner records."""
     document = json.loads(path.read_text(encoding='utf-8'))
-    if not isinstance(document, dict) or document.get('book_id') != DIGITAL_GUIDE or document.get('language') != 'it':
-        raise ValueError('Invalid digital guide edition.')
-    chapters = prepare_chapters(document.get('chapters'), clean_source(document.get('source')), DIGITAL_GUIDE)
+    if not isinstance(document, dict) or document.get('book_id') != book or document.get('language') != 'it':
+        raise ValueError('Invalid digital edition.')
+    chapters = prepare_chapters(document.get('chapters'), clean_source(document.get('source')), book)
+    count = BOOKS[book]['chapter_count']
+    if sorted(chapters) != list(range(1, count + 1)):
+        raise ValueError(f'The digital edition must contain chapters 1–{count}.')
+    if book in hpmor.VOLUMES:
+        for n, chapter in chapters.items():
+            hpmor.add_exercises(chapter, BOOKS[book]['first_chapter'] + n - 1)
+        apply_section_questions(chapters, document.get('questions', {}))
+        return chapters
     lessons = paper_seed_file(paper_path, paper_modified)
     if chapters.keys() != lessons.keys():
         raise ValueError('The digital guide must contain chapters 1–35.')
@@ -428,13 +442,17 @@ class StoryLibrary:
             ''')
 
     def seed(self, book=BOOK_ID):
-        if book_id(book) in ('hitchhikers-guide', DIGITAL_GUIDE):
+        book_id(book)
+        if book in NARRATED_BOOKS:
+            edition = config.DATA / 'story/editions' / (book + '.json')
+            if not edition.is_file():
+                return {}
+            if book in hpmor.VOLUMES:
+                return digital_edition_file(book, edition, edition.stat().st_mtime_ns)
+        if book in ('hitchhikers-guide', DIGITAL_GUIDE):
             path = config.ROOT / 'resources/story/hitchhikers-guide-paper.json'
             if book == DIGITAL_GUIDE:
-                edition = config.DATA / 'story/editions' / (DIGITAL_GUIDE + '.json')
-                if not edition.is_file():
-                    return {}
-                return digital_guide_file(edition, edition.stat().st_mtime_ns, path, path.stat().st_mtime_ns)
+                return digital_edition_file(book, edition, edition.stat().st_mtime_ns, path, path.stat().st_mtime_ns)
             return paper_seed_file(path, path.stat().st_mtime_ns) if path.is_file() else {}
         path = config.ROOT / 'resources/story/little-prince.json'
         questions = path.with_name('little-prince-questions.json')
@@ -448,13 +466,13 @@ class StoryLibrary:
                 try:
                     chapters = dict(self.seed(book))
                 except (OSError, ValueError):
-                    if book != DIGITAL_GUIDE:
+                    if book not in NARRATED_BOOKS:
                         raise
                     # A damaged optional file must not lock learners out of the other books.
                     chapters = {}
                 for row in db.execute('SELECT * FROM story_chapters WHERE book=?', (book,)):
                     chapters[row['chapter']] = json.loads(row['content'])
-                if book == DIGITAL_GUIDE and not chapters:
+                if book in NARRATED_BOOKS and not chapters:
                     continue
                 progress = {r['chapter']: json.loads(r['content']) for r in db.execute('SELECT * FROM story_progress WHERE book=?', (book,))}
                 count = metadata['chapter_count'] or max(chapters, default=0)
@@ -489,6 +507,11 @@ class StoryLibrary:
         if saved:
             progress.update(json.loads(saved['content']))
         questions = content.get('questions') or (chapter_questions(book, n) if sections else [])
+        if book in hpmor.VOLUMES and content.get('original_number'):
+            if hpmor.original_path('pdf').is_file():
+                content = {**content, 'pdf_page': hpmor.PDF_PAGES[content['original_number'] - 1]}
+            if hpmor.original_path('epub').is_file():
+                content = {**content, 'has_epub': True}
         if content.get('mode') == 'paper':
             questions = [{**question, 'id': f'c{n}-reflection-q{i}'} for i, question in enumerate(questions, 1)]
         return apply_language_curriculum({**content, 'mode': content.get('mode', 'reading'), 'book_id': book,
@@ -575,7 +598,9 @@ class StoryLibrary:
                 else:
                     clean[key] = string(value, 'Answer', 4000, empty=True)
             answers = {**previous['answers'], **clean}
-            if len(encoded(answers)) > 200000:
+            # Some chapters have 190 pages and over 500 answer/feedback pairs.
+            answer_limit = 1_000_000 if chapter['book_id'] in hpmor.VOLUMES else 200_000
+            if len(encoded(answers)) > answer_limit:
                 raise ValueError('Answers too large.')
             notes = string(data.get('notes', previous['notes']), 'Notebook notes', 12000, empty=True)
             result = {'section_id': sid, 'completed_sections': [s for s in ids if s in complete], 'completed': completed,
@@ -702,7 +727,7 @@ class StoryLibrary:
             'discuss': 'Respond to the learner idea, then ask one approachable Italian follow-up question about this passage. If there is no comment, begin the discussion.',
             'read': 'At this reading breakpoint, compare the learner reading with the passage. Respond as a teacher with feedback, NOT a translation of the recording. If the learner read a different sentence, say that the words differ and suggest the first sentence to practise. Give up to two useful corrections and a short Italian phrase to try again. A learner may read only the beginning of a section; do not treat unread trailing text as mistakes.',
         }
-        if chapter['book_id'] in (BOOK_ID, DIGITAL_GUIDE) and not paper:
+        if chapter['book_id'] in (BOOK_ID, *NARRATED_BOOKS) and not paper:
             instructions['answer'] = ('Give feedback directly to the learner on THEIR ANSWER. First say whether the answer fits '
                 'the question; if it does, clearly confirm it is correct. Do not describe or classify the exercise instead of '
                 'evaluating the answer. For an incorrect answer, always give the correct meaning or a corrected example '
