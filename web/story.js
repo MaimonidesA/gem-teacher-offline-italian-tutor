@@ -140,7 +140,9 @@
     const token=generation,c=m.chapter,ticket=chapterTicket,guided=listen&&!!m.guide;
     // Keep the element unlocked by the initial Listen tap, even across chapters.
     const reuse=listen?player:null;
-    pauseNarration();stopTeacher();cancelRecording();clearSelection();m.navigating=true;draw();
+    if(listen)pauseNarration();
+    else stopAudio();
+    stopTeacher();cancelRecording();clearSelection();m.navigating=true;draw();
     const turn=speechTicket;
     try{
       if(!await saveProgress()||!live(token)||m.chapter!==c||ticket!==chapterTicket||turn!==speechTicket)return;

@@ -144,7 +144,10 @@ async function until(check, label) {
     await page.locator('[data-story="floating-toggle"]').tap();
     await page.waitForFunction(() => window.__audios.some(audio => audio.src.includes('/story-audio/') && !audio.paused));
     holdProgress = true; await previous.tap(); await until(() => heldProgress, 'save after narrator interruption');
-    assert(await allPaused()); await heldProgress.continue(); heldProgress = null; await atSection(first, first.sections.length - 1);
+    assert(await allPaused());
+    assert(await page.evaluate(() => window.__audios.every(audio => !audio.src.includes('/story-audio/'))),
+      'A manual turn releases the old recording before the bookmark finishes saving');
+    await heldProgress.continue(); heldProgress = null; await atSection(first, first.sections.length - 1);
     holdNarration = true; await page.locator('[data-story="floating-toggle"]').tap(); await until(() => heldNarration, 'pending narrator');
     await next.tap(); await atSection(second, 0); const playsBeforeLateNarration = await page.evaluate(() => window.__plays.length);
     await narrationReply(heldNarration); heldNarration = null; await page.waitForTimeout(120);
