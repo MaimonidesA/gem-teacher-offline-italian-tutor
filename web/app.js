@@ -490,11 +490,12 @@ class AudioPlayer {
   }
   async pump(){
     const generation=this.generation;this.active=true;
+    let failed=false;
     while(this.queue.length&&generation===this.generation){
       const item=this.queue.shift();this.item=item;this.segment=item.segment;this.audio=null;this.finish=null;this.resume=null;
       this.notify(this.paused?'paused':'preparing');
       const {value,error}=await item.pending;if(generation!==this.generation)return;
-      if(error){toast('Voix indisponible : '+errorText(error));continue;}
+      if(error){failed=true;toast('Voix indisponible : '+errorText(error));continue;}
       const audio=this.element;audio.src=value.url;this.audio=audio;
       const current=()=>generation===this.generation&&this.item===item;
       try{await new Promise((resolve,reject)=>{
@@ -520,13 +521,13 @@ class AudioPlayer {
         };
         if(this.paused)this.notify('paused');else this.resume();
       });}
-      catch(error){if(current())toast(errorText(error));}
+      catch(error){failed=true;if(current())toast(errorText(error));}
       if(!current())return;
       $('#audio-permission').hidden=true;
     }
     if(generation!==this.generation)return;
     this.active=false;this.paused=false;this.audio=null;this.finish=null;this.resume=null;this.item=null;
-    this.notify('idle');maybeListen();
+    this.notify('idle',failed?'error':'completed');maybeListen();
   }
   pausePlayback(){
     if(!this.active)return false;

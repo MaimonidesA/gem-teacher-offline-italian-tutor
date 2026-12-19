@@ -15,7 +15,7 @@ cached starts, updates, CPU/GPU choices, resource defaults, phone sharing, stop,
 and failures. They do **not** install Docker Desktop or simulate its WSL backend.
 A Linux container cannot simulate Windows desktop behavior.
 
-The verified suite contains 316 Python tests and 156 Windows PowerShell
+The verified suite contains 323 Python tests and 156 Windows PowerShell
 assertions. Browser regressions also cover teacher-guided chapters, selected
 passage questions and mobile layouts.
 
@@ -24,6 +24,21 @@ volumes. Physical Android/iPhone certificate installation, a real microphone,
 Windows Docker Desktop setup and Windows GPU passthrough need device testing.
 Browser automation uses synthetic microphone input and does not establish those
 hardware-specific guarantees.
+
+## Live reading checks on 19 December 2026
+
+- An isolated phone browser test read across the last two chapters, reused
+  the same audio element and stopped at the end of the book. Disabling continuous
+  reading mid-page restored the next teacher prompt. Skipped exercises stayed open.
+- Mobile Chromium used a simulated microphone and the real capture code, WAV
+  validation and command parser. The fixture supplied transcripts and replies.
+  It covered page turns, word highlighting, exercise answers, clarifications,
+  late permission grants, silence, cancellation and hiding the tab.
+- A separate check on the computer’s Wi-Fi HTTPS address used the installed
+  Guida narration, the French teacher and local Gemma. Chromium’s simulated
+  microphone played “Page suivante” and “Continua” in separate tests. Each
+  advanced one page and resumed highlighting. Short commands can be misheard.
+  These checks used no physical phone or microphone.
 
 ## Installation and reading checks
 
@@ -136,8 +151,7 @@ Plain translations have a separate prompt and use one target voice throughout.
   byte ranges for both voices and for the imported Little Prince recording.
   These checks used the host computer. A physical phone was not tested.
 - Isolated browser tests also check that selecting text suspends automatic
-  page turns, chapter endings stop playback and skipping exercises preserves
-  the learner’s completion record.
+  page turns and skipping exercises preserves the learner’s completion record.
 
 ## Private editions checked on 15 December 2026
 

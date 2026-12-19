@@ -39,8 +39,9 @@ and model storage and can coexist with the original native Linux installation.
 - Read **The Little Prince** with local narration, word highlighting and questions.
 - Study **The Hitchhiker’s Guide to the Galaxy** with 35 Italian paper lessons
   or [prepare your own PDF](docs/USER_GUIDE.md#digital-hitchhiker-edition) for
-  offline reading with Nicola or Giorgio. Set the pace, listen through a chapter
-  or pause for one question at a time.
+  offline reading with Nicola or Giorgio.
+- [Read continuously or use Live mode](docs/USER_GUIDE.md#continuous-reading-and-live-mode)
+  in any digital book. Answer aloud, ask about a phrase or turn the page by voice.
 - [Add the six Italian volumes of Harry Potter e i metodi della razionalità](docs/USER_GUIDE.md#six-volume-italian-hpmor-edition)
   from the translator’s site. Swipe the library shelf and tap a cover to read.
 - Tap **FR** or **EN** beside a page, selection, question or transcript to

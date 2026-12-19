@@ -45,7 +45,7 @@ function wav(seconds){const b=Buffer.alloc(44+32000*seconds);b.write('RIFF');b.w
    const request=route.request().postDataJSON();narrationCalls.push(request);
    const series=request.book_id.startsWith('hpmor-');
    const guide=request.book_id===digital||series;
-   const [first,second]=series?['Il','volume']:request.section_id==='c1-s1'?['Ada','aspetta']:['Poi','Ada'];
+   const [first,second]=series?['Il','volume']:request.chapter>1?['Capitolo',request.chapter+'.']:request.section_id==='c1-s1'?['Ada','aspetta']:['Poi','Ada'];
    const words=guide?[{text:first,index:0,start:0,end:.5},{text:second,index:1,start:.5,end:2}]:[{text:'Quando',index:0,start:0,end:60}];
    const voice=request.voice==='giorgio'?'giorgio':'nicola';
    return route.fulfill({json:{url:guide?guideAudio:narrator,narration:guide?voice:'imported',timing:'aligned',duration:guide?2:60,words}});
@@ -161,6 +161,15 @@ function wav(seconds){const b=Buffer.alloc(44+32000*seconds);b.write('RIFF');b.w
  const autoContinue=page.locator('[data-field="auto-continue"]');
  const questions=page.locator('[data-story="end-questions"]');
  const nextRecording=page.locator('[data-story="end-continue"]');
+ const waitForChoice=async()=>{
+   await questions.waitFor();
+   await page.waitForFunction(()=>audioPlayer.phase==='playing'&&
+     audioPlayer.segment.text===document.querySelector('.story-page-break p')?.textContent);
+   assert(await page.evaluate(()=>window.__narrators.at(-1).ended));
+   assert.equal(speechCalls.at(-1).language,await page.locator('[data-field="support"]').inputValue());
+   assert(await nextRecording.isVisible());
+   assert.equal(await page.locator('.story-question:visible').count(),0);
+ };
  const atSecondRecording=async()=>{
    await onDigitalPage(1);
    await page.waitForFunction(()=>window.__narrators.at(-1)?.paused===false&&document.querySelector('.story-word.is-current'));
@@ -202,10 +211,8 @@ function wav(seconds){const b=Buffer.alloc(44+32000*seconds);b.write('RIFF');b.w
  // Finishing a page should wait for a decision, then continue reading with one tap.
  const beforePageEnd=speechCalls.length;
  await play.tap();
- await questions.waitFor();
- assert(await nextRecording.isVisible());
+ await waitForChoice();
  assert(!speechCalls.slice(beforePageEnd).some(part=>part.language==='it'));
- assert.equal(await page.locator('.story-question:visible').count(),0);
  await nextRecording.tap();await atSecondRecording();await play.tap();
  await page.locator('[data-story="page-previous"]').tap();await onDigitalPage(0);
  await page.locator('.story-books [data-book="little-prince"]').tap();
@@ -279,13 +286,15 @@ function wav(seconds){const b=Buffer.alloc(44+32000*seconds);b.write('RIFF');b.w
  await page.locator('[data-story="selection-clear"]').tap();
  await questions.waitFor();
  assert(await nextRecording.isVisible());
- // Automatic reading may turn a page, but cannot skip the end-of-chapter choice.
- const beforeContinuous=narrationCalls.length;
- await play.tap();await atSecondRecording();await questions.waitFor();
+ // Turning continuous reading off mid-page restores the teacher's next pause.
+ const beforeContinuous=narrationCalls.length,beforeAutomaticTurn=speechCalls.length;
+ await play.tap();await atSecondRecording();
+ assert.equal(speechCalls.length,beforeAutomaticTurn);
+ await autoContinue.uncheck();
+ await waitForChoice();
  assert.deepEqual(narrationCalls.slice(beforeContinuous).map(call=>call.section_id),['c1-s2'],
    'Replay should reuse the first recording and request only the next page');
  assert.equal(await page.locator('.story-chapter[aria-current="page"]').getAttribute('data-number'),'1');
- assert.equal(await page.locator('.story-question:visible').count(),0);
  await questions.tap();
  await page.locator('.story-question:visible').first().waitFor();
  assert.equal(await page.locator('.story-question:visible').count(),1);
@@ -294,6 +303,33 @@ function wav(seconds){const b=Buffer.alloc(44+32000*seconds);b.write('RIFF');b.w
  assert.equal(afterContinuous.section_id,'c1-s2');
  assert.deepEqual(afterContinuous.completed_sections,[],'Listening alone must not award completion');
  assert(!afterContinuous.completed);
+ // A single Listen tap crosses the last chapter boundary and ends in this book.
+ await page.locator('[data-story="chapter"][data-number="34"]').tap();
+ await page.locator('.story-passage[data-section-id="c34-s1"]').waitFor();
+ await autoContinue.check();
+ const beforeFinalPages=narrationCalls.length,beforeFinalSpeech=speechCalls.length;
+ await play.tap();
+ await page.waitForFunction(()=>!window.__narrators.at(-1)?.paused&&document.querySelector('.story-word.is-current'));
+ await page.evaluate(()=>{window.__firstPlayer=window.__narrators.at(-1);});
+ await page.waitForFunction(()=>document.querySelector('.story-passage')?.dataset.sectionId==='c35-s1'&&
+   !window.__narrators.at(-1)?.paused&&document.querySelector('.story-word.is-current'));
+ assert(await page.evaluate(()=>window.__firstPlayer===window.__narrators.at(-1)),
+   'Automatic chapter turns should reuse the audio element unlocked by the phone tap');
+ await page.locator('.story-page-break p').waitFor();
+ assert(await page.evaluate(()=>window.__firstPlayer.ended));
+ assert(!await nextRecording.isVisible());
+ assert.equal(await page.evaluate(()=>audioPlayer.active),false);
+ assert.equal(speechCalls.length,beforeFinalSpeech,'The teacher stays quiet through the final page');
+ assert.deepEqual(narrationCalls.slice(beforeFinalPages).map(call=>[call.book_id,call.section_id]),
+   [[digital,'c34-s1'],[digital,'c35-s1']]);
+ assert(await page.locator('[data-story="page-next"]').isDisabled());
+ assert.equal(await page.locator('.story-question:visible').count(),0);
+ for(const number of [34,35]){
+   const progress=await page.evaluate(async({book,number})=>
+     (await api('/api/story/chapter?book_id='+book+'&number='+number)).progress,{book:digital,number});
+   assert.deepEqual(progress.completed_sections,[]);
+   assert(!progress.completed);
+ }
  // Exercise all six bindings without requiring a downloaded novel or any voices.
  for(const [index,count] of [21,16,27,21,14,23].entries()){
    const book='hpmor-'+(index+1);
@@ -326,6 +362,7 @@ function wav(seconds){const b=Buffer.alloc(44+32000*seconds);b.write('RIFF');b.w
  const last=page.locator('.story-books [data-book="hpmor-6"]');
  await last.tap();await page.locator('.story-book-cover[data-book="hpmor-6"]').waitFor();
  await textInView();
+ assert(!await autoContinue.isChecked(),'Continuous reading is a separate choice for each book');
  assert.match(await page.locator('.story-passage').textContent(),/volume 6 contiene il capitolo 1/);
  assert.equal(await page.locator('.story-editions').count(),0);
  assert.equal(await last.getAttribute('aria-pressed'),'true');

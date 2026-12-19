@@ -54,6 +54,7 @@ jobs:
           export PLAYWRIGHT_MODULE="$RUNNER_TEMP/parliamo-browser/node_modules/playwright"
           node scripts/browser_settings_health.cjs
           node scripts/browser_story_phone.cjs
+          node scripts/browser_story_live.cjs
           node scripts/browser_story_guided.cjs
           node scripts/browser_story_language.cjs
           node scripts/browser_story_selection.cjs

@@ -651,10 +651,8 @@ synthetic Italian voices. Adjust **Vitesse / Speed** from 0.75× to 1.2× while
 listening or paused. Switching between Nicola and Giorgio keeps your place
 at the current word. The browser remembers the pace for this book and learner.
 
-At the end of the page, tap **Page suivante / Keep reading** to hear the next
-page or **Questions** to practise. Turn on **Lecture continue / Continuous
-reading** for uninterrupted reading to the end of the chapter. You can still
-pause, select words and ask the teacher for help at any time.
+Choose [Continuous reading or Live mode](#continuous-reading-and-live-mode)
+beside the speed control. You can still pause, select words and ask for help.
 
 Refresh a phone that last opened Guida before the digital edition was added.
 It will now open the digital book. Choose **Livre papier / Paper book** for
@@ -694,6 +692,45 @@ with its text and questions, plus `data/story/audio/` and `data/story/timings/`.
 The PDF converter refuses to overwrite an existing file. For a text-only
 import with standard exercise prompts, omit `--output` from the first command
 and skip the question generation step.
+
+### Continuous reading and Live mode
+
+Open a digital book and choose either or both checkboxes above the text.
+
+- **Lecture continue / Continuous reading** reads through chapter breaks
+  to the end of this book or volume. It stops if the next chapter is missing.
+  Skipped questions stay available. The browser remembers this choice for
+  the current learner and book.
+- Leave it **unchecked** for a choice at each page. Tap **Page suivante /
+  Keep reading** or **Questions**. At a chapter break you can also review
+  the chapter.
+- **Mode direct / Live mode** lets you answer by voice. Allow the microphone
+  when prompted. Wait for **Je vous écoute / Listening**, then speak.
+  A short pause sends your reply. After each spoken prompt or live reply the
+  teacher listens again. With both boxes checked the narrator keeps reading
+  until you interrupt with **Parler / Speak** or open an exercise.
+
+| English | Français | Italiano |
+| --- | --- | --- |
+| Continue | Continue | Continua |
+| Previous page | Page précédente | Pagina precedente |
+| Next page | Page suivante | Pagina successiva |
+| Replay this page | Relis cette page | Rileggi questa pagina |
+| Questions | Les questions | Le domande |
+| Next question | Question suivante | Prossima domanda |
+| Translate the question | Traduis la question | Traduci la domanda |
+
+You can answer an exercise directly or ask “Che cosa significa …?” about a
+word on the page. Try “Traduis la page en anglais” for an English translation.
+A matching phrase is highlighted while the teacher explains it. **Continue**
+resumes a paused passage or starts the next page after a page break or exercise.
+
+Tap **Cancel recording** to discard a turn. After about eight seconds of
+silence the microphone closes. Tap **Speak** to try again. Hiding the tab
+releases the live mic. Switching books, switching learners or reloading
+turns Live mode off. Audio is processed on your teacher computer. Only a
+short list of complete spoken requests can control the reader. A teacher
+reply cannot run a command on your computer.
 
 ### Reading and listening
 
@@ -735,9 +772,9 @@ section within the chapter. At a chapter boundary, the arrows open the next
 or previous chapter. Paper lessons move by chapter. Turning a page saves
 written answer drafts and pauses audio. Mark a section complete separately.
 
-Starting or replaying a step explicitly plays its voice. Spoken page prompts
-and feedback follow **Listen to teacher replies** in settings
-(`auto_speak`). No voice or microphone starts merely from opening a chapter.
+Starting or replaying a step explicitly plays its voice. Outside Live mode,
+spoken page prompts and feedback follow **Listen to teacher replies** in
+settings (`auto_speak`). Opening a chapter by itself keeps the mic and voice off.
 **Stop guidance** pauses audio and releases the microphone. Manual reading and
 help controls remain available. Your answers and progress stay saved. If the
 phone blocks playback, tap the on-screen audio permission button to continue.

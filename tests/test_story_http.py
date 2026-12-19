@@ -104,6 +104,44 @@ class StoryHTTPTests(unittest.TestCase):
         self.assertFalse(TURN_LOCK.locked())
         self.assertEqual(self.call('/api/export')['story']['exchanges'], [])
 
+    def test_live_turn_is_local_read_only_and_rejects_stale_or_extra_input(self):
+        output = io.BytesIO()
+        with wave.open(output, 'wb') as audio:
+            audio.setnchannels(1)
+            audio.setsampwidth(2)
+            audio.setframerate(16000)
+            audio.writeframes(b'\x00\x10\x00\xf0' * 8000)
+        endpoint = '/api/story/live'
+        chapter = self.call('/api/story/chapter?number=1')
+        request = {'book_id': 'little-prince', 'chapter': 1, 'section_id': chapter['sections'][0]['id'],
+                   'audio': base64.b64encode(output.getvalue()).decode()}
+        before = self.call('/api/export')['story']
+        with patch.object(engine, 'model_info', side_effect=AssertionError('Reject before listening')):
+            for extra in ({'section_id': 'c2-s1'}, {'question_id': chapter['sections'][1]['questions'][0]['id']},
+                          {'audio': 'YQ=='}, {'audio': None}, {'action': 'next'}, {'text': 'continue'}):
+                with self.subTest(extra=extra), self.assertRaises(urllib.error.HTTPError) as error:
+                    self.call(endpoint, {**request, **extra})
+                self.assertEqual(error.exception.code, 400)
+                self.assertFalse(TURN_LOCK.locked())
+        with TURN_LOCK, self.assertRaises(urllib.error.HTTPError) as busy:
+            self.call(endpoint, request)
+        self.assertEqual(busy.exception.code, 409)
+
+        # A spurious model-supplied action must be ignored, even when it conflicts with the transcript.
+        heard = {'heard': 'Un cappello.', 'action': 'next', 'heard_language': 'it'}
+        with patch.object(engine, 'model_info', return_value={'capabilities': ['audio']}), \
+                patch.object(engine, 'story_query', return_value={'message': {'content': json.dumps(heard)}}) as query:
+            result = self.call(endpoint, {**request, 'question_id': chapter['questions'][0]['id']})
+        query.assert_called_once()
+        self.assertEqual(result, {'action': 'answer', 'text': 'Un cappello.'})
+        self.store.update_settings({'audio_mode': 'whisper'})
+        with patch.object(engine, 'model_info', side_effect=AssertionError('No model required')), \
+                patch('teacher.speech.transcribe', return_value='Pagina precedente.') as listen:
+            self.assertEqual(self.call(endpoint, request), {'action': 'previous', 'text': 'Pagina precedente.'})
+        listen.assert_called_once_with(output.getvalue(), 'auto')
+        self.assertEqual(self.call('/api/export')['story'], before)
+        self.assertFalse(TURN_LOCK.locked())
+
     def test_selected_phrase_help_returns_attribution_and_rejects_stale_selection(self):
         self.call('/api/story/import', {'replace': True, 'chapters': [
             {'number': 1, 'text': 'Il gatto osservava la luna.'}]})
