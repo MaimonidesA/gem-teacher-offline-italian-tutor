@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Explicit first setup and network-free speech startup for the portable image."""
 import argparse
+from http.client import HTTPException
 import json
 import os
 from pathlib import Path
@@ -8,10 +9,12 @@ import re
 import ssl
 import sys
 import urllib.request
+from xml.etree.ElementTree import ParseError
 
-from install_speech_assets import install, ready
+from install_speech_assets import install, install_upgrades, ready
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
 RUNTIME = Path(os.environ.get("PARLIAMO_RUNTIME", "/opt/parliamo-runtime"))
 OLLAMA = os.environ.get("PARLIAMO_OLLAMA", "http://ollama:11434").rstrip("/")
 MODEL = os.environ.get("PARLIAMO_MODEL", "gemma4:e2b")
@@ -81,6 +84,23 @@ def speech_ready():
     return ready(RUNTIME) and (RUNTIME / "whisper/bin/whisper-cli").is_file()
 
 
+def install_reading():
+    """Fetch the Italian edition and narrator independently, only on setup or update."""
+    from scripts import install_hpmor, install_story_narrator
+    missing = []
+    for label, prepare in (
+        ("HPMOR (6 Italian volumes)", install_hpmor.install),
+        ("Nicola (Italian narration)", lambda: install_story_narrator.install_nicola(RUNTIME / "voices/nicola")),
+    ):
+        print(f"Preparing {label}…", flush=True)
+        try:
+            prepare()
+        except (OSError, ValueError, HTTPException, ParseError) as exc:
+            missing.append(label)
+            print(f"{label} unavailable ({exc}). Existing files were kept.", flush=True)
+    return missing
+
+
 def health():
     with OPENER.open("http://127.0.0.1:8765/api/health", timeout=12) as response:
         result = json.load(response)
@@ -100,16 +120,24 @@ def health():
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices=("setup", "check", "serve", "health"), default="serve", nargs="?")
+    parser.add_argument("command", choices=("setup", "reading", "check", "serve", "health"), default="serve", nargs="?")
     args = parser.parse_args()
     try:
-        if args.command == "setup":
-            # Validate the model name before downloading anything.
-            model_ready()
-            install(RUNTIME)
-            link_whisper()
-            pull_model()
-            print("Setup complete. Your lessons, voices and model are stored in separate Docker volumes.", flush=True)
+        if args.command in ("setup", "reading"):
+            if args.command == "setup":
+                model_ready()  # Validate the model name before downloading anything.
+                missing = install(RUNTIME)
+                link_whisper()
+            else:
+                missing = install_upgrades(RUNTIME)
+            missing.extend(install_reading())
+            if args.command == "setup":
+                pull_model()
+            if missing:
+                print("Teacher available without " + ", ".join(missing) + ". "
+                      "Retry online with update_windows.cmd or bash start_portable.sh --update.", flush=True)
+            else:
+                print("Six Italian volumes, Nicola, Cori and SIWIS are ready for offline use.", flush=True)
         elif args.command == "check":
             if not speech_ready() or not model_ready():
                 raise ValueError("First-time setup or repair is needed.")

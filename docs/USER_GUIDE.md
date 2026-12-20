@@ -632,24 +632,19 @@ Review the replacement warning before continuing.
 
 ### Six-volume Italian HPMOR edition
 
-1. Start Parliamo. Open a terminal in the project folder.
-2. Run the command for your installation once with internet access.
+The [portable installation](../INSTALL.md) downloads the six books and Nicola
+automatically. For an older installation or an interrupted book download,
+[run the update](../INSTALL.md#update) while online.
 
-   **Portable Windows or Linux**
+On **native Linux**, run this once from the project folder with internet access.
 
-   ```bash
-   docker compose exec app python scripts/install_hpmor.py --voice nicola
-   ```
+```bash
+python3 scripts/install_hpmor.py --voice nicola
+```
 
-   **Native Linux**
-
-   ```bash
-   python3 scripts/install_hpmor.py --voice nicola
-   ```
-
-3. Refresh **Story Time** on your computer or phone. Choose **I metodi della
-   razionalità** for volume one and tap **Listen**. Use **Start guided lesson**
-   to work with your teacher.
+Open **Story Time** on your computer or phone. Choose **I metodi della
+razionalità** for volume one and tap **Listen**. Use **Start guided lesson**
+to work with your teacher.
 
 The [translator’s Italian edition](https://sites.google.com/site/hpeimdr/)
 has six volumes and 122 chapters. Chapter numbers restart in each volume.
@@ -665,13 +660,22 @@ Nicola and Giorgio are local Italian voices. The
 [original podcast](https://hpmorpodcast.com/) is in English. After setup the
 computer can read any page offline. A first listen may take a moment. While
 you listen, the computer prepares the next page and saves the audio and word
-timings. To add Giorgio, repeat step 2 with `--voice giorgio`.
+timings. To add Giorgio on native Linux, repeat the command with
+`--voice giorgio`. On Docker, run
+`docker compose exec app python scripts/install_hpmor.py --voice giorgio`.
 
 **Optional full audio preparation** takes several hours and about 13 GB per
-voice. For all six volumes on native Linux, run
+voice. To prepare all six books with Nicola, start Parliamo. On **Windows**,
+double-click `prepare_hpmor_audio.cmd` in the extracted folder. On **Linux
+with Docker**, run this in a terminal in the extracted folder.
+
+```bash
+docker compose exec app python scripts/prepare_story_audio.py --book hpmor --voice nicola --workers 1
+```
+
+On **native Linux**, run
 `python3 scripts/prepare_story_audio.py --book hpmor --all-profiles`.
-For one volume use `--book hpmor-1` through `--book hpmor-6`. On Docker,
-replace `python3` with `docker compose exec app python` and add `--workers 1`.
+For one volume use `--book hpmor-1` through `--book hpmor-6`.
 You can interrupt preparation and rerun the same command to reuse completed
 recordings. Add `--verify-only` to check stored pages without generating audio.
 

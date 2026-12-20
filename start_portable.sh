@@ -171,8 +171,10 @@ if (( update )) || ! docker image inspect parliamo-portable:local >/dev/null 2>&
 fi
 "${compose[@]}" up --detach --wait --wait-timeout 180 ollama
 if ! "${compose[@]}" --profile setup run --rm --no-deps setup check; then
-  printf '%s\n' 'Preparing missing voices and the Italian teacher model...'
+  printf '%s\n' 'Preparing the teacher, voices and six Italian HPMOR books...'
   "${compose[@]}" --profile setup run --rm --no-deps setup setup
+elif (( update )); then
+  "${compose[@]}" --profile setup run --rm --no-deps setup reading
 fi
 "${compose[@]}" up --detach --no-build --pull never --no-deps --wait --wait-timeout 180 app
 

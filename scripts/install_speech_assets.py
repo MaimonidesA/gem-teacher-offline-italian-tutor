@@ -142,6 +142,18 @@ def install_english(runtime, *, opener=urllib.request.urlopen):
     install_voice(runtime, CORI, "British English Cori", opener=opener)
 
 
+def install_upgrades(runtime, *, opener=urllib.request.urlopen):
+    """Keep working base voices if an optional voice server is unavailable."""
+    missing = []
+    for language, upgrade in (("French SIWIS", install_french), ("English Cori", install_english)):
+        try:
+            upgrade(runtime, opener=opener)
+        except (OSError, ValueError, HTTPException) as exc:
+            missing.append(language)
+            print(f"{language} unavailable ({exc}). Keeping the original voice.", flush=True)
+    return missing
+
+
 def install(runtime, *, manifest_path=MANIFEST, opener=urllib.request.urlopen):
     runtime = Path(runtime)
     runtime.mkdir(parents=True, exist_ok=True)
@@ -165,12 +177,7 @@ def install(runtime, *, manifest_path=MANIFEST, opener=urllib.request.urlopen):
     finally:
         Path(temporary).unlink(missing_ok=True)
     print("Speech assets verified and ready for offline use.", flush=True)
-    if manifest_path == MANIFEST:
-        for language, upgrade in (("French", install_french), ("English", install_english)):
-            try:
-                upgrade(runtime, opener=opener)
-            except (OSError, ValueError, HTTPException) as exc:
-                print(f"Keeping the original {language} voice. Upgrade failed ({exc})", flush=True)
+    return install_upgrades(runtime, opener=opener) if manifest_path == MANIFEST else []
 
 
 def main():

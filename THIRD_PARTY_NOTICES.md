@@ -185,14 +185,16 @@ for the EPUB and 2013–2018 for the PDF, licensed under
 [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/).
 The translation license applies to the translator’s contribution.
 
-The optional installer downloads the original files directly to local storage.
+First portable setup and explicit updates fetch missing originals directly
+from the translator's download links into local storage. Native installations
+can run [the same installer](scripts/install_hpmor.py) separately.
 It extracts the EPUB chapters, omits illustrations and editorial notes,
 normalizes formatting and divides the reading into six volumes and short pages.
 The source and translator’s license accompany the local adaptations.
 The repository includes installation code and original exercise templates.
 It does not include the books, derived recordings or podcast episodes.
 
-## Optional Story Time speech tools
+## Story Time speech tools
 
 - [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) and the
   [ONNX export with the im_nicola voice](https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/tree/1939ad2a8e416c0acfeecc08a694d14ef25f2231)

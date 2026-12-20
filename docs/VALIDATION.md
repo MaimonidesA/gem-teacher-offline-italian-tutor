@@ -10,12 +10,16 @@ and a [GitHub Actions workflow](../.github/workflows/validate.yml).
 | Windows runner | Actual Windows PowerShell 5.1 parsing and launcher lifecycle, with a fake Docker command |
 | Browser checks | Teacher controls, saved drafts, reading, audio separation, phone layouts and HTTPS microphone capture |
 
-Windows launcher tests run from a path containing spaces and cover first setup,
-cached starts, updates, CPU/GPU choices, resource defaults, phone sharing, stop,
-and failures. They do **not** install Docker Desktop or simulate its WSL backend.
+Windows tests run `start_windows.cmd`, `update_windows.cmd`, `prepare_hpmor_audio.cmd`
+and `stop_windows.cmd` from a path containing spaces. They check first setup,
+cached starts, optional audio preparation, repairs
+for missing books and voices, CPU/GPU choices, resource defaults, phone sharing,
+stop and failures. The tests use a simulated Docker command, so Docker Desktop
+and its WSL backend still need testing on a Windows computer.
 A Linux container cannot simulate Windows desktop behavior.
 
-The suite contains 348 Python tests and 156 Windows PowerShell assertions.
+The suite contains 351 Python tests. The Windows job runs the launcher checks
+under PowerShell 5.1.
 Two speech tests use the locally installed SIWIS and Cori voices. Each skips
 if its voice is absent. Browser regressions also cover teacher-guided chapters, selected
 passage questions and mobile layouts.
@@ -25,6 +29,14 @@ volumes. Physical Android/iPhone certificate installation, a real microphone,
 Windows Docker Desktop setup and Windows GPU passthrough need device testing.
 Browser automation uses synthetic microphone input and does not establish those
 hardware-specific guarantees.
+
+## Portable reading checks on 20 December 2026
+
+An isolated setup verified the source PDF and EPUB and opened all six Italian
+HPMOR volumes. All 122 chapters and 5,648 sections contained text and exercises.
+An offline playback test generated Italian speech with Paola, British English
+with Cori and a narrated page with Nicola. It checked the duration and word
+timings against the WAV file and replayed all three clips from the local cache.
 
 ## British English speech checks on 20 December 2026
 

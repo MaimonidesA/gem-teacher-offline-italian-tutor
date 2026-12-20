@@ -84,7 +84,7 @@ class PortableLauncherTest(unittest.TestCase):
     def test_cached_launch_does_not_build_or_download(self):
         result, calls = self.run_launcher('--no-browser')
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertFalse(any('build' in call or call[-2:] == ['setup', 'setup'] for call in calls))
+        self.assertFalse(any('build' in call or call[-1] in ('setup', 'reading') for call in calls))
         self.assertFalse(any('pull' in call for call in calls))
         self.assertIn('--pull', next(call for call in calls if call[-1] == 'app'))
 
@@ -118,6 +118,7 @@ class PortableLauncherTest(unittest.TestCase):
         result, calls = self.run_launcher('--update', '--no-browser')
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertTrue(any(call[-2:] == ['build', 'app'] for call in calls))
+        self.assertEqual(sum(call[-2:] == ['setup', 'reading'] for call in calls), 1)
         self.assertFalse(any(call[-2:] == ['setup', 'setup'] or 'down' in call or 'volume' in call for call in calls))
 
     def test_gpu_selection_is_remembered_and_can_return_to_cpu(self):

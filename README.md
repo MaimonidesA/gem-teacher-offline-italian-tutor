@@ -6,16 +6,18 @@ room, and keep corrections, vocabulary and reading notes on your own computer.
 
 ## Start on Windows or Linux
 
-**[Short installation guide → INSTALL.md](INSTALL.md)**
+**[Windows quick start](INSTALL.md#windows)** · **[Linux quick start](INSTALL.md#linux)**
 
 1. Install and start **Docker Desktop** on Windows, or **Docker Engine with Compose** on Linux.
-2. [Download the repository ZIP](https://github.com/MaimonidesA/gem-teacher-offline-italian-tutor/archive/refs/heads/main.zip), extract it, then start:
+2. [Download the repository ZIP](https://github.com/MaimonidesA/gem-teacher-offline-italian-tutor/archive/refs/heads/main.zip), extract it, then start the app.
 
 | Windows | Linux |
 | --- | --- |
 | Double-click **`start_windows.cmd`** | Open a terminal in the extracted folder and run **`bash start_portable.sh`** |
 
-The first launch builds the app and downloads the local model and voices.
+The first launch builds the app and downloads the teacher, the six Italian
+HPMOR volumes and the local voices. Nicola reads the books, Cori reads English
+translations and SIWIS reads French. Audio and word timings are saved as you go.
 Keep the terminal open until setup finishes. Later launches reuse those files.
 Your browser opens at **http://localhost:18765**.
 
@@ -31,7 +33,7 @@ and model storage and can coexist with the original native Linux installation.
 
 ## What you can do
 
-![Story Time shelf with the two original books and six optional Italian volumes](docs/story-shelf.png)
+![Story Time shelf with the two original books and six Italian HPMOR volumes](docs/story-shelf.png)
 
 - Speak or type through guided Italian lessons with feedback and saved recaps.
 - Switch between two Italian teacher voices without losing your conversation.
@@ -42,8 +44,9 @@ and model storage and can coexist with the original native Linux installation.
   offline reading with Nicola or Giorgio.
 - [Read continuously or use Live mode](docs/USER_GUIDE.md#continuous-reading-and-live-mode)
   in any digital book. Answer aloud, ask about a phrase or turn the page by voice.
-- [Add the six Italian volumes of Harry Potter e i metodi della razionalità](docs/USER_GUIDE.md#six-volume-italian-hpmor-edition)
-  from the translator’s site. Swipe the library shelf and tap a cover to read.
+- [Read Harry Potter e i metodi della razionalità](docs/USER_GUIDE.md#six-volume-italian-hpmor-edition)
+  across six Italian volumes and 122 chapters. Setup fetches the PDF and EPUB
+  from the [translator's site](https://sites.google.com/site/hpeimdr/).
 - Tap **FR** or **EN** beside a page, selection, question or transcript to
   translate it and hear it in that language.
 - Choose French or English help and keep independent progress for each learner.

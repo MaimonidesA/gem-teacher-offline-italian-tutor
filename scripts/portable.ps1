@@ -145,9 +145,13 @@ try {
         Invoke-Compose -Arguments @('build', 'app')
     }
     Invoke-Compose -Arguments @('up', '--detach', '--wait', '--wait-timeout', '180', 'ollama')
-    if (-not (Test-DockerCommand -Arguments ($script:ComposeArgs + @('--profile', 'setup', 'run', '--rm', '--no-deps', 'setup', 'check')) -ShowOutput)) {
-        Write-Host 'Preparing missing voices and the Italian teacher model...'
-        Invoke-Compose -Arguments @('--profile', 'setup', 'run', '--rm', '--no-deps', 'setup', 'setup')
+    $SetupRun = @('--profile', 'setup', 'run', '--rm', '--no-deps', 'setup')
+    if (-not (Test-DockerCommand -Arguments ($script:ComposeArgs + $SetupRun + 'check') -ShowOutput)) {
+        Write-Host 'Preparing the teacher model, voices and six Italian HPMOR books...'
+        Invoke-Compose -Arguments ($SetupRun + 'setup')
+    } elseif ($Update) {
+        Write-Host 'Checking for missing books and voices...'
+        Invoke-Compose -Arguments ($SetupRun + 'reading')
     }
     Invoke-Compose -Arguments @('up', '--detach', '--no-build', '--pull', 'never', '--no-deps', '--wait', '--wait-timeout', '180', 'app')
     $Published = Invoke-Compose -Arguments @('port', 'app', '8765')

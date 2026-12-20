@@ -155,6 +155,46 @@ class PortableAssetTests(unittest.TestCase):
             self.assertRegex(item["sha256"], r"^[a-f0-9]{64}$")
 
 
+class PortableReadingTests(unittest.TestCase):
+    def test_setup_installs_the_edition_and_italian_narrator_before_finishing(self):
+        with patch.object(sys, 'argv', ['container_entrypoint.py', 'setup']), \
+                patch.object(entrypoint, 'model_ready'), patch.object(entrypoint, 'link_whisper'), \
+                patch.object(entrypoint, 'install', return_value=[]) as install, \
+                patch('scripts.install_hpmor.install') as books, \
+                patch('scripts.install_story_narrator.install_nicola') as narrator, \
+                patch.object(entrypoint, 'pull_model') as pull:
+            entrypoint.main()
+            install.assert_called_once_with(entrypoint.RUNTIME)
+            books.assert_called_once_with()
+            narrator.assert_called_once_with(entrypoint.RUNTIME / 'voices/nicola')
+            pull.assert_called_once_with()
+
+    def test_update_repairs_books_and_voices_independently_without_replacing_the_model(self):
+        with patch.object(sys, 'argv', ['container_entrypoint.py', 'reading']), \
+                patch.object(entrypoint, 'pull_model', side_effect=AssertionError('Model already installed')), \
+                patch.object(entrypoint, 'install', side_effect=AssertionError('Base assets already installed')), \
+                patch.object(assets, 'install_english') as english, \
+                patch.object(assets, 'install_french', side_effect=OSError('offline')), \
+                patch('scripts.install_hpmor.install', side_effect=ValueError('Existing file differs')), \
+                patch('scripts.install_story_narrator.install_nicola') as narrator, \
+                patch('sys.stdout', new_callable=io.StringIO) as log:
+            entrypoint.main()
+            english.assert_called_once()
+            narrator.assert_called_once_with(entrypoint.RUNTIME / 'voices/nicola')
+            self.assertIn('Existing file differs', log.getvalue())
+            self.assertIn('update_windows.cmd', log.getvalue())
+            self.assertNotIn('are ready for offline use', log.getvalue())
+
+    def test_regular_startup_check_never_downloads_books_or_voices(self):
+        with patch.object(sys, 'argv', ['container_entrypoint.py', 'check']), \
+                patch.object(entrypoint, 'speech_ready', return_value=True), \
+                patch.object(entrypoint, 'model_ready', return_value=True), \
+                patch.object(entrypoint, 'install', side_effect=AssertionError('Unexpected setup')), \
+                patch.object(entrypoint, 'install_upgrades', side_effect=AssertionError('Unexpected voices')), \
+                patch.object(entrypoint, 'install_reading', side_effect=AssertionError('Unexpected books')):
+            entrypoint.main()
+
+
 class PortableModelTests(unittest.TestCase):
     def test_portable_serve_exports_the_model_name_used_by_ollama_inventory(self):
         for configured, expected in (("gemma4", "gemma4:latest"), ("gemma4:e2b", "gemma4:e2b"),

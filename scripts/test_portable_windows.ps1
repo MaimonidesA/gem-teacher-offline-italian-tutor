@@ -23,7 +23,7 @@ $LogPath = Join-Path $TestPath 'docker.jsonl'
 $EnvironmentLogPath = Join-Path $TestPath 'docker-environment.jsonl'
 $SavedEnvironment = @{}
 $EnvironmentNames = @('PATH', 'FAKE_DOCKER_LOG', 'FAKE_IMAGE_EXIT', 'FAKE_CHECK_EXIT',
-    'FAKE_DAEMON_EXIT', 'FAKE_SETUP_EXIT', 'FAKE_COMPOSE_EXIT', 'FAKE_OS',
+    'FAKE_DAEMON_EXIT', 'FAKE_SETUP_EXIT', 'FAKE_READING_EXIT', 'FAKE_COMPOSE_EXIT', 'FAKE_OS',
     'FAKE_DOCKER_ENV_LOG', 'FAKE_CPUS', 'FAKE_CPUS_EXIT',
     'FAKE_COMPOSE_VERSION', 'PARLIAMO_PHONE_HOST',
     'PARLIAMO_DEFAULT_MODEL_CPUS', 'PARLIAMO_DEFAULT_APP_CPUS',
@@ -47,12 +47,35 @@ function Has-Call {
     return $false
 }
 
+function Assert-StartSequence {
+    param($Calls, [string]$Expected)
+    $Setup = 'compose --project-name gemma-teacher-portable --file compose.yaml --profile setup run --rm --no-deps setup'
+    $Steps = foreach ($Call in $Calls) {
+        if ($Call -contains 'run') {
+            if (($Call -join ' ') -ne "$Setup $($Call[-1])") { throw "Unexpected setup call: $Call" }
+            $Call[-1]
+        } elseif ($Call -contains 'up') {
+            $Call[-1]
+        }
+    }
+    Assert-True (($Steps -join ' ') -eq $Expected) "Expected $Expected, got $Steps"
+}
+
 function Invoke-TestLauncher {
-    param([string[]]$Arguments = @())
+    param([string[]]$Arguments = @(),
+          [ValidateSet('start_windows.cmd', 'update_windows.cmd', 'stop_windows.cmd', 'prepare_hpmor_audio.cmd')][string]$Launcher)
     $ErrorActionPreference = 'Continue'
     if (Test-Path -LiteralPath $LogPath) { Remove-Item -LiteralPath $LogPath }
     if (Test-Path -LiteralPath $EnvironmentLogPath) { Remove-Item -LiteralPath $EnvironmentLogPath }
-    $Output = & $WindowsPowerShell -NoLogo -NoProfile -ExecutionPolicy Bypass -File (Join-Path $ScriptsPath 'portable.ps1') -NoBrowser @Arguments 2>&1 | Out-String
+    if ($Launcher) {
+        # Exercise the actual double-click entry points. No stdin for PAUSE on errors.
+        Push-Location -LiteralPath $CopyPath
+        try {
+            $Output = & $env:ComSpec /d /c "call $Launcher -NoBrowser <nul" 2>&1 | Out-String
+        } finally { Pop-Location }
+    } else {
+        $Output = & $WindowsPowerShell -NoLogo -NoProfile -ExecutionPolicy Bypass -File (Join-Path $ScriptsPath 'portable.ps1') -NoBrowser @Arguments 2>&1 | Out-String
+    }
     $Code = $LASTEXITCODE
     $Calls = @()
     if (Test-Path -LiteralPath $LogPath) {
@@ -70,6 +93,9 @@ function Invoke-TestLauncher {
 try {
     New-Item -ItemType Directory -Path $ScriptsPath, $ToolsPath -Force | Out-Null
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'portable.ps1') -Destination $ScriptsPath
+    foreach ($Launcher in @('start_windows.cmd', 'update_windows.cmd', 'stop_windows.cmd', 'prepare_hpmor_audio.cmd')) {
+        Copy-Item -LiteralPath (Join-Path $RepoPath $Launcher) -Destination $CopyPath
+    }
     $env:FAKE_DOCKER_LOG = $LogPath
     $env:FAKE_DOCKER_ENV_LOG = $EnvironmentLogPath
     $env:FAKE_CPUS = '8'
@@ -125,6 +151,10 @@ if ($CommandArgs[-1] -eq 'setup') {
     Write-Output 'Preparing voices and model'
     if ($env:FAKE_SETUP_EXIT) { exit ([int]$env:FAKE_SETUP_EXIT) }; exit 0
 }
+if ($CommandArgs[-1] -eq 'reading') {
+    if ($env:FAKE_READING_EXIT) { exit ([int]$env:FAKE_READING_EXIT) }; exit 0
+}
+if ($CommandArgs -contains 'exec' -and $env:FAKE_AUDIO_EXIT) { exit ([int]$env:FAKE_AUDIO_EXIT) }
 if ($CommandArgs -contains 'port') { Write-Output '127.0.0.1:19876' }
 exit 0
 '@
@@ -133,8 +163,9 @@ exit 0
 
     $env:FAKE_IMAGE_EXIT = '1'
     $env:FAKE_CHECK_EXIT = '1'
-    $Run = Invoke-TestLauncher
+    $Run = Invoke-TestLauncher -Launcher start_windows.cmd
     Assert-True ($Run.Code -eq 0) ('Fresh setup failed: ' + $Run.Output)
+    Assert-StartSequence $Run.Calls 'ollama check setup app'
     Assert-True (Has-Call -Calls $Run.Calls -Token 'build' -Last 'app') 'Fresh setup must build its own image.'
     Assert-True (Has-Call -Calls $Run.Calls -Token 'run' -Last 'setup') 'Fresh setup must prepare missing assets.'
     Assert-True ($Run.Output -match 'Ready: http://127.0.0.1:19876') 'Launcher must use the actual published port.'
@@ -145,12 +176,39 @@ exit 0
     }
 
     $env:FAKE_IMAGE_EXIT = '0'
+    $Run = Invoke-TestLauncher -Launcher update_windows.cmd
+    Assert-True ($Run.Code -eq 0) ('Repair during update failed: ' + $Run.Output)
+    Assert-StartSequence $Run.Calls 'ollama check setup app'
+
     $env:FAKE_CHECK_EXIT = '0'
-    $Run = Invoke-TestLauncher
+    $Run = Invoke-TestLauncher -Launcher start_windows.cmd
     Assert-True ($Run.Code -eq 0) ('Cached start failed: ' + $Run.Output)
+    Assert-StartSequence $Run.Calls 'ollama check app'
     Assert-True (-not (Has-Call -Calls $Run.Calls -Token 'build')) 'Cached start must not rebuild.'
     Assert-True (-not (Has-Call -Calls $Run.Calls -Token 'run' -Last 'setup')) 'Cached start must not download assets.'
     Assert-True (-not (Has-Call -Calls $Run.Calls -Token 'pull')) 'Cached start must not pull images.'
+
+    $Run = Invoke-TestLauncher -Launcher update_windows.cmd
+    Assert-True ($Run.Code -eq 0) ('Update wrapper failed: ' + $Run.Output)
+    Assert-True (Has-Call -Calls $Run.Calls -Token 'build' -Last 'app') 'The update wrapper must rebuild the app.'
+    Assert-StartSequence $Run.Calls 'ollama check reading app'
+
+    $env:FAKE_READING_EXIT = '8'
+    $Run = Invoke-TestLauncher -Launcher update_windows.cmd
+    Assert-True ($Run.Code -ne 0) 'The update wrapper must propagate a reading setup failure.'
+    Assert-StartSequence $Run.Calls 'ollama check reading'
+    Assert-True ($Run.Output -notmatch 'Ready:') 'Failed reading setup must not claim readiness.'
+    $env:FAKE_READING_EXIT = '0'
+
+    $Run = Invoke-TestLauncher -Launcher prepare_hpmor_audio.cmd
+    Assert-True ($Run.Code -eq 0) ('Audio shortcut failed: ' + $Run.Output)
+    Assert-True ($Run.Calls.Count -eq 1) 'Audio preparation should only use the running app.'
+    $ExpectedAudio = 'compose --project-name gemma-teacher-portable --file compose.yaml exec -T app python -u scripts/prepare_story_audio.py --book hpmor --voice nicola --workers 1'
+    Assert-True (($Run.Calls[0] -join ' ') -eq $ExpectedAudio) 'Prepare all six books with Nicola and one worker.'
+    $env:FAKE_AUDIO_EXIT = '7'
+    $Run = Invoke-TestLauncher -Launcher prepare_hpmor_audio.cmd
+    Assert-True ($Run.Code -eq 7) 'An interrupted audio job must report failure.'
+    $env:FAKE_AUDIO_EXIT = '0'
 
     foreach ($Case in @(@('1', '1', '1'), @('2', '1', '2'), @('3', '1', '2'),
                         @('4', '2', '2'), @('6', '3', '2'), @('8', '4', '2'), @('24', '4', '2'))) {
@@ -241,7 +299,7 @@ exit 0
     Assert-True ($Run.Code -eq 0) ('CPU selection failed: ' + $Run.Output)
     Assert-True (-not (Has-Call -Calls $Run.Calls -Token 'compose.gpu.yaml')) 'CPU selection must remove GPU override.'
 
-    $Run = Invoke-TestLauncher -Arguments @('-Action', 'Stop')
+    $Run = Invoke-TestLauncher -Launcher stop_windows.cmd
     Assert-True ($Run.Code -eq 0) ('Stop failed: ' + $Run.Output)
     Assert-True (Has-Call -Calls $Run.Calls -Token 'stop') 'Stop must stop this compose project.'
     Assert-True (-not (Has-Call -Calls $Run.Calls -Token 'down')) 'Stop must retain containers for backup and quick restart.'

@@ -1,21 +1,34 @@
 # Install Parliamo
 
-**You need:** a 64-bit Intel/AMD computer, 16 GB RAM minimum, 25 GB free space,
-and internet for the first setup. Use Chrome, Edge or another recent browser.
-32 GB RAM and a supported NVIDIA GPU give more room for other applications.
+Use a 64-bit Intel or AMD computer with at least **16 GB RAM**, **25 GB free
+space** and internet access for the first setup. A graphics card is optional.
 
 ## Windows
 
-1. [Install Docker Desktop](https://docs.docker.com/desktop/setup/install/windows-install/)
-   using its **WSL 2 / Linux containers** option. Follow any virtualization or
-   restart instructions. Open Docker Desktop and wait until its engine is running.
-2. [Download Parliamo](https://github.com/MaimonidesA/gem-teacher-offline-italian-tutor/archive/refs/heads/main.zip),
-   choose **Extract all**, open the extracted folder, and double-click
-   **`start_windows.cmd`**. Keep the setup window open.
+1. **[Install Docker Desktop for Windows](https://docs.docker.com/desktop/setup/install/windows-install/)**.
+   Choose **WSL 2** and **Linux containers**. Follow any prompts to update WSL,
+   enable virtualization or restart Windows. Open Docker Desktop and wait for
+   the engine to start.
+2. **[Download Parliamo ZIP](https://github.com/MaimonidesA/gem-teacher-offline-italian-tutor/archive/refs/heads/main.zip)**.
+   Right-click the ZIP, choose **Extract All**, then open the extracted project
+   folder. Double-click **`start_windows.cmd`** (shown as **start_windows** if
+   Windows hides file extensions).
 
-The first launch downloads several gigabytes and prepares the voices and model;
-this can take a while. The browser opens when the app is ready. Allow microphone
-access when asked, or use typed replies.
+**Leave the window open** during the first download of several gigabytes.
+Your browser opens automatically. If it doesn't, open
+[localhost:18765](http://localhost:18765) once the window says **Ready**.
+You can type or allow microphone access to speak.
+
+**To start reading**, open **Lire ensemble / Story Time**, choose **I metodi
+della razionalità** and press **Écouter / Listen**. Setup downloads all six
+Italian HPMOR volumes and the voices. **Nicola** narrates in Italian,
+**Cori** reads British English and **SIWIS** reads French. Audio is generated
+locally as you read. If a book or voice is missing, connect to the internet
+and double-click **`update_windows.cmd`**.
+
+**Optional** — To prepare every page in advance, keep Parliamo running and
+double-click **`prepare_hpmor_audio.cmd`**. Allow several hours and about
+13 GB of extra space. You can already read offline without this step.
 
 ## Linux
 
@@ -25,14 +38,14 @@ access when asked, or use typed replies.
    [Linux access instructions](https://docs.docker.com/engine/install/linux-postinstall/)
    if access is denied.
 2. [Download and extract Parliamo](https://github.com/MaimonidesA/gem-teacher-offline-italian-tutor/archive/refs/heads/main.zip).
-   Open a terminal in that folder and run:
+   Open a terminal in that folder and run
 
    ```bash
    bash start_portable.sh
    ```
 
-Keep the terminal open for the first download and setup. No host Python, Node,
-Piper, Whisper or Ollama installation is needed for either portable path.
+Keep the terminal open for the first download. Linux gets the same books and
+voices. Both installations include Python, Piper, Whisper and Ollama.
 
 ## Every day
 
@@ -43,7 +56,7 @@ Piper, Whisper or Ollama installation is needed for either portable path.
 | Open the tutor | [localhost:18765](http://localhost:18765) | [localhost:18765](http://localhost:18765) |
 
 Later starts reuse the installed files and work without internet. Closing the
-browser leaves the tutor running; **Stop** stops its containers and keeps your
+browser leaves the tutor running. **Stop** stops its containers and keeps your
 notes and downloaded models. Existing native installations keep using port 8765.
 
 ## Use your phone
@@ -60,14 +73,14 @@ notes and downloaded models. Existing native installations keep using port 8765.
    the printed **phone setup address**. The QR is also in Preferences → On my
    phone and is generated locally without internet. Follow the page’s one-time
    certificate installation/trust instructions for Android or iPhone, then open
-   the secure address and allow the microphone. Both books, teacher discussions,
+   the secure address and allow the microphone. The books, teacher discussions,
    answers and notes use the same learning profile as the computer.
 
 Keep the computer awake with Parliamo running. Bookmark the secure page or add it
 to your home screen. If the firewall asks, allow access on your private network;
 the default ports are **18765 and 19443**. Phone sharing needs Compose 2.24.4+.
-It is remembered on later starts. If your Wi-Fi address changes, repeat step 2;
-the saved certificate authority is retained.
+It is remembered on later starts. If your Wi-Fi address changes, repeat step 2.
+The saved certificate authority is retained.
 
 To return to computer-only access, run `.\start_windows.cmd -ComputerOnly` or
 `bash start_portable.sh --computer-only`. Existing native Linux users can keep
@@ -78,11 +91,12 @@ their [current phone setup](docs/USER_GUIDE.md#use-your-phone-on-the-same-wi-fi)
 Stop Parliamo, then download and extract the latest ZIP. Before starting it,
 copy any existing `.env`, `.portable-mode` and `.portable-phone` files from the
 old folder to the new one to retain custom settings, GPU and phone choices.
-Then run from the new folder:
+Run the update from the new folder to rebuild the app and check for missing
+books and voices.
 
-| Windows terminal | Linux terminal |
+| Windows | Linux terminal |
 | --- | --- |
-| `.\start_windows.cmd -Update` | `bash start_portable.sh --update` |
+| Double-click **`update_windows.cmd`** | `bash start_portable.sh --update` |
 
 Updates need internet. The named Docker volumes retain your learning data and
 models even when the extracted folder changes. Keep the default project name.

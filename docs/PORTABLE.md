@@ -11,7 +11,7 @@ The Compose project is **`gemma-teacher-portable`**. It owns three Docker volume
 
 | Volume | Contents |
 | --- | --- |
-| `gemma-teacher-portable_app-data` | Learner profiles, notes, conversations and saved audio |
+| `gemma-teacher-portable_app-data` | Learner profiles, notes, books, conversations and saved audio |
 | `gemma-teacher-portable_speech-assets` | Downloaded voices and speech recognition model |
 | `gemma-teacher-portable_ollama-data` | Local language model |
 
@@ -26,11 +26,24 @@ copy starts with its own learner profiles and downloads; it does not import your
 existing book recordings or notes automatically. Public lesson resources are
 included. Model and voice downloads are verified and retained for offline use.
 
+## Italian books and voices
+
+First setup downloads the [translator’s PDF and EPUB](https://sites.google.com/site/hpeimdr/)
+and the Nicola narration model (about 335 MB together). It checks the files
+and prepares six volumes with 122 chapters for **Story Time**. The first
+listen generates each page and its word timings on your computer. Replays
+use the saved audio. Sofia uses Paola for Italian explanations and examples.
+Serena is also included.
+
+If a download fails, [run Update](../INSTALL.md#update) while online to
+retry missing books and voices. Normal starts reuse the local files.
+See [reading and optional audio preparation](USER_GUIDE.md#six-volume-italian-hpmor-edition)
+to prepare the entire series in advance.
+
 ## British English voice
 
-First setup tries to install **Cori** for English. To add it to an older
-installation, [update Parliamo](../INSTALL.md#update). While the app is
-running and you're online, run this once from the extracted folder.
+Setup and Update install **Cori**. To install only this voice while the app
+is running, run the following command from the extracted folder.
 
 ```bash
 docker compose exec app python scripts/install_speech_assets.py --english
@@ -41,9 +54,8 @@ download fails, you can keep using Jenny and retry later.
 
 ## French voice
 
-First setup tries to install **SIWIS** for French. To add it to an older
-installation, [update Parliamo](../INSTALL.md#update). While the app is
-running and you're online, run this once from the extracted folder.
+Setup and Update install **SIWIS**. To install only this voice while the app
+is running, run the following command from the extracted folder.
 
 ```bash
 docker compose exec app python scripts/install_speech_assets.py --french
