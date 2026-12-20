@@ -22,12 +22,13 @@ VOICES = {
 
 
 def default_voice(language):
-    """Prefer the offline SIWIS voice once both files have been installed."""
+    """Prefer an upgraded voice only once its model and configuration are installed."""
     model, speaker = VOICES[language]
-    if language == "fr":
-        siwis = model.with_name("fr-siwis.onnx")
-        if siwis.is_file() and siwis.with_suffix(".onnx.json").is_file():
-            return siwis, None
+    upgrade = {"fr": "fr-siwis.onnx", "en": "en-cori.onnx"}.get(language)
+    if upgrade:
+        preferred = model.with_name(upgrade)
+        if preferred.is_file() and preferred.with_suffix(".onnx.json").is_file():
+            return preferred, None
     return model, speaker
 
 

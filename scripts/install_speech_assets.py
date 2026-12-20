@@ -15,9 +15,10 @@ ROOT = Path(__file__).resolve().parent.parent
 MANIFEST = ROOT / "resources/portable-assets.json"
 RECEIPT = ".portable-assets.json"
 
-# Keep the optional upgrade separate so existing UPMC receipts stay valid offline.
-SIWIS_BASE = ("https://huggingface.co/rhasspy/piper-voices/resolve/"
-              "d5de91c972ba5a13cea0e77a63fda1623faac2c1/fr/fr_FR/siwis/medium/")
+# Keep both upgrades separate so existing base receipts stay valid offline.
+PIPER_BASE = ("https://huggingface.co/rhasspy/piper-voices/resolve/"
+              "d5de91c972ba5a13cea0e77a63fda1623faac2c1/")
+SIWIS_BASE = PIPER_BASE + "fr/fr_FR/siwis/medium/"
 SIWIS = (
     {"path": "voices/fr-siwis-MODEL_CARD", "url": SIWIS_BASE + "MODEL_CARD", "size": 284,
      "sha256": "bd8b8d079d4d3d2c4cc20345889bbcd586d72f021a132f93357a763eb5232cce"},
@@ -25,6 +26,15 @@ SIWIS = (
      "sha256": "39479916c2db192b5ac9764daddd0c744d83e023ad890c6976c0633ae4df8959"},
     {"path": "voices/fr-siwis.onnx", "url": SIWIS_BASE + "fr_FR-siwis-medium.onnx", "size": 63_201_294,
      "sha256": "641d1ab097da2b81128c076810edb052b385decc8be3381814802a64a73baf99"},
+)
+CORI_BASE = PIPER_BASE + "en/en_GB/cori/medium/"
+CORI = (
+    {"path": "voices/en-cori-MODEL_CARD", "url": CORI_BASE + "MODEL_CARD", "size": 474,
+     "sha256": "38d76dfde845837b184668f8bab1c6426ad740b1af0fcebc349037822739e536"},
+    {"path": "voices/en-cori.onnx.json", "url": CORI_BASE + "en_GB-cori-medium.onnx.json", "size": 4966,
+     "sha256": "e262c16d7f192f69d4edd6b4ef8a5915379e67495fcc402f1ab15eeb33da3d36"},
+    {"path": "voices/en-cori.onnx", "url": CORI_BASE + "en_GB-cori-medium.onnx", "size": 63_531_379,
+     "sha256": "1899f98e5fb8310154f3c2973f4b8a929ba7245e722b3d3a85680b833d95f10d"},
 )
 
 
@@ -109,10 +119,10 @@ def download(item, target, *, opener=urllib.request.urlopen):
             temporary.unlink(missing_ok=True)
 
 
-def install_french(runtime, *, opener=urllib.request.urlopen):
+def install_voice(runtime, files, name, *, opener):
     """Verify every file before publishing the new voice, model last."""
     runtime = Path(runtime)
-    missing = [item for item in SIWIS if not valid(runtime / item["path"], item)]
+    missing = [item for item in files if not valid(runtime / item["path"], item)]
     if missing:
         (runtime / "voices").mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(dir=runtime / "voices") as staging:
@@ -121,7 +131,15 @@ def install_french(runtime, *, opener=urllib.request.urlopen):
                 download(item, Path(staging) / item["path"], opener=opener)
             for item in missing:
                 (Path(staging) / item["path"]).replace(runtime / item["path"])
-    print("French SIWIS voice verified and ready for offline use.", flush=True)
+    print(f"{name} voice verified and ready for offline use.", flush=True)
+
+
+def install_french(runtime, *, opener=urllib.request.urlopen):
+    install_voice(runtime, SIWIS, "French SIWIS", opener=opener)
+
+
+def install_english(runtime, *, opener=urllib.request.urlopen):
+    install_voice(runtime, CORI, "British English Cori", opener=opener)
 
 
 def install(runtime, *, manifest_path=MANIFEST, opener=urllib.request.urlopen):
@@ -148,25 +166,31 @@ def install(runtime, *, manifest_path=MANIFEST, opener=urllib.request.urlopen):
         Path(temporary).unlink(missing_ok=True)
     print("Speech assets verified and ready for offline use.", flush=True)
     if manifest_path == MANIFEST:
-        try:
-            install_french(runtime, opener=opener)
-        except (OSError, ValueError, HTTPException) as exc:
-            print(f"Keeping the original French voice. SIWIS upgrade failed ({exc})", flush=True)
+        for language, upgrade in (("French", install_french), ("English", install_english)):
+            try:
+                upgrade(runtime, opener=opener)
+            except (OSError, ValueError, HTTPException) as exc:
+                print(f"Keeping the original {language} voice. Upgrade failed ({exc})", flush=True)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--runtime", type=Path, default=Path(os.environ.get("PARLIAMO_RUNTIME", ROOT / "runtime")))
-    parser.add_argument("--french", action="store_true", help="Install or verify only the French SIWIS voice")
-    parser.add_argument("--check", action="store_true", help="Verify base assets or --french checksums offline")
+    voice = parser.add_mutually_exclusive_group()
+    voice.add_argument("--french", action="store_true", help="Install or verify only the French SIWIS voice")
+    voice.add_argument("--english", action="store_true", help="Install or verify only the British English Cori voice")
+    parser.add_argument("--check", action="store_true", help="Verify base assets or the selected voice offline")
     args = parser.parse_args()
     if args.check:
-        ok = (all(valid(args.runtime / item["path"], item) for item in SIWIS) if args.french
+        files = SIWIS if args.french else CORI if args.english else None
+        ok = (all(valid(args.runtime / item["path"], item) for item in files) if files
               else ready(args.runtime, full=True))
         raise SystemExit(0 if ok else 1)
     try:
         if args.french:
             install_french(args.runtime)
+        elif args.english:
+            install_english(args.runtime)
         else:
             install(args.runtime)
     except (OSError, ValueError, HTTPException) as exc:

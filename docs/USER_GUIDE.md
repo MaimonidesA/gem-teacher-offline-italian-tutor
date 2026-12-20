@@ -108,6 +108,21 @@ local asset layout, documented below. It is not a general dependency installer.
 You can supply compatible assets directly without installing GemRadio or Voice
 Typing. Desktop installation is optional: run `./install_desktop.sh` after setup.
 
+### British English voice
+
+Parliamo uses **Cori** for English translations and explanations. Adjust
+**Speaking speed** in Settings to change the pace for all teacher voices.
+To add Cori to an older native installation,
+run this once while online (about 64 MB). Docker users can follow the
+[portable instructions](PORTABLE.md#british-english-voice).
+
+```bash
+python3 scripts/install_speech_assets.py --english
+```
+
+Add `--check` to verify the files offline. The original Jenny voice remains
+available if Cori is missing.
+
 ### French voice
 
 Parliamo prefers **SIWIS** for French translations, explanations and lessons.

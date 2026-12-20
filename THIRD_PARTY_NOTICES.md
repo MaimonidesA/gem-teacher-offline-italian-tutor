@@ -20,7 +20,7 @@ versions are listed in [requirements-portable.txt](requirements-portable.txt),
 base images and the whisper.cpp source archive in [Dockerfile](Dockerfile), and
 exact speech asset URLs, checksums and model-card files in
 [resources/portable-assets.json](resources/portable-assets.json) and
-[the SIWIS installer](scripts/install_speech_assets.py).
+[the speech installer](scripts/install_speech_assets.py).
 
 Piper 1.4.2 is GPL-3.0; its installed package retains the license, and its source
 is available from [OHF-Voice/piper1-gpl](https://github.com/OHF-Voice/piper1-gpl).
@@ -33,6 +33,15 @@ its own volume. Its upstream model license applies. The source repository
 contains no model weights, downloaded voices, private book imports, human
 narration, or learner data. Retain component notices when redistributing a
 prepared installation.
+
+## British English speech on native and portable installations
+
+The preferred English voice is [Piper Cori medium](https://huggingface.co/rhasspy/piper-voices/blob/d5de91c972ba5a13cea0e77a63fda1623faac2c1/en/en_GB/cori/medium/MODEL_CARD).
+[Bryce Beattie](https://brycebeattie.com/files/tts/) trained this voice on
+public domain recordings from [LibriVox](https://librivox.org/). The installer
+verifies the model, configuration and model card. The worker exposes the
+existing phoneme durations in memory to isolate short translations. The
+downloaded files and weights stay unchanged.
 
 ## French speech on native and portable installations
 

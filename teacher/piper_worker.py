@@ -18,7 +18,7 @@ def thread_count():
 def main():
     from piper import PiperVoice, SynthesisConfig
     from piper.config import PiperConfig
-    from french_voice import french_model, write_french
+    from support_voice import timed_model, write_english, write_french
     from story_voice import write_narration
     import onnxruntime
     options = onnxruntime.SessionOptions()
@@ -38,6 +38,7 @@ def main():
             model = req["model"]
             nicola = os.path.basename(os.path.dirname(model)) == 'nicola'
             french = os.path.basename(model) in ('fr.onnx', 'fr-siwis.onnx')
+            english = os.path.basename(model) in ('en.onnx', 'en-cori.onnx')
             if model not in voices:
                 # At most three voices in CPU RAM, including support languages.
                 # Keep the current teacher and frequently used translations hot.
@@ -50,7 +51,8 @@ def main():
                     with open(model + '.json', encoding='utf-8') as config_file:
                         voice_config = PiperConfig.from_dict(json.load(config_file))
                     voices[model] = PiperVoice(config=voice_config, session=onnxruntime.InferenceSession(
-                        french_model(model) if french else model, sess_options=options, providers=['CPUExecutionProvider']))
+                        timed_model(model) if french or english else model,
+                        sess_options=options, providers=['CPUExecutionProvider']))
             voices.move_to_end(model)
             voice = voices[model]
             if nicola:
@@ -62,6 +64,8 @@ def main():
             with wave.open(req["output"], "wb") as wav:
                 if french:
                     write_french(wav, voice, req["text"], syn)
+                elif english:
+                    write_english(wav, voice, req["text"], syn, cori=os.path.basename(model) == 'en-cori.onnx')
                 elif os.path.basename(model) == 'it-giorgio.onnx':
                     result["words"] = write_narration(wav, voice, req["text"], syn)
                 else:

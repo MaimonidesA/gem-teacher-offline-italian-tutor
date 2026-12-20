@@ -26,6 +26,19 @@ copy starts with its own learner profiles and downloads; it does not import your
 existing book recordings or notes automatically. Public lesson resources are
 included. Model and voice downloads are verified and retained for offline use.
 
+## British English voice
+
+First setup tries to install **Cori** for English. To add it to an older
+installation, [update Parliamo](../INSTALL.md#update). While the app is
+running and you're online, run this once from the extracted folder.
+
+```bash
+docker compose exec app python scripts/install_speech_assets.py --english
+```
+
+The download is about 64 MB. Add `--check` to verify it offline. If the
+download fails, you can keep using Jenny and retry later.
+
 ## French voice
 
 First setup tries to install **SIWIS** for French. To add it to an older

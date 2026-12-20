@@ -1,4 +1,4 @@
-"""French playback regressions using standard-library fixtures and an optional real voice."""
+"""Support-language speech with fixtures and optional real offline voices."""
 import io
 import tempfile
 import unittest
@@ -9,7 +9,7 @@ from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
 from teacher import config
-from teacher.french_voice import _pause_cut, french_model, french_word, write_french
+from teacher.support_voice import _pause_cut, french_word, timed_model, write_english, write_french
 from teacher.speech import Speech, voice_for
 
 
@@ -21,21 +21,91 @@ class Delivery:
     noise_w_scale: float = .8
 
 
-def timed_chunk(*, gap=0., word=.2):
-    marks = [('x', 100), (':', 60), (' ', 40), ('a', 150)]
+def timed_chunk(*, gap=0., word=.2, boundary=':'):
+    marks = [('x', 100), (boundary, 60), (' ', 40), ('a', 150)]
     return SimpleNamespace(
         sample_rate=1000, audio_float_array=[.9] * 100 + [gap] * 100 + [word] * 150,
         phoneme_alignments=[SimpleNamespace(phoneme=p, num_samples=n) for p, n in marks])
 
 
-def render(voice, text, speed=1.0, speaker=None):
+def render(voice, text, speed=1.0, speaker=None, *, cori=None):
     stream = io.BytesIO()
     voice.config.sample_rate = 1000
     with wave.open(stream, 'wb') as wav:
-        write_french(wav, voice, text, Delivery(speed, speaker))
+        if cori is None:
+            write_french(wav, voice, text, Delivery(speed, speaker))
+        else:
+            write_english(wav, voice, text, Delivery(speed), cori=cori)
     stream.seek(0)
     with wave.open(stream, 'rb') as wav:
         return wav.readframes(wav.getnframes())
+
+
+class EnglishVoiceTest(unittest.TestCase):
+    def test_short_translations_require_a_quiet_pause_and_never_play_the_prompt(self):
+        self.assertEqual(_pause_cut(timed_chunk(boundary='.'), '.'), 150)
+        self.assertIsNone(_pause_cut(timed_chunk(boundary='.'), ':'))
+        for cori, prefix in [(True, '[[ðɪs.]]'), (False, 'Please repeat:')]:
+            for text, spoken in [('“Put back”', 'Put back'), ('won’t', 'won’t'), ('Speak!', 'Speak')]:
+                with self.subTest(text=text, cori=cori):
+                    voice = Mock()
+                    doubtful = timed_chunk(boundary='.' if cori else ':', gap=.1)
+                    direct = SimpleNamespace(audio_int16_bytes=b'\x11\x22' * 150)
+                    voice.synthesize.side_effect = [[doubtful], [doubtful], [direct]]
+                    audio = render(voice, text, cori=cori)
+                    attempts = voice.synthesize.call_args_list
+                    self.assertEqual(attempts[0].args[0], f'{prefix} {spoken}.')
+                    self.assertTrue(attempts[0].kwargs['include_alignments'])
+                    self.assertEqual(attempts[-1].args[0], spoken + '.')
+                    self.assertEqual(audio, bytes(240) + direct.audio_int16_bytes + bytes(240))
+
+    def test_sentences_have_device_padding_a_gap_and_a_variable_pace(self):
+        voice = Mock()
+        voice.synthesize.return_value = [SimpleNamespace(audio_int16_bytes=part) for part in (b'aa', b'bb')]
+        for speed, scale in [(.85, 1.2155), (1., 1.43), (1.45, 2.)]:
+            result = render(voice, 'He stopped. She spoke', speed, cori=True)
+            self.assertEqual(voice.synthesize.call_args.args[0], 'He stopped. She spoke.')
+            self.assertAlmostEqual(voice.synthesize.call_args.kwargs['syn_config'].length_scale, scale)
+            self.assertEqual(result, bytes(240) + b'aa' + bytes(320) + b'bb' + bytes(240))
+
+    def test_offline_fallback_and_cache_do_not_depend_on_the_italian_teacher(self):
+        with tempfile.TemporaryDirectory() as folder:
+            legacy = Path(folder) / 'en.onnx'
+            preferred = legacy.with_name('en-cori.onnx')
+            legacy.touch()
+            with patch.dict(config.VOICES, en=(legacy, None)):
+                before = Speech.cached_path('When', 'en')
+                preferred.touch()
+                self.assertEqual(voice_for('en', 'sofia'), (legacy, None))
+                preferred.with_suffix('.onnx.json').touch()
+                self.assertEqual(voice_for('en', 'sofia'), (preferred, None))
+                after = Speech.cached_path('When', 'en')
+                self.assertNotEqual(before, after)
+                self.assertEqual(after, Speech.cached_path('When', 'en', teacher='serena'))
+                self.assertNotEqual(after, Speech.cached_path('When', 'en', 1.45))
+                preferred.unlink()
+                self.assertEqual(Speech.cached_path('When', 'en'), before)
+
+    @unittest.skipUnless((config.RUNTIME / 'voices/en-cori.onnx').is_file(), 'Cori is optional')
+    def test_installed_voice_finishes_words_and_respects_slow_replay(self):
+        speech = Speech()
+        with tempfile.TemporaryDirectory() as folder, patch.object(config, 'DATA', Path(folder)):
+            try:
+                durations = []
+                sentence = 'She picked up the book. She put it back on the shelf.'
+                for text, scale in [('When', 1), ('Put back', 1), (sentence, 1), (sentence, 1.45)]:
+                    with wave.open(str(speech.synthesize(text, 'en', scale)), 'rb') as wav:
+                        rate, size = wav.getframerate(), wav.getnframes()
+                        durations.append(size / rate)
+                        pcm = wav.readframes(size)
+                        pad = bytes(2 * round(.12 * rate))
+                        self.assertTrue(pcm.startswith(pad) and pcm.endswith(pad))
+                        self.assertTrue(any(pcm))
+                self.assertTrue(.35 < durations[0] < 1.7)
+                self.assertLess(durations[1], durations[2])
+                self.assertLess(durations[2], durations[3])
+            finally:
+                speech.close()
 
 
 class FrenchVoiceTest(unittest.TestCase):
@@ -103,7 +173,7 @@ class FrenchVoiceTest(unittest.TestCase):
                 self.assertNotEqual(before, after)
                 self.assertEqual(after, Speech.cached_path('Remis', 'fr', teacher='serena'))
                 self.assertNotEqual(after, Speech.cached_path('Remis', 'fr', 1.45))
-                self.assertEqual(french_model(preferred), preferred)
+                self.assertEqual(timed_model(preferred), preferred)
                 preferred.unlink()
                 self.assertEqual(Speech.cached_path('Remis', 'fr'), before)
 

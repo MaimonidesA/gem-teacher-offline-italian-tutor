@@ -72,16 +72,22 @@ class PortableAssetTests(unittest.TestCase):
         self.assertFalse(assets.ready(self.runtime, manifest_path=self.manifest))
 
     def test_french_upgrade_keeps_previous_receipt_and_checks_offline(self):
+        self.check_voice_upgrade("SIWIS", "fr-siwis", "--french", assets.install_french)
+
+    def test_english_upgrade_keeps_previous_receipt_and_checks_offline(self):
+        self.check_voice_upgrade("CORI", "en-cori", "--english", assets.install_english)
+
+    def check_voice_upgrade(self, bundle, stem, flag, upgrade):
         self.install()
         receipt = self.runtime / assets.RECEIPT
         before = receipt.read_bytes()
-        targets = {item["path"] for item in assets.SIWIS}
-        self.assertEqual(targets, {"voices/fr-siwis.onnx", "voices/fr-siwis.onnx.json",
-                                   "voices/fr-siwis-MODEL_CARD"})
-        fixtures = [{**self.item, "path": item["path"]} for item in assets.SIWIS]
-        argv = ["install_speech_assets.py", "--runtime", str(self.runtime), "--french"]
-        with patch.object(assets, "SIWIS", fixtures), patch.object(sys, "argv", argv):
-            assets.install_french(self.runtime, opener=lambda *a, **k: io.BytesIO(self.payload))
+        targets = [item["path"] for item in getattr(assets, bundle)]
+        self.assertEqual(targets, [f"voices/{stem}-MODEL_CARD", f"voices/{stem}.onnx.json",
+                                   f"voices/{stem}.onnx"])
+        fixtures = [{**self.item, "path": target} for target in targets]
+        argv = ["install_speech_assets.py", "--runtime", str(self.runtime), flag]
+        with patch.object(assets, bundle, fixtures), patch.object(sys, "argv", argv):
+            upgrade(self.runtime, opener=lambda *a, **k: io.BytesIO(self.payload))
             self.assertEqual(receipt.read_bytes(), before)
             self.assertTrue(assets.ready(self.runtime, manifest_path=self.manifest))
             with patch.object(assets, "download", side_effect=AssertionError("Must work offline")):
@@ -90,7 +96,7 @@ class PortableAssetTests(unittest.TestCase):
                 with self.assertRaises(SystemExit) as result:
                     assets.main()
                 self.assertEqual(result.exception.code, 0)
-                (self.runtime / "voices/fr-siwis.onnx").write_bytes(b"x" * len(self.payload))
+                (self.runtime / f"voices/{stem}.onnx").write_bytes(b"x" * len(self.payload))
                 with self.assertRaises(SystemExit) as result:
                     assets.main()
                 self.assertEqual(result.exception.code, 1)
@@ -101,17 +107,34 @@ class PortableAssetTests(unittest.TestCase):
         with patch.object(assets, "manifest", return_value=manifest), \
                 patch.object(assets, "download", side_effect=OSError("offline")) as download:
             assets.install(self.runtime)
-            download.assert_called_once()
+            self.assertEqual([call.args[0] for call in download.call_args_list], [assets.SIWIS[0], assets.CORI[0]])
             self.assertTrue(assets.ready(self.runtime, full=True))
             self.assertEqual(list((self.runtime / "voices").iterdir()), [self.runtime / self.item["path"]])
 
-    def test_targeted_french_install_reports_failure_without_publishing_partial_files(self):
-        first = {**self.item, "path": "voices/fr-siwis.onnx.json"}
-        last = {**self.item, "path": "voices/fr-siwis.onnx", "sha256": "0" * 64}
-        with patch.object(assets, "SIWIS", (first, last)), patch.object(assets.time, "sleep"), \
-                self.assertRaisesRegex(ValueError, "Checksum mismatch"):
-            assets.install_french(self.runtime, opener=lambda *a, **k: io.BytesIO(self.payload))
-        self.assertEqual(list((self.runtime / "voices").iterdir()), [])
+    def test_targeted_install_reports_failure_without_publishing_partial_files(self):
+        for bundle, upgrade in (("SIWIS", assets.install_french), ("CORI", assets.install_english)):
+            with self.subTest(bundle=bundle):
+                fixtures = [{**self.item, "path": item["path"]} for item in getattr(assets, bundle)]
+                fixtures[-1]["sha256"] = "0" * 64
+                with patch.object(assets, bundle, fixtures), patch.object(assets.time, "sleep"), \
+                        self.assertRaisesRegex(ValueError, "Checksum mismatch"):
+                    upgrade(self.runtime, opener=lambda *a, **k: io.BytesIO(self.payload))
+                self.assertEqual(list((self.runtime / "voices").iterdir()), [])
+
+    def test_cori_install_succeeds_after_failed_siwis_and_keeps_jenny(self):
+        original = {**self.item, "path": "voices/en.onnx"}
+        self.manifest.write_text(json.dumps({"files": [original]}))
+        self.install()
+        jenny = self.runtime / original["path"]
+        before = jenny.stat().st_mtime_ns
+        fixtures = [{**self.item, "path": item["path"]} for item in assets.CORI]
+        with patch.object(assets, "manifest", return_value=assets.manifest(self.manifest)), \
+                patch.object(assets, "install_french", side_effect=OSError("offline")), \
+                patch.object(assets, "CORI", fixtures):
+            assets.install(self.runtime, opener=lambda *a, **k: io.BytesIO(self.payload))
+            self.assertTrue(assets.ready(self.runtime, full=True))
+            self.assertTrue(all(assets.valid(self.runtime / item["path"], item) for item in fixtures))
+            self.assertEqual(jenny.stat().st_mtime_ns, before)
 
     def test_asset_destinations_cannot_escape_runtime(self):
         for path in ("../outside", "/tmp/outside"):
@@ -127,7 +150,7 @@ class PortableAssetTests(unittest.TestCase):
         for voice in ("it", "fr", "en", "it-serena"):
             self.assertTrue({f"voices/{voice}.onnx", f"voices/{voice}.onnx.json", f"voices/{voice}-MODEL_CARD.md"} <= paths)
         self.assertIn("whisper/ggml-small.bin", paths)
-        for item in [*files, *assets.SIWIS]:
+        for item in [*files, *assets.SIWIS, *assets.CORI]:
             self.assertRegex(item["url"], r"/resolve/[a-f0-9]{40}/")
             self.assertRegex(item["sha256"], r"^[a-f0-9]{64}$")
 
