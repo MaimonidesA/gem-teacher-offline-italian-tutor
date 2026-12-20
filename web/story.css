@@ -184,6 +184,12 @@ main:has(.story-root){padding-top:12px}
 .story-root .story-selection .story-feedback {padding:10px 12px;margin:10px 0 0}
 .story-root .story-selection .story-feedback .story-text-button {font-size:13px;min-height:38px;padding:4px 0}
 .story-root .story-selection .story-feedback p {font-size:15px;line-height:1.5}
+.story-explanation-actions {display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px}
+.story-root .story-explanation-actions [data-story="explanation-translate"] {
+  color:var(--story-green);background:#fffef9;border:1px solid #becfb1;
+  min-height:40px;padding:7px 12px;font-size:13px;line-height:1.3;
+}
+.story-explanation-error {color:#963d27;font-size:13px;line-height:1.45;margin-top:6px}
 .story-transcript-player {display:inline-flex;gap:4px;vertical-align:middle;margin:3px 4px 3px 0}
 .story-root .story-transcript-player select {width:auto;padding:5px}
 .story-root button.is-playing {outline:2px solid #82a78d;outline-offset:1px}

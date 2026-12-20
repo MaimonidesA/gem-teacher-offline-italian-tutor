@@ -861,6 +861,13 @@ and adjust the handles. The popup keeps your Italian quote and the reply togethe
   send the recording automatically, tap **Send** to finish, or **Cancel** to discard it.
   The teacher receives the quote and page with your question.
 
+For a French explanation, tap **Traduire en anglais** (**Translate to English**)
+under the reply. **Listen to translation** reads the English version, switching
+to Italian for marked examples. Tap **Voir en français** (**Show French**) to
+return to the original. You can switch between both versions instantly while
+the reply is open. This leaves your **Help language** unchanged and adds
+no extra entry to your reading history.
+
 Successful requests and answers go into your local reading history. Gemma
 doesn't need that history to explain a selection. If it repeats the selection
 or returns an incomplete answer, the app asks again once. Failed attempts

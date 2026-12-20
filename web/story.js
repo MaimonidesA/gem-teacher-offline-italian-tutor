@@ -58,6 +58,8 @@
     aligned:['Suivi automatique des mots reconnus ; quelques mots peuvent ne pas être repérés.','Automatic timing follows recognized words; some words may not be matched.'],
     untimed:['Audio disponible sans minutage fiable des mots.','Audio available without reliable word timing.'],ended:['Une pause pour comprendre, lire et échanger.','Time to understand, read and discuss.'],
     translate:['Traduire','Translate'],explain:['Expliquer le passage','Explain the passage'],thinking:['Le professeur prépare sa réponse…','Your teacher is preparing a response…'],
+    explanationEnglish:['Traduire en anglais','Translate to English'],explanationFrench:['Voir en français','Show French'],
+    showEnglish:['Voir en anglais','Show English'],translatingExplanation:['Traduction…','Translating…'],
     yourTurn:['À vous de lire','Your turn to read'],readHint:['Lisez une ou deux phrases. Une pause ouvre le retour du professeur.','Read a sentence or two. Pause for your teacher’s feedback.'],
     record:['Lire à voix haute','Read aloud'],stopRecord:['Terminer et corriger','Finish and get feedback'],starting:['Ouverture du micro…','Opening the microphone…'],
     recordNote:['Maximum 29 secondes. Retour vocal si le modèle écoute l’audio ; sinon comparaison de transcription.','Up to 29 seconds. Audio feedback when supported; otherwise transcript comparison.'],
@@ -217,15 +219,51 @@
       <select data-field="transcript-language" data-parent="${e(key)}" aria-label="${e(tr('transcriptVoice'))}">${['it','fr','en'].map(code=>`<option value="${code}" ${lang===code?'selected':''}>${code.toUpperCase()}</option>`).join('')}</select>
     </span>`;
   }
+  const displayedReply=result=>result?.showEnglish?result.english:result;
+  function replyContent(result,resultKey){
+    const shown=displayedReply(result),language=shown.language||m.support;
+    const translated=shown!==result||result.translation;
+    const title=translated?tr('translation'):tr('teacher')+' · '+teacherInfo().name;
+    const play=button('feedback-play',tr(translated?'listenTranslation':'feedbackListen'),`class="story-text-button" data-result="${e(resultKey)}" ${m.recording||result.translating?'disabled':''}`);
+    const body=`<small>${e(title)} · ${e(language.toUpperCase())}</small><p lang="${language==='en'?'en':'fr'}">${emphasis(shown.text)}</p>`;
+    if(!result.explanation)return body+play;
+    const label=result.translating?'translatingExplanation':result.showEnglish?'explanationFrench':result.english?'showEnglish':'explanationEnglish';
+    const toggle=button('explanation-translate',tr(label),`data-result="${e(resultKey)}" ${m.recording||m.navigating||result.translating?'disabled':''}`);
+    const error=result.translationError?`<div class="story-explanation-error" role="alert">${e(result.translationError)}</div>`:'';
+    return `<div data-story-explanation="${e(resultKey)}" aria-live="polite">${body}<div class="story-explanation-actions">${play}${toggle}</div>${error}</div>`;
+  }
   function feedback(result,resultKey){
     if(!result)return '';
-    const translation=result.translation,language=result.language||m.support,transcriptKey='transcript:'+resultKey;
+    const transcriptKey='transcript:'+resultKey;
     const transcript=result.heard?`<div class="story-heard"><small>${e(tr('heard'))}</small><p dir="auto">${e(result.heard)}</p>
       ${transcriptPlayback(result,resultKey)}
       ${translationButtons('transcript-translate',transcriptKey,tr('translateTranscript'),`data-parent="${e(resultKey)}"`)}
       ${busy(transcriptKey)?`<p role="status">${e(tr('thinking'))}</p>`:feedback(m.results[transcriptKey],transcriptKey)}</div>`:'';
-    const title=translation?tr('translation'):tr('teacher')+' · '+teacherInfo().name;
-    return `<div class="story-feedback" data-verbatim>${transcript}<small>${e(title)} · ${e(language.toUpperCase())}</small><p lang="${language==='en'?'en':'fr'}">${emphasis(result.text)}</p>${button('feedback-play',tr(translation?'listenTranslation':'feedbackListen'),`class="story-text-button" data-result="${e(resultKey)}" ${m.recording?'disabled':''}`)}</div>`;
+    return `<div class="story-feedback" data-verbatim>${transcript}${replyContent(result,resultKey)}</div>`;
+  }
+  async function toggleExplanation(key){
+    const result=m.results[key],token=generation;
+    if(!result?.explanation||result.translating||recorder||m.navigating)return;
+    pauseNarration();stopTeacher();
+    // Replace only this answer, leaving the quote, transcript and draft intact.
+    const refresh=()=>{
+      if(!live(token)||m.results[key]!==result)return;
+      const el=root.querySelector(`[data-story-explanation="${CSS.escape(key)}"]`);
+      if(!el)return;
+      const focused=el.contains(document.activeElement);
+      el.outerHTML=replyContent(result,key);
+      if(focused)root.querySelector(`[data-story="explanation-translate"][data-result="${CSS.escape(key)}"]`)?.focus({preventScroll:true});
+      updateSpeechButtons();positionFloating();positionSelectionToolbar();
+    };
+    if(result.english){result.showEnglish=!result.showEnglish;refresh();return;}
+    result.translating=true;result.translationError='';refresh();
+    try{
+      result.english=await request('/api/story/explanation-translation',{
+        text:result.text,speech_segments:resultSpeechSegments(result)||undefined,language:'en'
+      });
+      result.showEnglish=true;
+    }catch(error){result.translationError=errorText(error);}
+    finally{result.translating=false;refresh();}
   }
   function narratorName(){
     if(m.narration==='imported')return m.chapter.source?.narrator||tr('recorded');
@@ -263,9 +301,10 @@
   function liveReply(){
     const reply=m.liveReply;
     if(!m.liveMode||!reply||m.dockOpen)return '';
+    const explanation=m.results[reply.explanationKey];
     return `<div class="story-live-reply" role="status">
       ${reply.heard?`<small>${e(tr('learner'))} · ${e(reply.heard)}</small>`:''}
-      ${reply.text?`<p lang="${e(reply.language||state.data.settings.base)}">${emphasis(reply.text)}</p>`:''}
+      ${explanation?.explanation?replyContent(explanation,reply.explanationKey):reply.text?`<p lang="${e(reply.language||state.data.settings.base)}">${emphasis(reply.text)}</p>`:''}
     </div>`;
   }
   function floatingControls(){
@@ -1205,7 +1244,8 @@
         m.drafts[k]=r.heard;
       }
       if(quote&&options.text&&m.drafts[k]?.trim()===options.text)delete m.drafts[k];
-      m.results[k]={...r,...(options.selectedText?{selected_text:options.selectedText,question:options.text||''}:{})};
+      m.results[k]={...r,explanation:action==='explain'&&r.language==='fr'&&r.feedback_kind!=='unclear',
+        ...(options.selectedText?{selected_text:options.selectedText,question:options.text||''}:{})};
       if(quote&&options.selectedText&&action==='translate'){
         quote.translations||={};
         quote.translations[language]=m.results[k];
@@ -1222,7 +1262,8 @@
         if(action==='read'&&r.feedback_kind!=='unclear'&&guide.scope!=='chapter')askGuideQuestion('section',false);
       }
       const liveReply=options.liveReply&&m.liveMode&&options.liveReply===m.liveReply;
-      if(current&&liveReply)Object.assign(m.liveReply,{text:r.text,language:r.language||language});
+      if(current&&liveReply)Object.assign(m.liveReply,{text:r.text,language:r.language||language,explanationKey:k});
+      else if(m.liveReply?.explanationKey===k)m.liveReply=null;
       const q=action==='read'&&r.feedback_kind!=='unclear'&&m.guide?.stage==='question'?guideQuestion():null;
       const automatic=state.data.settings.auto_speak&&(action!=='translate'||state.data.settings.auto_translate);
       if(current&&(options.liveReply?liveReply:automatic||m.liveMode&&q)){
@@ -1501,7 +1542,8 @@
       return;
     }
     if(action==='question-translation'||action==='question-play'){const q=exerciseItems(b.dataset.scope).find(q=>q.id===b.dataset.question);if(!q)return;if(action==='question-play')return speakQuestion(q);return help('translate',{key:'question:'+q.id,questionId:q.id,language:b.dataset.language});}
-    if(action==='feedback-play'){let r=m.results[b.dataset.result];if(!r&&b.dataset.result.startsWith('answer:')){const a=m.answers[b.dataset.result.slice(7)];r=savedFeedback(a);}speakResult(r,b.dataset.result);return;}
+    if(action==='explanation-translate')return toggleExplanation(b.dataset.result);
+    if(action==='feedback-play'){let r=m.results[b.dataset.result];if(!r&&b.dataset.result.startsWith('answer:')){const a=m.answers[b.dataset.result.slice(7)];r=savedFeedback(a);}speakResult(displayedReply(r),b.dataset.result);return;}
     if(action==='complete-section'){if(!m.completedSections.includes(section().id))m.completedSections.push(section().id);draw();return saveProgress();}
     if(action==='complete-chapter'&&m.chapter.sections.every(s=>m.completedSections.includes(s.id))){m.completed=true;m.book.chapters.find(c=>c.number===m.chapter.number).completed=true;draw();return saveProgress();}
     if(action==='save')return saveProgress();

@@ -18,7 +18,7 @@ from .speech import Speech, transcribe
 from .spoken_text import speech_text
 from .store import Store
 from .profiles import Profiles
-from .story import NARRATED_BOOKS, StoryLibrary
+from .story import NARRATED_BOOKS, StoryLibrary, explanation_translation
 from .story_audio import StoryAudio
 from .story_live import live_turn
 
@@ -340,10 +340,12 @@ class Handler(BaseHTTPRequestHandler):
                     return self.json(StoryAudio(store, library, reader).speech_for(data))
                 if path == '/api/story/audio':
                     return self.json(StoryAudio(store, library, self.server.speech).import_audio(data))
-                if path in ('/api/story/import', '/api/story/help', '/api/story/live'):
+                if path in ('/api/story/import', '/api/story/help', '/api/story/live', '/api/story/explanation-translation'):
                     if not TURN_LOCK.acquire(blocking=False):
                         return self.json({'error': 'Le professeur répond déjà / The teacher is busy. Please retry.'}, 409)
                     try:
+                        if path == '/api/story/explanation-translation':
+                            return self.json(explanation_translation(data, store.settings()['model']))
                         if path == '/api/story/live':
                             return self.json(live_turn(library, data))
                         return self.json(library.import_book(data) if path.endswith('/import') else library.help(data))

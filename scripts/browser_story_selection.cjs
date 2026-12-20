@@ -45,7 +45,7 @@ async function waitUntil(check,label){
  }
 }
 (async()=>{
- const temp=fs.mkdtempSync(path.join(os.tmpdir(),'parliamo-selection-stories-'));let server,browser,logs='',heldHelp,holdHelp=false;
+ const temp=fs.mkdtempSync(path.join(os.tmpdir(),'parliamo-selection-stories-'));let server,browser,logs='',heldHelp,holdHelp=false,heldTranslation;
  try{
  server=spawn('python3',['-c',fixture],{cwd:path.resolve(__dirname,'..'),env:{...process.env,PARLIAMO_DATA:temp}});
  const base=await new Promise((resolve,reject)=>{const timeout=setTimeout(()=>reject(Error(logs||'Server startup timed out')),10000);server.stdout.on('data',chunk=>{logs+=chunk;const url=logs.match(/http:\/\/127\.0\.0\.1:\d+/);if(url){clearTimeout(timeout);resolve(url[0]);}});server.stderr.on('data',chunk=>logs+=chunk);server.once('exit',code=>{clearTimeout(timeout);reject(Error('Fixture exited '+code+': '+logs));});});
@@ -62,6 +62,11 @@ async function waitUntil(check,label){
  await page.route('**/api/speech',route=>{speech.push(route.request().postDataJSON());return route.fulfill({json:{url:teacher}});});
  const releaseHelp=async route=>{const response=await route.fetch();await route.fulfill({response});};
  await page.route('**/api/story/help',route=>{help.push(route.request().postDataJSON());if(holdHelp){holdHelp=false;heldHelp=route;return;}return route.continue();});
+ const explanationURL='**/api/story/explanation-translation',translated=[],toggleSelector='[data-story="explanation-translate"]';
+ const english={text:'A translation of the original explanation.',language:'en'};
+ const sendEnglish=route=>route.fulfill({json:{...english,speech_segments:[english]}});
+ const translateExplanation=route=>{translated.push(route.request().postDataJSON());return sendEnglish(route);};
+ await page.route(explanationURL,translateExplanation);
  const select=async(start,end)=>{const selected=await page.evaluate(({start,end})=>{const passage=document.querySelector('.story-passage'),walk=document.createTreeWalker(passage,NodeFilter.SHOW_TEXT),range=document.createRange();let n,offset=0,started=false;while((n=walk.nextNode())){const next=offset+n.textContent.length;if(!started&&start<next){range.setStart(n,start-offset);started=true;}if(started&&end<=next){range.setEnd(n,end-offset);break;}offset=next;}const selection=getSelection();selection.removeAllRanges();selection.addRange(range);return range.toString().trim();},{start,end});await page.waitForFunction(text=>document.querySelector('.story-selection blockquote')?.textContent===text,selected);return selected;};
  const popup=page.locator('.story-selection');
  const result=async action=>{
@@ -106,6 +111,7 @@ async function waitUntil(check,label){
   await listen(popup.locator(`[data-story="selection-toolbar-translate"][data-language="${language}"]`),language,translation);
   await result('translate');
   const reply=popup.locator('[data-selection-action="translate"]');
+  assert.equal(await reply.locator(toggleSelector).count(),0);
   assert.equal(await reply.locator(`p[lang="${language}"]`).textContent(),translation);
   assert.equal(help.at(-1).selected_text,word);assert.equal(help.at(-1).action,'translate');
   assert.equal(help.at(-1).language,language);assert.equal(help.at(-1).text,undefined);
@@ -121,6 +127,35 @@ async function waitUntil(check,label){
  assert.equal(help.length,beforeSwitch,'Switching back to French should reuse the translation');
  assert.equal(await page.locator('[data-field="support"]').inputValue(),'fr');
  assert.equal(await page.locator('.story-help-buttons').isVisible(),false);
+ // Translating an existing explanation keeps the original available, even after an error.
+ await popup.locator('[data-story="selection-toolbar-explain"]').click();
+ await result('explain');
+ const explanation=popup.locator('[data-selection-action="explain"]');
+ const toggle=explanation.locator(toggleSelector),original=await explanation.locator('p[lang="fr"]').textContent();
+ const helpAfterExplanation=help.length;
+ await page.route(explanationURL,route=>route.fulfill({status:400,json:{error:'Translation unavailable'}}),{times:1});
+ await Promise.all([page.waitForResponse(explanationURL),toggle.click()]);
+ await explanation.locator('.story-explanation-error[role="alert"]').waitFor();
+ await explanation.locator(toggleSelector+':enabled').waitFor();
+ assert.equal(await explanation.locator('p[lang="fr"]').textContent(),original);
+ await toggle.click();
+ await explanation.locator('p[lang="en"]').waitFor();
+ assert.equal(await explanation.locator('.story-explanation-error').count(),0);
+ assert.deepEqual(translated,[{text:original,language:'en',speech_segments:[{text:original,language:'fr'}]}]);
+ assert.equal(await explanation.locator('p[lang="en"]').textContent(),english.text);
+ assert.equal(await explanation.locator('p[lang="fr"]:visible').count(),0);
+ await listen(explanation.locator('[data-story="feedback-play"]'),'en',english.text);
+ await toggle.click();
+ assert.equal(await explanation.locator('p[lang="fr"]').textContent(),original);
+ await listen(explanation.locator('[data-story="feedback-play"]'),'fr',original);
+ await toggle.click();
+ await explanation.locator('p[lang="en"]').waitFor();
+ assert.equal(translated.length,1,'Switching languages should reuse the same translation');
+ assert.equal(help.length,helpAfterExplanation,'Translating the answer must not ask for a new explanation');
+ await listen(explanation.locator('[data-story="feedback-play"]'),'en',english.text);
+ assert.equal(await page.locator('[data-field="support"]').inputValue(),'fr');
+ assert.equal(await page.evaluate(()=>getSelection().toString()),word);
+ await anchored(page,selectedScroll);
  await page.locator('[data-story="floating-book"]').click();await page.waitForFunction(()=>window.__audios.some(a=>a.src.includes('/story-audio/')&&!a.paused));assert.equal(await page.evaluate(()=>audioPlayer.active),false);assert(await page.evaluate(t=>window.__audios.find(a=>a.src.includes('/story-audio/')).currentTime>=t,paused));
  // Native keyboard extension updates the pinned selection; complete sentences and cross-word ranges work too.
  await page.evaluate(()=>getSelection().modify('extend','forward','word'));await page.waitForFunction(word=>document.querySelector('.story-selection blockquote')?.textContent!==word,word);
@@ -185,6 +220,20 @@ async function waitUntil(check,label){
  assert.equal(help.at(-1).audio,undefined);
  // Replacing a selection while a reply is pending suppresses stale voice and keeps the new quote visible.
  await popup.locator('[data-story="selection-clear"]').click();await select(0,word.length);holdHelp=true;await page.locator('[data-story="selection-toolbar-explain"]').click();await waitUntil(()=>heldHelp,'pending teacher request');const nextStart=fullText.indexOf(' ')+1,nextEnd=fullText.indexOf(' ',nextStart);const nextWord=await select(nextStart,nextEnd);const before=speech.length;await releaseHelp(heldHelp);heldHelp=null;await page.waitForTimeout(200);assert.equal(speech.length,before);assert.equal(await page.locator('.story-selection blockquote').textContent(),nextWord);assert.equal(await page.locator('.story-selection-result').count(),0);
+ // A late English translation cannot replace the next selected word or start playback.
+ await page.locator('[data-field="support"]').selectOption('fr');
+ await popup.locator('[data-story="selection-toolbar-explain"]').click();
+ await result('explain');
+ await page.route(explanationURL,route=>{heldTranslation=route;},{times:1});
+ await toggle.click();
+ await waitUntil(()=>heldTranslation,'pending explanation translation');
+ await select(0,word.length);
+ const afterReplace=speech.length;
+ await sendEnglish(heldTranslation);heldTranslation=null;
+ await page.waitForTimeout(200);
+ assert.equal(await popup.locator('blockquote').textContent(),word);
+ assert.equal(await popup.locator('.story-selection-result').count(),0);
+ assert.equal(speech.length,afterReplace);
  // Outside or cross-boundary text is never treated as a passage selection. Whole-passage controls still work.
  await page.evaluate(()=>{const r=document.createRange();r.selectNodeContents(document.querySelector('.story-header h1'));getSelection().removeAllRanges();getSelection().addRange(r);});await page.waitForFunction(()=>!document.querySelector('.story-selection'));await page.locator('[data-story="translate"][data-language="fr"]').click();await page.locator('.story-reader>[data-verbatim].story-feedback').waitFor();assert.equal(help.at(-1).selected_text,undefined);assert.equal(help.at(-1).text,undefined);
  await select(0,word.length);await page.evaluate(()=>{const r=document.createRange();r.setStart(document.querySelector('.story-word').firstChild,0);r.setEndAfter(document.querySelector('.story-audio-status'));getSelection().removeAllRanges();getSelection().addRange(r);});await page.waitForFunction(()=>!document.querySelector('.story-selection'));
@@ -214,6 +263,7 @@ async function waitUntil(check,label){
  // Phone touch controls keep a native selected range pinned through a tap and asynchronous response.
  const phone=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true});phone.on('pageerror',error=>errors.push(error.message));await phone.route('**/api/speech',route=>route.fulfill({json:{url:teacher}}));await phone.route('**'+teacher,route=>route.fulfill({contentType:'audio/wav',body:wav(2)}));await phone.goto(base);await phone.waitForFunction(()=>state.data);await phone.locator('.sidebar [data-view="story"]').click();await phone.locator('.story-passage').waitFor();await phone.locator('.story-word').first().evaluate(word=>word.scrollIntoView({block:'center',behavior:'instant'}));const touchWord=await phone.evaluate(()=>{const r=document.createRange();r.selectNodeContents(document.querySelector('.story-word'));getSelection().removeAllRanges();getSelection().addRange(r);return r.toString();});await phone.locator('.story-selection-toolbar:not([hidden])').waitFor();
  const phoneScroll=await phone.evaluate(()=>scrollY);
+ await phone.route(explanationURL,translateExplanation);
  await anchored(phone,phoneScroll);
  for(const [language,translation] of [['fr','Quand'],['en','When']]){
   await phone.locator(`[data-story="selection-toolbar-translate"][data-language="${language}"]`).tap();
@@ -227,6 +277,14 @@ async function waitUntil(check,label){
  await phone.locator('[data-story="selection-toolbar-explain"]').tap();
  await phone.locator('.story-selection [data-selection-action="explain"] .story-feedback').waitFor();
  assert.equal(await phone.locator('.story-selection blockquote').textContent(),touchWord);
+ const phoneExplanation=phone.locator('.story-selection [data-selection-action="explain"]');
+ const touchOriginal=await phoneExplanation.locator('p[lang="fr"]').textContent();
+ await phoneExplanation.locator(toggleSelector).tap();
+ assert.equal(await phoneExplanation.locator('p[lang="en"]').textContent(),english.text);
+ await anchored(phone,phoneScroll);
+ await phoneExplanation.locator(toggleSelector).tap();
+ assert.equal(await phoneExplanation.locator('p[lang="fr"]').textContent(),touchOriginal);
+ assert.equal(await phone.locator('[data-field="support"]').inputValue(),'fr');
  await anchored(phone,phoneScroll);
  await phone.locator('[data-story="selection-toolbar-ask"]').tap();
  await phone.locator('#story-selection-question').fill('Come si usa?');
@@ -238,10 +296,18 @@ async function waitUntil(check,label){
  });
  await phone.locator('.story-selection button[type="submit"]').tap();
  await phone.locator('.story-selection [data-selection-action="ask"] .story-feedback').waitFor();
+ const phoneAnswer=phone.locator('.story-selection [data-selection-action="ask"]');
+ const answerText=await phoneAnswer.locator('.story-feedback p[lang="fr"]').textContent();
+ const translationCount=translated.length;
+ await phoneAnswer.locator(toggleSelector).tap();
+ assert.equal(await phoneAnswer.locator('.story-feedback p[lang="en"]').textContent(),english.text);
+ assert.equal(translated.length,translationCount+1);
+ assert.equal(translated.at(-1).text,answerText);
+ assert.match(await phoneAnswer.textContent(),/Come si usa\?/);
  assert.equal(await phone.locator('.story-selection blockquote').textContent(),touchWord);
  for(const [width,height]of [[320,740],[390,844],[844,390]]){await phone.setViewportSize({width,height});assert.equal(await phone.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);}await phone.close();
  await select(0,word.length);await page.evaluate(async()=>{const p=await api('/api/profiles',{name:'Another reader',base:'en'});await switchProfile(p.id);});await page.locator('.sidebar [data-view="story"]').click();await page.locator('.story-passage').waitFor();assert.equal(await page.locator('.story-selection').count(),0);await select(0,word.length);await page.locator('[data-story="selection-clear"]').click();assert.equal(await page.locator('.story-selection').count(),0);assert.equal(await page.evaluate(()=>getSelection().toString()),'');
  assert.deepEqual(await page.evaluate(()=>window.__overlaps),[]);assert.deepEqual(errors,[]);assert.deepEqual(external,[]);
- const report={passed:true,realBackend:true,mouseSelection:true,keyboardExtension:true,sentenceSelection:true,customQuestionContext:true,spokenSelectionQuestion:true,originalTranscriptReplay:true,italianSelectionSample:true,singleAnchoredPopup:true,translationReplay:true,frAndEn:true,nativeSelectionSurvivesRedraw:true,draftFocusPreserved:true,staleReplySilent:true,exactNarratorResume:true,outsideSelectionRejected:true,scopeIsolation:true,mobileTouch:true,nearbyToolbarInViewport:true,mobileLayouts:true,noAudioOverlap:true,errors};if(process.env.STORY_SELECTION_REPORT){fs.mkdirSync(path.dirname(process.env.STORY_SELECTION_REPORT),{recursive:true});fs.writeFileSync(process.env.STORY_SELECTION_REPORT,JSON.stringify(report,null,2));}console.log(JSON.stringify(report));
- }catch(error){if(browser)for(const context of browser.contexts())for(const p of context.pages())console.error(await p.evaluate(()=>({selected:document.querySelector('.story-selection')?.textContent,error:document.querySelector('.story-error')?.textContent,selection:getSelection().toString()})).catch(()=>null));console.error(logs.slice(-1500));throw error;}finally{if(heldHelp)await heldHelp.abort().catch(()=>{});if(browser)await browser.close();if(server){server.kill('SIGTERM');await new Promise(resolve=>{if(server.exitCode!==null)return resolve();server.once('exit',resolve);setTimeout(()=>{if(server.exitCode===null)server.kill('SIGKILL');resolve();},5000).unref();});}fs.rmSync(temp,{recursive:true,force:true});}
+ const report={passed:true,realBackend:true,mouseSelection:true,keyboardExtension:true,sentenceSelection:true,customQuestionContext:true,spokenSelectionQuestion:true,originalTranscriptReplay:true,italianSelectionSample:true,singleAnchoredPopup:true,translationReplay:true,explanationTranslation:true,frAndEn:true,nativeSelectionSurvivesRedraw:true,draftFocusPreserved:true,staleReplySilent:true,exactNarratorResume:true,outsideSelectionRejected:true,scopeIsolation:true,mobileTouch:true,nearbyToolbarInViewport:true,mobileLayouts:true,noAudioOverlap:true,errors};if(process.env.STORY_SELECTION_REPORT){fs.mkdirSync(path.dirname(process.env.STORY_SELECTION_REPORT),{recursive:true});fs.writeFileSync(process.env.STORY_SELECTION_REPORT,JSON.stringify(report,null,2));}console.log(JSON.stringify(report));
+ }catch(error){if(browser)for(const context of browser.contexts())for(const p of context.pages())console.error(await p.evaluate(()=>({selected:document.querySelector('.story-selection')?.textContent,error:document.querySelector('.story-error')?.textContent,selection:getSelection().toString()})).catch(()=>null));console.error(logs.slice(-1500));throw error;}finally{if(heldTranslation)await heldTranslation.abort().catch(()=>{});if(heldHelp)await heldHelp.abort().catch(()=>{});if(browser)await browser.close();if(server){server.kill('SIGTERM');await new Promise(resolve=>{if(server.exitCode!==null)return resolve();server.once('exit',resolve);setTimeout(()=>{if(server.exitCode===null)server.kill('SIGKILL');resolve();},5000).unref();});}fs.rmSync(temp,{recursive:true,force:true});}
 })().catch(error=>{console.error(error);process.exit(1);});

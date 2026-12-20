@@ -7,7 +7,7 @@ from unittest.mock import patch
 from teacher import config, engine
 from teacher.spoken_text import speech_text
 from teacher.store import Store
-from teacher.story import StoryLibrary
+from teacher.story import StoryLibrary, explanation_translation
 
 
 class StorySpeechTests(unittest.TestCase):
@@ -29,6 +29,40 @@ class StorySpeechTests(unittest.TestCase):
         self.assertEqual(''.join(segment['text'] for segment in result['speech_segments']), speech_text(result['text']))
         self.assertTrue(all(segment['language'] in ('it', 'fr', 'en') and segment['text'].strip()
                             for segment in result['speech_segments']))
+
+    def test_translate_displayed_explanation_keeps_italian_examples_and_voices(self):
+        parts = [{'text': 'Le mot ', 'language': 'fr'}, {'text': 'sbadigliò', 'language': 'it'},
+                 {'text': ' vient de ', 'language': 'fr'}, {'text': 'sbadigliare', 'language': 'it'},
+                 {'text': ' et signifie « il bâilla ».', 'language': 'fr'}]
+        request = {'text': ''.join(s['text'] for s in parts), 'language': 'en', 'speech_segments': parts}
+        good = self.reply('The word [[IT1]] comes from [[IT2]] and means “he yawned”.')
+        for bad in ('Missing [[IT1]]', 'Wrong order [[IT2]] and [[IT1]]', 'Extra [[IT1]] [[IT2]] [[IT3]]'):
+            with self.subTest(bad=bad), patch.object(engine, 'model_info', return_value={}), \
+                    patch.object(engine, 'query', side_effect=[self.reply(bad), good]) as query:
+                translated = explanation_translation(request, 'test-model')
+            self.assertEqual(query.call_count, 2)
+            self.assertNotIn('sbadigliare', query.call_args.args[1]['messages'][1]['content'])
+            self.assertEqual(translated['text'], 'The word sbadigliò comes from sbadigliare and means “he yawned”.')
+            self.assertEqual([s['language'] for s in translated['speech_segments']], ['en', 'it', 'en', 'it', 'en'])
+            self.assert_complete_speech(translated)
+
+    def test_explanation_translation_retries_a_copied_french_definition_as_prose(self):
+        for quote in ('« il se leva »', '“il se leva”', '"il se leva"', "'il se leva'"):
+            source = f'Cela signifie {quote}.'
+            replies = [self.reply('This means "il se leva".'), self.reply('This means he got up.')]
+            with self.subTest(quote=quote), patch.object(engine, 'model_info', return_value={}), \
+                    patch.object(engine, 'query', side_effect=replies) as query:
+                translated = explanation_translation({'text': source, 'language': 'en'}, 'test-model')
+            self.assertEqual(query.call_args.args[1]['messages'][1]['content'], 'Cela signifie il se leva.')
+            self.assertEqual(translated['text'], 'This means he got up.')
+
+    def test_explanation_translation_rejects_repeated_french_or_incomplete_output(self):
+        text = 'Cela signifie qu’il a bâillé.'
+        for response in (self.reply(text), self.reply('***'), {**self.reply('He'), 'done_reason': 'length'}):
+            with self.subTest(response=response), patch.object(engine, 'model_info', return_value={}), \
+                    patch.object(engine, 'query', return_value=response) as query, self.assertRaises(ValueError):
+                explanation_translation({'text': text, 'language': 'en'}, 'test-model')
+            self.assertEqual(query.call_count, 2)
 
     def test_help_returns_clean_text_and_voice_switches_without_an_additional_model_call(self):
         response = 'La phrase <it>Avevo sei anni</it> signifie j’avais six ans, ou <en>I was six years old.</en>'

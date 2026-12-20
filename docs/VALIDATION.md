@@ -15,7 +15,7 @@ cached starts, updates, CPU/GPU choices, resource defaults, phone sharing, stop,
 and failures. They do **not** install Docker Desktop or simulate its WSL backend.
 A Linux container cannot simulate Windows desktop behavior.
 
-The suite contains 337 Python tests and 156 Windows PowerShell assertions.
+The suite contains 342 Python tests and 156 Windows PowerShell assertions.
 One speech test requires the locally installed SIWIS voice and skips when
 it is absent. Browser regressions also cover teacher-guided chapters, selected
 passage questions and mobile layouts.
@@ -32,7 +32,12 @@ hardware-specific guarantees.
   and played real French and English explanations from local Gemma and Piper.
   Tests cover repeated or incomplete answers, retention of the original
   transcript on retry and exclusion of failed replies from reading history.
-
+- At 320 and 390 pixels wide, mobile Chromium displayed an English translation
+  inside the selection popup and restored the original French reply. Tests
+  cover the Italian examples and their voices, retry after a failed translation,
+  changing the selection mid-request and keeping reading history unchanged.
+  Desktop HTTP and Wi-Fi HTTPS both translated a sample explanation of
+  “sbadigliò” and marked the word for the Italian voice between English phrases.
 - The local SIWIS voice produced 438 isolated word clips across six speeds.
   Each had a timed, quiet cut before the word and audible speech afterward.
   Listening checks included “Remis”, “ou”, “yeux” and complete sentences.

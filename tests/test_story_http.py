@@ -162,6 +162,46 @@ class StoryHTTPTests(unittest.TestCase):
         self.assertEqual(self.call('/api/export')['story'], before)
         self.assertEqual(self.call('/api/story/chapter?number=1')['progress']['answers'], {})
 
+    def test_explanation_translation_uses_only_the_displayed_reply_without_saving_a_turn(self):
+        self.call('/api/story/import', {'replace': True, 'chapters': [
+            {'number': 1, 'text': 'Il ragazzo sbadigliò vicino alla finestra.'}]})
+        source, english = "Cela signifie qu'il a bâillé.", 'This means he yawned.'
+        question = 'What did the boy do?'
+        with patch.object(engine, 'model_info', return_value={}), patch.object(engine, 'query') as query:
+            query.return_value = {'message': {'content': json.dumps({'text': source})}}
+            reply = self.call('/api/story/help', {'chapter': 1, 'action': 'explain', 'language': 'fr',
+                                                  'selected_text': 'sbadigliò', 'text': question})
+            before = self.call('/api/export')['story']
+            query.reset_mock()
+            query.return_value = {'message': {'content': json.dumps({'text': english})}}
+            result = self.call('/api/story/explanation-translation', {
+                'text': reply['text'], 'speech_segments': reply['speech_segments'], 'language': 'en'})
+        query.assert_called_once()
+        messages = json.dumps(query.call_args.args[1]['messages'], ensure_ascii=False)
+        self.assertIn(source, messages)
+        self.assertNotIn(question, messages)
+        self.assertNotIn('sbadigliò', messages)
+        self.assertNotIn('finestra', messages)
+        self.assertEqual(result, {'text': english, 'language': 'en',
+                                  'speech_segments': [{'text': english, 'language': 'en'}]})
+        self.assertEqual(self.call('/api/export')['story'], before)
+        self.assertFalse(TURN_LOCK.locked())
+
+    def test_explanation_translation_rejects_bad_input_and_respects_the_teacher_lock(self):
+        endpoint = '/api/story/explanation-translation'
+        request = {'text': 'Voici le sens du mot.', 'language': 'en'}
+        invalid = ({'language': 'en'}, {**request, 'language': 'it'}, {**request, 'selected_text': 'parola'},
+                   {**request, 'speech_segments': [{'text': 'Autre phrase.', 'language': 'fr'}]})
+        with patch.object(engine, 'model_info', side_effect=AssertionError('Reject before model')):
+            for body in invalid:
+                with self.subTest(body=body), self.assertRaises(urllib.error.HTTPError) as error:
+                    self.call(endpoint, body)
+                self.assertEqual(error.exception.code, 400)
+                self.assertFalse(TURN_LOCK.locked())
+            with TURN_LOCK, self.assertRaises(urllib.error.HTTPError) as busy:
+                self.call(endpoint, request)
+            self.assertEqual(busy.exception.code, 409)
+
     def test_book_selection_import_audio_progress_and_export_are_isolated(self):
         book = 'hitchhikers-guide'
         catalog = self.call('/api/story')['books']
