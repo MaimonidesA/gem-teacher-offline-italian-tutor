@@ -2,6 +2,7 @@
 """Download pinned speech assets once; normal startup only checks local receipts."""
 import argparse
 import hashlib
+from http.client import HTTPException
 import json
 import os
 from pathlib import Path
@@ -13,6 +14,18 @@ import urllib.request
 ROOT = Path(__file__).resolve().parent.parent
 MANIFEST = ROOT / "resources/portable-assets.json"
 RECEIPT = ".portable-assets.json"
+
+# Keep the optional upgrade separate so existing UPMC receipts stay valid offline.
+SIWIS_BASE = ("https://huggingface.co/rhasspy/piper-voices/resolve/"
+              "d5de91c972ba5a13cea0e77a63fda1623faac2c1/fr/fr_FR/siwis/medium/")
+SIWIS = (
+    {"path": "voices/fr-siwis-MODEL_CARD", "url": SIWIS_BASE + "MODEL_CARD", "size": 284,
+     "sha256": "bd8b8d079d4d3d2c4cc20345889bbcd586d72f021a132f93357a763eb5232cce"},
+    {"path": "voices/fr-siwis.onnx.json", "url": SIWIS_BASE + "fr_FR-siwis-medium.onnx.json", "size": 4875,
+     "sha256": "39479916c2db192b5ac9764daddd0c744d83e023ad890c6976c0633ae4df8959"},
+    {"path": "voices/fr-siwis.onnx", "url": SIWIS_BASE + "fr_FR-siwis-medium.onnx", "size": 63_201_294,
+     "sha256": "641d1ab097da2b81128c076810edb052b385decc8be3381814802a64a73baf99"},
+)
 
 
 def manifest(path=MANIFEST):
@@ -96,6 +109,21 @@ def download(item, target, *, opener=urllib.request.urlopen):
             temporary.unlink(missing_ok=True)
 
 
+def install_french(runtime, *, opener=urllib.request.urlopen):
+    """Verify every file before publishing the new voice, model last."""
+    runtime = Path(runtime)
+    missing = [item for item in SIWIS if not valid(runtime / item["path"], item)]
+    if missing:
+        (runtime / "voices").mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=runtime / "voices") as staging:
+            for item in missing:
+                print(f"Downloading {item['path']}…", flush=True)
+                download(item, Path(staging) / item["path"], opener=opener)
+            for item in missing:
+                (Path(staging) / item["path"]).replace(runtime / item["path"])
+    print("French SIWIS voice verified and ready for offline use.", flush=True)
+
+
 def install(runtime, *, manifest_path=MANIFEST, opener=urllib.request.urlopen):
     runtime = Path(runtime)
     runtime.mkdir(parents=True, exist_ok=True)
@@ -119,16 +147,30 @@ def install(runtime, *, manifest_path=MANIFEST, opener=urllib.request.urlopen):
     finally:
         Path(temporary).unlink(missing_ok=True)
     print("Speech assets verified and ready for offline use.", flush=True)
+    if manifest_path == MANIFEST:
+        try:
+            install_french(runtime, opener=opener)
+        except (OSError, ValueError, HTTPException) as exc:
+            print(f"Keeping the original French voice. SIWIS upgrade failed ({exc})", flush=True)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--runtime", type=Path, default=Path(os.environ.get("PARLIAMO_RUNTIME", ROOT / "runtime")))
-    parser.add_argument("--check", action="store_true", help="Verify all installed checksums without downloading")
+    parser.add_argument("--french", action="store_true", help="Install or verify only the French SIWIS voice")
+    parser.add_argument("--check", action="store_true", help="Verify base assets or --french checksums offline")
     args = parser.parse_args()
     if args.check:
-        raise SystemExit(0 if ready(args.runtime, full=True) else 1)
-    install(args.runtime)
+        ok = (all(valid(args.runtime / item["path"], item) for item in SIWIS) if args.french
+              else ready(args.runtime, full=True))
+        raise SystemExit(0 if ok else 1)
+    try:
+        if args.french:
+            install_french(args.runtime)
+        else:
+            install(args.runtime)
+    except (OSError, ValueError, HTTPException) as exc:
+        raise SystemExit(f"Speech setup failed ({exc})") from exc
 
 
 if __name__ == "__main__":

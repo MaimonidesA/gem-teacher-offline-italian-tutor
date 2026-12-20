@@ -51,7 +51,7 @@ def voice_for(language, teacher):
         raise ValueError("Giorgio is not installed.")
     if not isinstance(teacher, str) or teacher not in config.TEACHERS:
         raise ValueError("Professeur inconnu.")
-    model, speaker = config.VOICES[language]
+    model, speaker = config.default_voice(language)
     if language == "it":
         model, speaker = config.TEACHERS[teacher]["voice"], None
     if not model.is_file():
@@ -76,12 +76,12 @@ class Speech:
 
     def close(self):
         if self.process:
-            self.process.terminate()
-            try:
-                self.process.wait(timeout=3)
-            except subprocess.TimeoutExpired:
-                self.process.kill()
-                self.process.wait()
+            with self.process as process:  # Close both worker pipes on shutdown.
+                process.terminate()
+                try:
+                    process.wait(timeout=3)
+                except subprocess.TimeoutExpired:
+                    process.kill()
             self.process = None
 
     @staticmethod
@@ -89,6 +89,8 @@ class Speech:
         """Return the exact cache path without generating audio or creating files."""
         model, speaker = voice_for(language, teacher)
         identity = f"{model.name}|{model.stat().st_size}|{model.stat().st_mtime_ns}|{speaker}"
+        if language == "fr":
+            identity += "|fr-phrasing-v1"
         if teacher in ("giorgio", "nicola"):
             # Older recordings joined dialogue without preserving its punctuation.
             identity += f"|{teacher}-phrasing-v1"

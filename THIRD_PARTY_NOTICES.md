@@ -19,7 +19,8 @@ The Docker recipe installs external software inside the image. Pinned package
 versions are listed in [requirements-portable.txt](requirements-portable.txt),
 base images and the whisper.cpp source archive in [Dockerfile](Dockerfile), and
 exact speech asset URLs, checksums and model-card files in
-[resources/portable-assets.json](resources/portable-assets.json).
+[resources/portable-assets.json](resources/portable-assets.json) and
+[the SIWIS installer](scripts/install_speech_assets.py).
 
 Piper 1.4.2 is GPL-3.0; its installed package retains the license, and its source
 is available from [OHF-Voice/piper1-gpl](https://github.com/OHF-Voice/piper1-gpl).
@@ -32,6 +33,18 @@ its own volume. Its upstream model license applies. The source repository
 contains no model weights, downloaded voices, private book imports, human
 narration, or learner data. Retain component notices when redistributing a
 prepared installation.
+
+## French speech on native and portable installations
+
+The preferred French voice is [Piper SIWIS medium](https://huggingface.co/rhasspy/piper-voices/blob/d5de91c972ba5a13cea0e77a63fda1623faac2c1/fr/fr_FR/siwis/medium/MODEL_CARD).
+Its model card identifies the training dataset as
+[The SIWIS French Speech Synthesis Database](https://doi.org/10.7488/ds/1705)
+by Junichi Yamagishi, Pierre-Edouard Honnet, Philip Garner and Alexandros
+Lazaridis (University of Edinburgh, 2017), licensed under
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+The installer saves the original ONNX model, configuration and model card.
+For single words, the speech worker exposes existing phoneme durations in
+memory. The downloaded weights stay unchanged.
 
 ## Original native installation
 

@@ -18,6 +18,7 @@ def thread_count():
 def main():
     from piper import PiperVoice, SynthesisConfig
     from piper.config import PiperConfig
+    from french_voice import french_model, write_french
     from story_voice import write_narration
     import onnxruntime
     options = onnxruntime.SessionOptions()
@@ -36,6 +37,7 @@ def main():
                 break
             model = req["model"]
             nicola = os.path.basename(os.path.dirname(model)) == 'nicola'
+            french = os.path.basename(model) in ('fr.onnx', 'fr-siwis.onnx')
             if model not in voices:
                 # At most three voices in CPU RAM, including support languages.
                 # Keep the current teacher and frequently used translations hot.
@@ -48,7 +50,7 @@ def main():
                     with open(model + '.json', encoding='utf-8') as config_file:
                         voice_config = PiperConfig.from_dict(json.load(config_file))
                     voices[model] = PiperVoice(config=voice_config, session=onnxruntime.InferenceSession(
-                        model, sess_options=options, providers=['CPUExecutionProvider']))
+                        french_model(model) if french else model, sess_options=options, providers=['CPUExecutionProvider']))
             voices.move_to_end(model)
             voice = voices[model]
             if nicola:
@@ -58,7 +60,9 @@ def main():
             syn = SynthesisConfig(speaker_id=req.get("speaker"), length_scale=req.get("rate", 1.0), normalize_audio=True)
             result = {"ok": True}
             with wave.open(req["output"], "wb") as wav:
-                if os.path.basename(model) == 'it-giorgio.onnx':
+                if french:
+                    write_french(wav, voice, req["text"], syn)
+                elif os.path.basename(model) == 'it-giorgio.onnx':
                     result["words"] = write_narration(wav, voice, req["text"], syn)
                 else:
                     voice.synthesize_wav(req["text"], wav, syn_config=syn)

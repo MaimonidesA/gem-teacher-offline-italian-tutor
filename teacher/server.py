@@ -62,7 +62,7 @@ def settings_values(data):
 def health(store):
     prefs = store.settings()
     result = {"application": "parliamo", "version": "0.9.0", "busy": TURN_LOCK.locked(), "online": False, "model": prefs["model"], "models": [], "placement": "Non chargé", "audio": False,
-              "voices": {lang: p.is_file() for lang, (p, _) in config.VOICES.items()},
+              "voices": {lang: config.default_voice(lang)[0].is_file() for lang in config.VOICES},
               "whisper": (config.RUNTIME / "whisper/bin/whisper-cli").is_file()}
     try:
         installed = engine.inventory()

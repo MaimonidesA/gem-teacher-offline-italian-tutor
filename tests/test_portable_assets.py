@@ -71,6 +71,48 @@ class PortableAssetTests(unittest.TestCase):
         self.manifest.write_text(json.dumps({"files": [self.item], "revision": 2}))
         self.assertFalse(assets.ready(self.runtime, manifest_path=self.manifest))
 
+    def test_french_upgrade_keeps_previous_receipt_and_checks_offline(self):
+        self.install()
+        receipt = self.runtime / assets.RECEIPT
+        before = receipt.read_bytes()
+        targets = {item["path"] for item in assets.SIWIS}
+        self.assertEqual(targets, {"voices/fr-siwis.onnx", "voices/fr-siwis.onnx.json",
+                                   "voices/fr-siwis-MODEL_CARD"})
+        fixtures = [{**self.item, "path": item["path"]} for item in assets.SIWIS]
+        argv = ["install_speech_assets.py", "--runtime", str(self.runtime), "--french"]
+        with patch.object(assets, "SIWIS", fixtures), patch.object(sys, "argv", argv):
+            assets.install_french(self.runtime, opener=lambda *a, **k: io.BytesIO(self.payload))
+            self.assertEqual(receipt.read_bytes(), before)
+            self.assertTrue(assets.ready(self.runtime, manifest_path=self.manifest))
+            with patch.object(assets, "download", side_effect=AssertionError("Must work offline")):
+                assets.main()  # A repeat install reuses the verified files.
+                argv.append("--check")
+                with self.assertRaises(SystemExit) as result:
+                    assets.main()
+                self.assertEqual(result.exception.code, 0)
+                (self.runtime / "voices/fr-siwis.onnx").write_bytes(b"x" * len(self.payload))
+                with self.assertRaises(SystemExit) as result:
+                    assets.main()
+                self.assertEqual(result.exception.code, 1)
+
+    def test_failed_optional_upgrade_keeps_portable_setup_usable(self):
+        self.install()
+        manifest = assets.manifest(self.manifest)
+        with patch.object(assets, "manifest", return_value=manifest), \
+                patch.object(assets, "download", side_effect=OSError("offline")) as download:
+            assets.install(self.runtime)
+            download.assert_called_once()
+            self.assertTrue(assets.ready(self.runtime, full=True))
+            self.assertEqual(list((self.runtime / "voices").iterdir()), [self.runtime / self.item["path"]])
+
+    def test_targeted_french_install_reports_failure_without_publishing_partial_files(self):
+        first = {**self.item, "path": "voices/fr-siwis.onnx.json"}
+        last = {**self.item, "path": "voices/fr-siwis.onnx", "sha256": "0" * 64}
+        with patch.object(assets, "SIWIS", (first, last)), patch.object(assets.time, "sleep"), \
+                self.assertRaisesRegex(ValueError, "Checksum mismatch"):
+            assets.install_french(self.runtime, opener=lambda *a, **k: io.BytesIO(self.payload))
+        self.assertEqual(list((self.runtime / "voices").iterdir()), [])
+
     def test_asset_destinations_cannot_escape_runtime(self):
         for path in ("../outside", "/tmp/outside"):
             with self.subTest(path=path):
@@ -85,7 +127,7 @@ class PortableAssetTests(unittest.TestCase):
         for voice in ("it", "fr", "en", "it-serena"):
             self.assertTrue({f"voices/{voice}.onnx", f"voices/{voice}.onnx.json", f"voices/{voice}-MODEL_CARD.md"} <= paths)
         self.assertIn("whisper/ggml-small.bin", paths)
-        for item in files:
+        for item in [*files, *assets.SIWIS]:
             self.assertRegex(item["url"], r"/resolve/[a-f0-9]{40}/")
             self.assertRegex(item["sha256"], r"^[a-f0-9]{64}$")
 

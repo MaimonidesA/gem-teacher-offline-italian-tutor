@@ -57,6 +57,7 @@ class StoryHTTPTests(unittest.TestCase):
     def test_teacher_speech_removes_formatting_and_keeps_requested_voice(self):
         output = config.DATA / ('a' * 64 + '.wav')
         for language, text, expected in (
+                ('fr', '**Remis**', 'Remis'),
                 ('fr', '**Voici** le sens de `cette expression`.', 'Voici le sens de cette expression.'),
                 ('it', '*Avevo* sei anni.', 'Avevo sei anni.'),
                 ('en', '## Meaning\n- Read [this phrase](https://example.test).', 'Meaning\nRead this phrase.')):

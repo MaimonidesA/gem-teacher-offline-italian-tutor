@@ -15,8 +15,9 @@ cached starts, updates, CPU/GPU choices, resource defaults, phone sharing, stop,
 and failures. They do **not** install Docker Desktop or simulate its WSL backend.
 A Linux container cannot simulate Windows desktop behavior.
 
-The verified suite contains 323 Python tests and 156 Windows PowerShell
-assertions. Browser regressions also cover teacher-guided chapters, selected
+The suite contains 333 Python tests and 156 Windows PowerShell assertions.
+One speech test requires the locally installed SIWIS voice and skips when
+it is absent. Browser regressions also cover teacher-guided chapters, selected
 passage questions and mobile layouts.
 
 The complete Docker application is tested separately on Linux with isolated
@@ -24,6 +25,16 @@ volumes. Physical Android/iPhone certificate installation, a real microphone,
 Windows Docker Desktop setup and Windows GPU passthrough need device testing.
 Browser automation uses synthetic microphone input and does not establish those
 hardware-specific guarantees.
+
+## French speech checks on 20 December 2026
+
+- The local SIWIS voice produced 438 isolated word clips across six speeds.
+  Each had a timed, quiet cut before the word and audible speech afterward.
+  Listening checks included “Remis”, “ou”, “yeux” and complete sentences.
+- Desktop HTTP and Wi-Fi HTTPS returned identical audio for “Remis”, its
+  slower replay and a full sentence. Mobile Chromium played all three to
+  the end using the app's audio player. This check used a phone-sized browser
+  on the host computer.
 
 ## Live reading checks on 19 December 2026
 

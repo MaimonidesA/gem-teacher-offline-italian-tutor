@@ -26,7 +26,7 @@ Under an Italian sentence or correction, **Another voice / Autre voix** lets
 the other teacher read the exact same text. It only synthesizes speech:
 no extra Gemma request, translation, progress award or change to your main teacher.
 Regular and slow replay retain the original speaker when that voice is available.
-French and English support use the existing shared voices.
+Both teachers share the same French and English voices.
 
 Sofia retains Paola. Serena uses
 [committa's Serena high-quality Italian Piper model](https://huggingface.co/committa/it_IT-serena-high),
@@ -89,7 +89,7 @@ For spoken output, prepare these local files before enabling voice playback:
 runtime/piper/                 Piper Python package and its dependencies
 runtime/voices/it.onnx         Italian Piper voice
 runtime/voices/it.onnx.json    matching voice configuration
-runtime/voices/fr.onnx         French Piper voice (speaker 0)
+runtime/voices/fr.onnx         French fallback (UPMC, speaker 0)
 runtime/voices/fr.onnx.json    matching voice configuration
 runtime/voices/en.onnx         English Piper voice
 runtime/voices/en.onnx.json    matching voice configuration
@@ -107,6 +107,20 @@ the prepared application runs offline.
 local asset layout, documented below. It is not a general dependency installer.
 You can supply compatible assets directly without installing GemRadio or Voice
 Typing. Desktop installation is optional: run `./install_desktop.sh` after setup.
+
+### French voice
+
+Parliamo prefers **SIWIS** for French translations, explanations and lessons.
+To add it to an existing native installation, run this once while online
+(about 63 MB). Docker users can follow the [portable instructions](PORTABLE.md#french-voice).
+
+```bash
+python3 scripts/install_speech_assets.py --french
+```
+
+The installer checks the voice, configuration and model card before saving
+them under `runtime/voices/`. Add `--check` to verify the files offline.
+If SIWIS is unavailable, the original UPMC voice still works.
 
 ## Start
 
@@ -361,6 +375,11 @@ translation also displayed. Translations are cached locally. Automatic translati
 playback is off initially and can be enabled in preferences. Replaying Sofia also
 respects this setting; the small language speaker button plays a selected segment
 explicitly.
+
+For a single French word, the voice can read it at the end of a phrase and
+use the pause to isolate it. You hear just the word. To slow down all teacher
+speech, choose **Preferences → Speaking speed → A little slower** (**Débit de
+la voix → Un peu plus lent** in French).
 
 **Slow IT / IT lent** repeats the original Italian sentence with slower local
 speech synthesis. It is also available beside corrected Italian phrases. This

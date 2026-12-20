@@ -19,6 +19,18 @@ VOICES = {
     "fr": (RUNTIME / "voices/fr.onnx", 0),
     "en": (RUNTIME / "voices/en.onnx", None),
 }
+
+
+def default_voice(language):
+    """Prefer the offline SIWIS voice once both files have been installed."""
+    model, speaker = VOICES[language]
+    if language == "fr":
+        siwis = model.with_name("fr-siwis.onnx")
+        if siwis.is_file() and siwis.with_suffix(".onnx.json").is_file():
+            return siwis, None
+    return model, speaker
+
+
 TEACHERS = {
     "sofia": {"name": "Sofia", "initial": "S", "description": "Voix italienne familière · Paola",
               "persona": "patient, reassuring and gently humorous", "voice": VOICES["it"][0]},

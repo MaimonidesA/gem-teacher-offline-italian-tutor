@@ -26,6 +26,19 @@ copy starts with its own learner profiles and downloads; it does not import your
 existing book recordings or notes automatically. Public lesson resources are
 included. Model and voice downloads are verified and retained for offline use.
 
+## French voice
+
+First setup tries to install **SIWIS** for French. To add it to an older
+installation, [update Parliamo](../INSTALL.md#update). While the app is
+running and you're online, run this once from the extracted folder.
+
+```bash
+docker compose exec app python scripts/install_speech_assets.py --french
+```
+
+The download is about 63 MB. Add `--check` to verify it offline. If the
+download fails, you can keep using UPMC and retry later.
+
 ## CPU and NVIDIA GPU
 
 The default is CPU mode with the smaller **`gemma4:e2b`** local model. It supports
