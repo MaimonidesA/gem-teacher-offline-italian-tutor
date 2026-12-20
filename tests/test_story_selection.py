@@ -77,6 +77,68 @@ class StorySelectionTests(unittest.TestCase):
             self.assertEqual(query.call_count, 2)
         self.assertEqual(self.library.chapter('little-prince', 1)['history'], [])
 
+    def test_selected_explanation_rephrases_echo_and_saves_only_the_real_answer(self):
+        question = 'Que signifie ce mot ici ?'
+        rejected = ('**<it>CAFFÈ</it>** !', question, self.passage,
+                    'Le mot « selected_text » signifie…', 'Ici, <caffè> désigne la boisson.')
+        for first in rejected:
+            with self.subTest(first=first), patch.object(engine, 'model_info', return_value={}), \
+                    patch.object(engine, 'query', side_effect=[
+                        self.reply(first), self.reply('Ici, <it>caffè</it> désigne la boisson.')]) as query:
+                result = self.library.help(self.request(text=question))
+            initial, retry = [call.args[1] for call in query.call_args_list]
+            for payload in (initial, retry):
+                self.assertEqual(payload['format']['required'], ['text'])
+                self.assertEqual(set(payload['format']['properties']), {'text'})
+                self.assertFalse(payload['format']['additionalProperties'])
+                self.assertEqual(len(payload['messages']), 2)
+                self.assertIn(question, payload['messages'][1]['content'])
+                self.assertIn('Caffè', payload['messages'][1]['content'])
+                self.assertIn('astronauta', payload['messages'][1]['content'])
+            self.assertNotEqual(initial['messages'][0], retry['messages'][0])
+            self.assertNotEqual(initial['messages'][1], retry['messages'][1])
+            self.assertEqual(result['text'], 'Ici, caffè désigne la boisson.')
+            self.assertEqual([s['language'] for s in result['speech_segments']], ['fr', 'it', 'fr'])
+        history = self.library.chapter('little-prince', 1)['history']
+        self.assertEqual([r['content'] for r in history if r['role'] == 'assistant'], [result['text']] * len(rejected))
+
+    def test_bad_explanation_retries_once_but_transport_failure_does_not(self):
+        for first in (self.reply('***'), self.reply(''), {'message': {'content': '{'}},
+                      {**self.reply('Cut off'), 'done_reason': 'length'}):
+            with self.subTest(first=first), patch.object(engine, 'model_info', return_value={}), \
+                    patch.object(engine, 'query', side_effect=[first, self.reply('It means coffee here.')]) as query:
+                result = self.library.help(self.request(language='en'))
+                self.assertEqual(query.call_count, 2)
+                self.assertEqual(result['speech_segments'], [{'text': 'It means coffee here.', 'language': 'en'}])
+        before = self.library.export()
+        with patch.object(engine, 'model_info', return_value={}), \
+                patch.object(engine, 'query', side_effect=TimeoutError('offline')) as query, \
+                self.assertRaises(TimeoutError):
+            self.library.help(self.request())
+        query.assert_called_once()
+        self.assertEqual(self.library.export(), before)
+
+    def test_spoken_selection_retry_never_retranscribes_or_uses_generated_heard(self):
+        question = 'Come si pronuncia questa parola?'
+        responses = [
+            {'message': {'content': json.dumps({'heard': question, 'heard_language': 'it'})}},
+            {'message': {'content': json.dumps({'text': 'Caffè', 'heard': 'Misplaced explanation.'})}},
+            self.reply('The last syllable carries the stress.')]
+        with patch.object(engine, 'model_info', return_value={'capabilities': ['audio']}), \
+                patch.object(engine, 'wav_audio', return_value=b'a'), \
+                patch.object(engine, 'query', side_effect=responses) as query:
+            result = self.library.help(self.request(audio='YQ==', language='en'))
+        listener, initial, retry = [call.args[1] for call in query.call_args_list]
+        self.assertIn('images', listener['messages'][1])
+        for payload in (initial, retry):
+            self.assertNotIn('images', payload['messages'][1])
+            self.assertIn(question, payload['messages'][1]['content'])
+            self.assertNotIn('heard', payload['format']['properties'])
+        self.assertEqual(result['heard'], question)
+        self.assertEqual(result['heard_language'], 'it')
+        self.assertEqual(result['text'], 'The last syllable carries the stress.')
+        self.assertEqual(len(self.library.chapter('little-prince', 1)['history']), 2)
+
     def test_section_and_question_translations_ignore_accidental_voice_labels(self):
         question = self.library.chapter('little-prince', 1)['questions'][0]
         for extra, source in [({}, self.passage), ({'question_id': question['id']}, question['prompt'])]:
@@ -125,7 +187,7 @@ class StorySelectionTests(unittest.TestCase):
                 result = self.library.help(self.request(language=language, text=question))
             messages = query.call_args.args[1]['messages']
             self.assertEqual(len(messages), 2)
-            self.assertIn(f'feedback in {support}', messages[0]['content'])
+            self.assertIn(f'in simple {support}', messages[0]['content'])
             self.assertIn('not a learner answer or reading attempt', messages[0]['content'])
             self.assertEqual(json.loads(messages[-1]['content']), {
                 'selected_text': 'Caffè', 'section_context': self.passage, 'learner_question': question})

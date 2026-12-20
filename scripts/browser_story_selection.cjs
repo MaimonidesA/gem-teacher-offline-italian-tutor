@@ -20,14 +20,14 @@ def query(endpoint,data=None,**kwargs):
     description=data['format']['properties']['text']['description']
     assert description.startswith(('Plain English prose;', 'Plain French prose;')), description
     text='A helpful explanation.' if description.startswith('Plain English prose;') else 'Une explication utile.'
-    if 'heard' not in data['format']['properties']:
+    if 'only the full translation' in description:
         text='When' if description.startswith('Plain English prose;') else 'Quand'
         if data['messages'][-1]['content']==spoken_question:
             text='Can you explain this sentence?' if description.startswith('Plain English prose;') else 'Peux-tu expliquer cette phrase ?'
     elif isinstance(selection,dict) and selection.get('selected_text'):
         if selection.get('learner_question')==spoken_question: text='Here is the answer to your spoken question.'
         text+=' '+selection['selected_text']
-    return {'message':{'content':json.dumps({'text':text,'heard':''})},'done_reason':'stop'}
+    return {'message':{'content':json.dumps({'text':text})},'done_reason':'stop'}
 engine.query=query
 server=AppServer(('127.0.0.1',0))
 def stop(*args): threading.Thread(target=server.shutdown,daemon=True).start()

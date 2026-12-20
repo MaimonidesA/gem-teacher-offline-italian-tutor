@@ -855,10 +855,16 @@ and adjust the handles. The popup keeps your Italian quote and the reply togethe
   missing, the reader identifies the nearest timed word or explains why it cannot start.
 - **FR** or **EN** translates the selection. **Listen to translation** reads just
   that translation. You can switch back without waiting for another translation.
-- **Explain** uses your **Help language**.
+- **Explain** asks Gemma for a fresh explanation in your **Help language**.
+  It uses the highlighted words and the current page.
 - **Ask** lets you type a question or tap the microphone and speak. Pause to
   send the recording automatically, tap **Send** to finish, or **Cancel** to discard it.
-  The teacher receives the quote with your question.
+  The teacher receives the quote and page with your question.
+
+Successful requests and answers go into your local reading history. Gemma
+doesn't need that history to explain a selection. If it repeats the selection
+or returns an incomplete answer, the app asks again once. Failed attempts
+stay out of your history.
 
 Use **Listen** beside the transcript to hear what the teacher understood.
 Choose **IT**, **FR** or **EN** to change its voice, or translate the transcript

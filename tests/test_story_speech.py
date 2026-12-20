@@ -35,7 +35,7 @@ class StorySpeechTests(unittest.TestCase):
         with patch.object(engine, 'model_info', return_value={}), patch.object(engine, 'query', return_value=self.reply(response)) as query:
             result = self.library.help({'chapter': 1, 'action': 'explain', 'selected_text': 'Avevo sei anni'})
         query.assert_called_once()
-        self.assertEqual(set(query.call_args.args[1]['format']['properties']), {'text', 'heard'})
+        self.assertEqual(set(query.call_args.args[1]['format']['properties']), {'text'})
         self.assertNotIn('<it>', result['text'])
         self.assertEqual([segment['language'] for segment in result['speech_segments']], ['fr', 'it', 'fr', 'en'])
         self.assert_complete_speech(result)
