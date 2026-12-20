@@ -75,6 +75,23 @@ class ReadingSeriesTests(unittest.TestCase):
         self.assertEqual(self.books.chapter('hpmor-6', 1)['pdf_page'], 1905)
         self.assertEqual(self.books.chapter('hpmor-6', 23)['pdf_page'], 2225)
 
+    def test_italian_dubs_follow_omnibus_numbers_and_actual_episode_parts(self):
+        self.install('hpmor-1')
+        self.install('hpmor-2')
+        # The opening episode has other languages but no Italian audio.
+        self.assertNotIn('italian_dubs', self.books.chapter('hpmor-1', 1))
+        for n in (4, 5):
+            self.assertEqual(self.books.chapter('hpmor-1', n)['italian_dubs'],
+                             [{'id': '45VTIwDrhMw', 'label': '4–5'}])
+        self.assertEqual(self.books.chapter('hpmor-1', 6)['italian_dubs'],
+                         [{'id': '2-fOGj_Jx_w', 'label': '6b'}])
+        self.assertEqual(self.books.chapter('hpmor-2', 6)['italian_dubs'],
+                         [{'id': 'E1kgHL7vRDw', 'label': '27a'}, {'id': 'WMTRoobE5L8', 'label': '27b'}])
+        for n in (115, 116):
+            self.assertEqual(hpmor.italian_dubs(n), [{'id': 'H3CVd3EfvEc', 'label': '115b–116'}])
+        for number in (0, 11, 64, 123):
+            self.assertEqual(hpmor.italian_dubs(number), [])
+
     def test_series_command_visits_every_volume_without_creating_files_on_verify(self):
         for key in hpmor.VOLUMES:
             self.install(key)

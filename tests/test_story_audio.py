@@ -298,6 +298,7 @@ class DurableNarrationTests(unittest.TestCase):
         self.assertEqual(self.story.readiness()['audio_ready'], 0)
         self.store.update_settings({'speech_rate': 1})
         self.chapter['sections'][0]['text'] = 'Una nuova edizione.'
+        self.assertEqual(self.story.recording_sections(self.chapter), [])
         self.assertEqual(self.story.readiness()['audio_ready'], 1)
         self.synthesize.assert_not_called()
 
@@ -309,10 +310,12 @@ class DurableNarrationTests(unittest.TestCase):
             db.execute('INSERT INTO story_audio VALUES (?,?,?,?,?,?)', ('little-prince', 1, 'c1-s1',
                 hashlib.sha256(b'Ciao amico.').hexdigest(), 'a' * 64,
                 json.dumps({'timing': 'aligned', 'words': [{'text': 'Ciao', 'index': 0, 'start': 0, 'end': .4}]})))
+        self.assertEqual(self.story.recording_sections(self.chapter), ['c1-s1'])
         self.assertEqual(self.story.readiness()['audio_ready'], 1)
         self.store.update_settings({'teacher': 'serena'})
         self.assertEqual(self.story.readiness()['timings_ready'], 1)
         self.chapter['sections'][0]['text'] = 'Testo cambiato.'
+        self.assertEqual(self.story.recording_sections(self.chapter), [])
         self.assertEqual(self.story.readiness()['audio_ready'], 0)
         self.synthesize.assert_not_called()
 
@@ -345,6 +348,35 @@ class DurableNarrationTests(unittest.TestCase):
             override = self.story.speech_for({**request, 'voice': 'teacher'})
             self.assertEqual(override['narration'], 'serena')
             self.assertNotEqual(override['url'], result['url'])
+
+    def test_dialogue_voice_is_optional_for_hpmor_and_preserves_nicola(self):
+        self.chapter.update(book_id='hpmor-1', sections=self.chapter['sections'][:1])
+        self.library.catalog.return_value['books'][0]['id'] = 'hpmor-1'
+        request = {'book_id': 'hpmor-1', 'chapter': 1, 'section_id': 'c1-s1'}
+        def render(text, model, speaker, rate, temporary):
+            write_wav(temporary)
+            return [{'text': 'Ciao', 'index': 0, 'start': .1, 'end': .4},
+                    {'text': 'amico.', 'index': 1, 'start': .5, 'end': .9}]
+        self.synthesize.side_effect = render
+        with patch.object(config, 'RUNTIME', config.DATA / 'runtime'):
+            folder = config.RUNTIME / 'voices/nicola'
+            folder.mkdir(parents=True)
+            for name in ('model.onnx', 'im_nicola.bin', 'tokenizer.json'):
+                (folder / name).write_bytes(b'test')
+            self.assertEqual(self.story.readiness('hpmor-1')['voices'], ['nicola'])
+            regular = self.story.speech_for(request)
+            (folder / 'if_sara.bin').write_bytes(b'sara')
+            self.assertEqual(self.story.readiness('hpmor-1')['voices'], ['nicola', 'cast'])
+            cast = self.story.speech_for({**request, 'voice': 'cast'})
+            self.assertEqual((cast['narration'], cast['timing_source']), ('cast', 'kokoro-phonemes'))
+            self.assertNotEqual(cast['url'], regular['url'])
+            self.assertEqual(self.story.speech_for(request), regular)
+            self.assertTrue(self.story.readiness('hpmor-1', 'cast')['ready'])
+            self.assertNotEqual(self.speech.cached_path('Ciao', 'it', teacher='cast', previous_roles=('woman',)),
+                                self.speech.cached_path('Ciao', 'it', teacher='cast', previous_roles=('man',)))
+            self.chapter['book_id'] = DIGITAL_GUIDE
+            with self.assertRaises(ValueError):
+                self.story.speech_for({**request, 'book_id': DIGITAL_GUIDE, 'voice': 'cast'})
 
     def test_digital_guide_offers_nicola_and_giorgio_with_independent_caches(self):
         self.chapter.update(book_id=DIGITAL_GUIDE, sections=self.chapter['sections'][:1])
@@ -433,16 +465,22 @@ class DurableNarrationTests(unittest.TestCase):
                 hashlib.sha256(b'Ciao amico.').hexdigest(), 'a' * 64, json.dumps(timings)))
         self.assertEqual(story.readiness('little-prince')['audio_ready'], 1)
         self.assertEqual(story.readiness('hitchhikers-guide')['audio_ready'], 0)
+        self.assertEqual(story.recording_sections(library.chapter('little-prince', 1)), ['c1-s1'])
+        self.assertEqual(story.recording_sections(library.chapter('hitchhikers-guide', 1)), [])
         other_store = Store(config.DATA / 'other.sqlite3')
         other_library = StoryLibrary(other_store)
         other_library.import_book({'book_id': 'hitchhikers-guide', 'chapters': [{'number': 1, 'text': 'Ciao amico.'}]})
         self.assertEqual(StoryAudio(other_store, other_library, self.speech).readiness('hitchhikers-guide')['audio_ready'], 0)
+        self.assertEqual(StoryAudio(other_store, other_library, self.speech).recording_sections(
+            library.chapter('little-prince', 1)), [])
         human = story.speech_for({'chapter': 1, 'section_id': 'c1-s1'})
         self.assertEqual(human['narration'], 'imported')
         with patch('teacher.story_audio.align', return_value=timings):
             separate = story.speech_for({'book_id': 'hitchhikers-guide', 'chapter': 1, 'section_id': 'c1-s1'})
         self.assertEqual(separate['narration'], 'sofia')
         self.assertNotEqual(separate['url'], human['url'])
+        path.unlink()
+        self.assertEqual(story.recording_sections(library.chapter('little-prince', 1)), [])
         self.assertEqual(self.synthesize.call_count, 1)
 
 

@@ -197,11 +197,12 @@ It does not include the books, derived recordings or podcast episodes.
 ## Story Time speech tools
 
 - [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) and the
-  [ONNX export with the im_nicola voice](https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/tree/1939ad2a8e416c0acfeecc08a694d14ef25f2231)
+  [ONNX export with im_nicola and if_sara](https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/tree/1939ad2a8e416c0acfeecc08a694d14ef25f2231)
   are available under the [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0).
   The installer verifies the model, voice and tokenizer checksums. The worker
   exposes the existing `/encoder/CumSum_output_0` tensor in memory for word
-  timing. The downloaded files and weights stay unchanged.
+  timing. The optional Italian dialogue mode blends the two voice styles
+  during synthesis. The downloaded files and weights stay unchanged.
 - [Giorgio by kirys79](https://huggingface.co/kirys79/piper_italiano/tree/37020d3892ae230be3b8da27cec260459ecb0594/Giorgio)
   is an Italian Piper voice under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
   The optional installer verifies the source checksums and exposes the model’s

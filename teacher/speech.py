@@ -39,10 +39,12 @@ def prune_cache(folder, keep):
 
 
 def voice_for(language, teacher):
-    if language == "it" and teacher == "nicola":
+    if language == "it" and teacher in ("nicola", "cast"):
         folder = config.RUNTIME / "voices/nicola"
+        if teacher == "cast" and not (folder / "if_sara.bin").is_file():
+            raise ValueError("Install the Italian dialogue voice with the Nicola update.")
         if all((folder / name).is_file() for name in ("model.onnx", "tokenizer.json", "im_nicola.bin")):
-            return folder / "model.onnx", None
+            return folder / "model.onnx", "cast" if teacher == "cast" else None
         raise ValueError("Nicola is not installed.")
     if language == "it" and teacher == "giorgio":
         model = config.RUNTIME / "voices/it-giorgio.onnx"
@@ -85,7 +87,7 @@ class Speech:
             self.process = None
 
     @staticmethod
-    def cached_path(text, language, rate=1.0, teacher="sofia", *, cache_dir=None):
+    def cached_path(text, language, rate=1.0, teacher="sofia", *, cache_dir=None, previous_roles=()):
         """Return the exact cache path without generating audio or creating files."""
         model, speaker = voice_for(language, teacher)
         identity = f"{model.name}|{model.stat().st_size}|{model.stat().st_mtime_ns}|{speaker}"
@@ -96,16 +98,18 @@ class Speech:
         if teacher in ("giorgio", "nicola"):
             # Older recordings joined dialogue without preserving its punctuation.
             identity += f"|{teacher}-phrasing-v1"
+        if teacher == "cast":
+            identity += f"|dialogue-v1|{model.with_name('if_sara.bin').stat().st_mtime_ns}|{','.join(previous_roles)}"
         digest = hashlib.sha256(f"{language}|{identity}|{float(rate)}|{text}".encode()).hexdigest()
         return (Path(cache_dir) if cache_dir is not None else config.DATA / "speech") / f"{digest}.wav"
 
-    def synthesize(self, text, language, rate=1.0, teacher="sofia", *, cache_dir=None, on_timing=None):
+    def synthesize(self, text, language, rate=1.0, teacher="sofia", *, cache_dir=None, on_timing=None, previous_roles=()):
         """Speak locally, optionally retaining audio outside the evictable cache.
 
         Story Time uses a durable directory for prepared book recordings. The
         filename still identifies the exact text, voice version and speed.
         """
-        output = self.cached_path(text, language, rate, teacher, cache_dir=cache_dir)
+        output = self.cached_path(text, language, rate, teacher, cache_dir=cache_dir, previous_roles=previous_roles)
         # Durable WAVs are published atomically and never evicted. A prepared
         # page can play immediately while the worker is generating another.
         if cache_dir is not None and output.is_file():
@@ -134,6 +138,8 @@ class Speech:
                     except FileNotFoundError:
                         pass  # The regenerable cache may have been evicted.
                 model, speaker = voice_for(language, teacher)
+                if teacher == 'cast':
+                    speaker = {'previous_roles': previous_roles}
                 words = self._synthesize_file(text, model, speaker, rate, temporary)
                 if words and on_timing:
                     on_timing(temporary, text, words)

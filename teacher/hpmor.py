@@ -42,6 +42,33 @@ PDF_PAGES = (
 )
 
 
+# YouTube playlist PLgJhb0Q9X1Qzw3bG9ZmcCKLIVwMawh6MM, checked 20 December 2026.
+# Only episodes with an Italian auto-dub audio track, in playback order.
+# A label names the actual parts in the episode, never an inferred whole chapter.
+_ITALIAN_DUBS = {
+    '4–5': '45VTIwDrhMw', '6b': '2-fOGj_Jx_w', '9': 'y4WghmNp_S4',
+    '22b': 'lipgvZtnTC8', '23': 'dhYBp8GwN6Y', '24': 'YQG60yT1nqE',
+    '27a': 'E1kgHL7vRDw', '27b': 'WMTRoobE5L8', '39': 'q4yTdeUtBKA',
+    '40': 'zgLScQgxzUI', '41–42': 'S6ZG4GAbvkg', '44': '_8JS0RM65T8',
+    '46': 'k8hfV8NN6bI', '47a': 'sbiv3NeM8kw', '48': 'f2xEQ_5XPdU',
+    '49': 'miNRg7QGJh8', '51': 'QaoJpl_L2PA', '52–53': 'Ey0T3qgrXrw',
+    '54': 'EsD1Z3zALj4', '57': 'kjvhwT0tusI', '58': 'kGOyKCq23UU',
+    '65': 'dydH4XeaXb8', '66': 'Zt3iBXpvX18', '68': 'vECml-x7xv4',
+    '69': '-8_0TyoB9bI', '70': '-yd4msh5vNo', '72a': 'V_qwxnHj7yY',
+    '72b': '9DrzeLlu0CY', '76': 'q-XtfWtOtj8', '77a': 'NfPVj-ZTCMM',
+    '78c': 'TYTbatXzhqM', '79a': 'ul0BArahxAs', '79b': 'I00Bru1hOt8',
+    '82': 'IRmXPF5cN8E', '86b': 'ukaH13SBU8o', '86e': 'uMxHkeBIlFY',
+    '89': 'TcdFr8ZFp4o', '90': 'adRR3NzFjfI', '106–107': '0DA2Rz76gJ0',
+    '115b–116': 'H3CVd3EfvEc',
+}
+
+
+def italian_dubs(original_number):
+    """Return external episode IDs for this omnibus chapter without querying YouTube."""
+    return [{'id': video, 'label': label} for label, video in _ITALIAN_DUBS.items()
+            if str(original_number) in re.findall(r'\d+', label)]
+
+
 def original_path(ext):
     return config.DATA / 'story/downloads/hpmor' / f'italiano.{ext}'
 

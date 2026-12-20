@@ -284,8 +284,11 @@ class Handler(BaseHTTPRequestHandler):
                 return self.json(StoryAudio(store, StoryLibrary(store), self.server.speech).readiness(query.get('book_id', [None])[0]))
             if path == '/api/story/chapter':
                 query = parse_qs(urlsplit(self.path).query)
-                return self.json(StoryLibrary(store).chapter(query.get('book_id', ['little-prince'])[0],
-                                                           int(query.get('number', ['1'])[0])))
+                library = StoryLibrary(store)
+                chapter = library.chapter(query.get('book_id', ['little-prince'])[0],
+                                          int(query.get('number', ['1'])[0]))
+                recordings = StoryAudio(store, library, self.server.speech).recording_sections(chapter)
+                return self.json({**chapter, 'recordings': recordings})
             if path == '/api/story/notebook':
                 query = parse_qs(urlsplit(self.path).query)
                 return self.json(StoryLibrary(store).notebook(query.get('book_id', ['little-prince'])[0],

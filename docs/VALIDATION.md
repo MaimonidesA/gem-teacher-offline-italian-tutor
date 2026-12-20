@@ -18,7 +18,7 @@ stop and failures. The tests use a simulated Docker command, so Docker Desktop
 and its WSL backend still need testing on a Windows computer.
 A Linux container cannot simulate Windows desktop behavior.
 
-The suite contains 351 Python tests. The Windows job runs the launcher checks
+The suite contains 355 Python tests. The Windows job runs the launcher checks
 under PowerShell 5.1.
 Two speech tests use the locally installed SIWIS and Cori voices. Each skips
 if its voice is absent. Browser regressions also cover teacher-guided chapters, selected
@@ -31,6 +31,12 @@ Browser automation uses synthetic microphone input and does not establish those
 hardware-specific guarantees.
 
 ## Portable reading checks on 20 December 2026
+
+The optional Italian dialogue reader preserved the text indexes and phoneme
+mapping across all 5,648 HPMOR sections. Six sample pages rendered with real
+voice durations and complete word timings. The phone browser checks cover
+switching between recorded and local voices, resuming after a switch, and
+opening an external episode link without losing the reading position.
 
 An isolated setup verified the source PDF and EPUB and opened all six Italian
 HPMOR volumes. All 122 chapters and 5,648 sections contained text and exercises.

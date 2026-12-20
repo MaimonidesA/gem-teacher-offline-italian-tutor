@@ -6,7 +6,8 @@ from unittest.mock import Mock, patch
 
 from scripts import install_story_narrator as installer
 
-from teacher.kokoro_voice import MAX_PHONES, NicolaVoice, _delivery, _sample_counts, _with_durations
+from teacher.italian_dialogue import preceding_roles, turns
+from teacher.kokoro_voice import MAX_PHONES, NicolaVoice, _delivery, _sample_counts, _takes, _with_durations
 from teacher.story_voice import word_timings
 
 
@@ -15,6 +16,31 @@ def letters(text):
 
 
 class NicolaTests(unittest.TestCase):
+    def test_dialogue_speakers_and_word_indexes_keep_the_original_text(self):
+        text = ('«Harry, sei qui?» chiese Petunia. «Vieni!»\n\n'
+                '«Mamma», disse Harry, «aspetta un attimo».\n\n'
+                'Michael si alzò. «Vengo io.»')
+        takes = list(_takes(text, letters, ()))
+        self.assertEqual([role for _, _, role in takes],
+                         ['woman', 'narrator', 'woman', 'harry', 'narrator', 'harry', 'narrator', 'man'])
+        original = text.split()
+        cursor = 0
+        for phrase, _, _ in takes:
+            self.assertEqual(phrase.start_index, cursor)
+            self.assertEqual(phrase.text.split(), original[cursor:cursor + len(phrase.text.split())])
+            cursor += len(phrase.text.split())
+        self.assertEqual(cursor, len(original))
+        self.assertEqual({role for _, _, role in _takes(text, letters, None)}, {'narrator'})
+
+    def test_untagged_answer_uses_previous_page_and_quoted_terms_stay_in_prose(self):
+        sections = [{'text': '«Pronta?» chiese Harry.\n«Certo», rispose sua madre.'},
+                    {'text': '«Andiamo?»\n«Subito!»'}]
+        previous = preceding_roles(sections, sections[1])
+        self.assertEqual(previous, ('harry', 'woman'))
+        self.assertEqual([role for _, _, role, _ in turns(sections[1]['text'], previous)], ['harry', 'woman'])
+        self.assertEqual(preceding_roles(sections, sections[0]), ())
+        self.assertEqual([r for _, _, r, _ in turns('Una parola come «magia» ha molti significati.')], ['narrator'])
+
     def test_installer_verifies_all_assets_before_replacing_any(self):
         with tempfile.TemporaryDirectory() as temp:
             local = Path(temp)

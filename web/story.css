@@ -200,6 +200,10 @@ main:has(.story-root){padding-top:12px}
 }
 
 .story-reader-heading .story-eyebrow a {color:inherit;text-underline-offset:3px;display:inline-block;padding-block:6px;letter-spacing:.08em}
+.story-dubs{color:var(--story-green);font-size:13px;margin:0 0 12px;line-height:1.55}
+.story-dubs summary{cursor:pointer;padding:7px 0;font-weight:600}
+.story-dubs p{margin:0;color:var(--story-ink)}
+.story-dubs a{display:inline-block;color:inherit;padding:10px 12px 10px 0;text-underline-offset:3px}
 /* Keep the reading page quiet until a learner opens an activity. */
 .story-exercises {padding-block:8px 16px}
 .story-root .story-exercise-toggle,.story-extra>summary {

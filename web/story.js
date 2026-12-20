@@ -51,6 +51,10 @@
     offlineReady:['Audio prêt hors connexion','Audio ready offline'],offlineLocal:['Lecture avec la voix locale','Reading with the local voice'],
     offlineAudio:['enregistrements conservés sur cet ordinateur','recordings stored on this computer'],offlineTiming:['sections avec suivi des mots','sections with word timing'],
     auto:['Automatique','Automatic'],recorded:['Enregistrement','Recording'],teacherVoice:['Voix du professeur','Teacher voice'],narration:['Narration','Narration'],
+    cast:['Dialogues · IA','Dialogue · AI'],
+    dubs:['YouTube · Doublage automatique italien','YouTube · Italian auto-dub'],
+    dubHint:['Dans YouTube, choisissez ⚙ → Piste audio → Italiano si disponible. La traduction peut différer du livre. Pas de surlignage. Revenez ici pour reprendre la lecture locale.','In YouTube, choose ⚙ → Audio track → Italiano if available. The wording may differ from the book. There is no highlighting. Return here to resume local reading.'],
+    restartPage:['La nouvelle voix reprend au début de cette page.','The new voice starts at the top of this page.'],
     narrator:['Narrateur','Narrator'],localNarrator:['Voix locale','Local voice'],
     automaticTranscript:['Transcription automatique de l’enregistrement : certains mots peuvent être inexacts.','Automatic transcript of the recording: some words may be inaccurate.'],
     askTeacher:['Une question au professeur','Ask your teacher'],
@@ -200,6 +204,12 @@
     const epub=c.has_epub?` · <a href="/story/hpmor.epub" download="HPMOR-Italiano.epub" title="${e(tr('saveEpub'))}">EPUB ↓</a>`:'';
     return ' · '+pdf+epub;
   }
+  function dubbedEpisodes(c){
+    const links=(c.italian_dubs||[]).filter(v=>/^[\w-]{11}$/.test(v.id)).map(v=>
+      `<a data-story="dub" href="https://www.youtube.com/watch?v=${e(v.id)}" target="_blank" rel="noopener noreferrer">${e(tr('chapter'))} ${e(v.label)} ↗</a>`);
+    if(!links.length)return '';
+    return `<details class="story-dubs"><summary>${e(tr('dubs'))}</summary><p>${e(tr('dubHint'))}</p>${links.join(' ')}</details>`;
+  }
   function source(s={}){
     const link=url(s.url),license=url(s.license_url);
     return `<div class="story-source">${e(tr('source'))}: ${link?`<a href="${e(link)}" target="_blank" rel="noopener noreferrer">${e(s.title)}</a>`:e(s.title||'')}${s.translator?` · ${e(s.translator)}`:''} ${license?` · <a href="${e(license)}" target="_blank" rel="noopener noreferrer">${e(s.rights)}</a>`:e(s.rights||'')}</div>`;
@@ -270,7 +280,7 @@
     if(m.voice==='teacher')return teacherInfo().name;
     if(narratorNames[m.narration])return narratorNames[m.narration];
     if(narratorNames[m.voice])return narratorNames[m.voice];
-    if(!m.narration&&m.offline?.voices?.length)return autoVoice();
+    if(!m.narration&&(hasRecording()||m.offline?.voices?.length))return autoVoice();
     return m.narration?teacherInfo(m.narration).name:m.chapter.source?.narrator||tr('localNarrator');
   }
   function teacherContext(){
@@ -387,8 +397,9 @@
   }
   function offlinePanel(){const o=m.offline;if(m.chapter?.mode==='paper'||m.book?.paper_chapters===m.book?.chapter_count&&m.book?.chapter_count)return '';return o?`<div class="story-offline" role="status"><strong>${e(tr(!o.sections?'textNeeded':o.ready?'offlineReady':'offlineLocal'))}</strong><span>${o.audio_ready} / ${o.sections} ${e(tr('offlineAudio'))}</span><span>${o.timings_ready} / ${o.sections} ${e(tr('offlineTiming'))}</span></div>`:'';}
   const offlineFinished=()=>m.book?.paper_chapters===m.book?.chapter_count&&m.book?.chapter_count||m.offline&&(!m.offline.sections||(m.offline.ready&&m.offline.timings_checked>=m.offline.sections));
-  const narratorNames={nicola:'Nicola',giorgio:'Giorgio'};
-  const autoVoice=()=>m.chapter?.source?.narrator||narratorNames[m.offline?.narrator]||tr('auto');
+  const narratorNames={nicola:'Nicola',giorgio:'Giorgio',get cast(){return m?.book?.series?tr('cast'):null;}};
+  const hasRecording=()=>m.chapter?.recordings?.includes(section()?.id);
+  const autoVoice=()=>m.chapter?.source?.narrator||(hasRecording()?tr('recorded'):narratorNames[m.offline?.narrator]||tr('auto'));
   const voiceRoles=()=>`${tr('narrator')}: ${narratorName()} · ${tr('teacher')}: ${teacherInfo().name}`;
   async function refreshOffline(token){
     if(!live(token))return;
@@ -771,10 +782,11 @@
     return `<div class="story-reader-column story-paper-column"><section class="story-card story-reader story-paper-reader"><div class="story-reader-heading"><div><p class="story-eyebrow">${e(tr('paper'))} · ${e(tr('chapter'))} ${c.number} · B1+ / B2</p><h2>${e(c.title)}</h2></div>${languageSelect()}</div>${guidePanel()}<div class="story-paper-instruction"><h3>${e(tr('paperTitle'))}</h3><p>${e(tr('paperIntro'))}</p><small>${e(tr('editionNote'))}</small>${button('lesson-play',gt('instruction'),'class="story-text-button" data-lesson-part="instructions"')}</div><section class="story-paper-before"><h3>${e(tr('beforeReading'))}</h3><p lang="it">${e(lessonText(lesson.pre_read))}</p>${button('lesson-play',gt('before'),'class="story-text-button" data-lesson-part="pre_read"')}</section><details class="story-paper-context"><summary>${e(tr('afterReading'))}</summary><small>${e(tr('lessonNotes'))}</small><p lang="it">${e(lessonText(lesson.context))}</p>${button('lesson-play',gt('context'),'class="story-text-button" data-lesson-part="context"')}${support?`<p class="story-paper-support" lang="${e(m.support)}">${e(lessonText(support))}</p>${button('lesson-play',gt('support'),'class="story-text-button" data-lesson-part="support"')}`:''}<h3>${e(tr('languageFocus'))}</h3><p lang="it">${e(lessonText(lesson.language_focus))}</p>${button('lesson-play',gt('language'),'class="story-text-button" data-lesson-part="language_focus"')}</details><div class="story-read-aloud"><div><h3>${e(tr('yourTurn'))}</h3><p>${e(tr('paperReadHint'))}</p></div>${button('record',tr(m.recording==='starting'?'starting':m.recording?'stopRecord':'record'),`${m.recording==='starting'||busy('read:'+s.id)?'disabled':''} class="${m.recording?'story-recording':''}"`)}<small>${e(tr('paperRecordNote'))}</small>${busy('read:'+s.id)?`<p role="status">${e(tr('thinking'))}</p>`:''}${feedback(m.results['read:'+s.id],'read:'+s.id)}</div></section><section class="story-card story-checkpoint"><p class="story-eyebrow">${e(tr('checkpoint'))}</p>${languageLesson()?`<p class="story-language-practice-hint">${e(lt('practiceHint'))}</p>`:''}${s.questions.map(q=>question(q,'section')).join('')}<div class="story-discussion"><h3>${e(tr('discuss'))}</h3><form data-story-form="discuss"><label class="story-visually-hidden" for="story-discuss">${e(tr('discuss'))}</label><textarea id="story-discuss" rows="3" maxlength="2500" data-draft="discuss:${s.id}" placeholder="${e(tr('discussionHint'))}" required>${e(m.drafts['discuss:'+s.id]||'')}</textarea><button ${busy('discuss:'+s.id)?'disabled':''}>${e(tr(busy('discuss:'+s.id)?'thinking':'send'))}</button></form>${button('discuss-record',tr(recorder?.action==='discuss'?'stopRecord':'speakDiscussion'),busy('discuss:'+s.id)?'disabled':'')}${feedback(m.results['discuss:'+s.id],'discuss:'+s.id)}</div></section>${notesPanel()}<section class="story-card story-chapter-finish"><p class="story-eyebrow">${e(tr('finish'))}</p>${c.questions.map(q=>question(q,'chapter')).join('')}${m.completed?`<p class="story-success">${e(tr('chapterDone'))}</p>`:button('complete-paper',tr('completeChapter'),'class="story-primary"')}</section></div>`;
   }
   function narratorOptions(){
-    const choices=[['auto',autoVoice()]];
+    const automatic=autoVoice();
+    const choices=[['auto',narratorNames[m.voice]===automatic?tr('auto'):automatic]];
     for(const id of m.offline?.voices||[]){
       const label=narratorNames[id];
-      if(label&&label!==autoVoice())choices.push([id,label]);
+      if(label&&(label!==automatic||m.voice===id))choices.push([id,label]);
     }
     choices.push(['teacher',tr('teacherVoice')]);
     if(m.voice!=='auto'&&narratorNames[m.voice]&&!choices.some(([id])=>id===m.voice))
@@ -888,6 +900,7 @@
     return `<div class="story-reader-column">
       <section class="story-card story-reader">
         <div class="story-reader-heading"><div><p class="story-eyebrow">${e(tr('chapter'))} ${c.number}${originalLinks(c)}</p><h2>${e(c.title)}</h2></div>${languageSelect()}</div>
+        ${dubbedEpisodes(c)}
         ${inlineGuide()?'':guidePanel()}
         <div class="story-progress-label"><span>${e(pagePosition())}</span><span>${m.completedSections.length} / ${c.sections.length} ${e(tr('progress'))}</span></div>
         <progress value="${m.completedSections.length}" max="${c.sections.length}" aria-label="${e(tr('progress'))}"></progress>
@@ -1053,7 +1066,7 @@
     speechTicket++;teacherTicket++;cancelLiveTurn();cancelAnimationFrame(frame);
     if(player){player.onplay=player.onplaying=player.onpause=player.onended=player.onerror=null;player.pause();player.removeAttribute('src');player.load();player=null;}
     timings=[];wordIndex=-1;followY=null;
-    if(m){m.liveReply=null;m.atEnd=false;m.speechLoading=false;m.seekWord=null;m.resumeWord=null;m.audioMessage='';m.timing='';m.narration='';}
+    if(m){m.liveReply=null;m.atEnd=false;m.speechLoading=false;m.seekWord=null;m.resumeWord=null;m.resumeUntimed=false;m.audioMessage='';m.timing='';m.narration='';}
   }
   // Follow from the first Listen or an explicit seek. Once the learner
   // scrolls independently, even a pause/resume leaves their position alone.
@@ -1081,7 +1094,7 @@
     // Hold across very short gaps between consecutive words, never across an unmatched word or a pause.
     const index=word&&(time<word.end||next?.index===word.index+1&&next.start-word.end<=.08)?word.index:-1;
     if(index!==wordIndex){root.querySelectorAll('.story-word.is-current').forEach(w=>{w.classList.remove('is-current');w.removeAttribute('aria-current');});if(index>=0){const w=root.querySelector(`[data-word="${index}"]`);w?.classList.add('is-current');w?.setAttribute('aria-current','true');followWord(w);}wordIndex=index;}
-    if(player&&!player.paused){cancelAnimationFrame(frame);frame=requestAnimationFrame(highlight);}
+    if(timings.length&&player&&!player.paused){cancelAnimationFrame(frame);frame=requestAnimationFrame(highlight);}
   }
   function finishPage(){
     m.atEnd=true;
@@ -1111,7 +1124,8 @@
       if(repeat||p.ended)followFrom(0);
       try{await p.play();}catch(error){if(player===p&&error.name!=='AbortError')throw error;}return;
     }
-    if(!repeat&&startWord==null)startWord=m.resumeWord;
+    const resumeWord=!repeat&&startWord==null?m.resumeWord:null;
+    const resumeUntimed=!repeat&&startWord==null&&m.resumeUntimed;
     stopAudio();audioPlayer.stop();const token=generation,ticket=speechTicket,c=m.chapter,s=section();
     m.speechLoading=true;m.seekWord=startWord;m.error='';draw();
     try{
@@ -1144,7 +1158,11 @@
         if(live(token)&&player===p&&p.ended&&narrationTicket===teacherTicket)finishPage();
       };
       p.onerror=()=>{if(live(token)&&player===p){stopAudio();m.error=tr('error');draw();}};
-      const requestedWord=m.seekWord;m.seekWord=null;m.speechLoading=false;draw();narrationTicket=teacherTicket;
+      // Only a narrator change can fall back to the top of the page.
+      // An explicit “Read from here” still requires a reliable word position.
+      const requestedWord=m.seekWord??(timings.length?resumeWord:null);
+      if(m.seekWord==null&&(resumeUntimed||!timings.length&&Number.isInteger(resumeWord)))m.audioMessage=tr('restartPage');
+      m.seekWord=null;m.speechLoading=false;draw();narrationTicket=teacherTicket;
       if(Number.isInteger(requestedWord))await playFromWord(p,requestedWord,()=>live(token)&&player===p&&ticket===speechTicket);else{followFrom(0);await p.play();}
     }catch(error){
       if(live(token)&&ticket===speechTicket){
@@ -1192,7 +1210,7 @@
       m.pace=narratedBook()&&readingRates.includes(pace)?pace:1;
       if(narratedBook()){
         const voice=stored('voice.'+bookKey(),'auto');
-        if(['teacher','giorgio'].includes(voice))m.voice=voice;
+        if(voice==='teacher'||Object.hasOwn(narratorNames,voice)&&narratorNames[voice])m.voice=voice;
       }
       m.offline=null;m.loading=false;
       // Checking hundreds of cached recordings must not delay the first page.
@@ -1338,7 +1356,12 @@
     m.busy.add(k);draw();try{let timing;if(files.timing){if(files.timing.size>1024*1024)throw Error('Timing file too large');const v=JSON.parse(await files.timing.text());timing=Array.isArray(v)?v:v.words;}
       const audio=base64(await files.audio.arrayBuffer());if(!live(token)||m.chapter!==c)return;
       await request('/api/story/audio',{book_id:m.bookId,chapter:c.number,section_id:s.id,filename:files.audio.name,audio,...(timing?{timings:timing}:{})});
-      if(live(token)&&m.chapter===c){if(section().id===s.id)stopAudio();delete m.audioFiles[s.id];toast(tr('audioAdded'));}
+      if(live(token)&&m.chapter===c){
+        if(section().id===s.id)stopAudio();
+        c.recordings||=[];
+        if(!c.recordings.includes(s.id))c.recordings.push(s.id);
+        delete m.audioFiles[s.id];toast(tr('audioAdded'));
+      }
     }finally{if(live(token)&&m.chapter===c){m.busy.delete(k);draw();}}
   }
   // Only a completed teacher prompt may arm the mic. Leaving the page or
@@ -1470,6 +1493,7 @@
   }
   async function click(event){
     const b=event.target.closest('[data-story]');if(!b||b.disabled)return;const action=b.dataset.story.replace('selection-toolbar-','selection-');
+    if(action==='dub'){pauseNarration();stopTeacher();cancelRecording();m.guide=null;return;}
     if(m.navigating&&navigationAudioActions.includes(action))return;
     if(action.startsWith('selection-')&&!m.selection)return;
     if(action==='selection-listen')return speakResult({text:m.selection.text,language:'it'},selectionKey('listen'));
@@ -1595,11 +1619,12 @@
       // Voices have different timelines. During a pause between speakers,
       // pick up at the next spoken word instead of replaying the page.
       const word=player&&!player.ended?timings.find(w=>w.end>player.currentTime)?.index:m.resumeWord;
+      const untimed=player&&!player.ended?m.narration==='imported'&&!timings.length:m.resumeUntimed;
       stopAudio();stopTeacher();m[f]=f==='slow'?x.checked:x.value;
       if(switching){
         remember('voice.'+bookKey(),x.value);
         m.atEnd=atEnd;
-        if(x.value!=='teacher')m.resumeWord=word;
+        if(x.value!=='teacher'){m.resumeWord=word;m.resumeUntimed=untimed;}
       }
       draw();
       if(resume)return play();
@@ -1608,7 +1633,17 @@
     if(f==='text-file'&&x.files[0]){const file=x.files[0],token=generation;if(file.size>1500000)throw Error('Text file exceeds 1.5 MB.');const text=await file.text();if(live(token)){m.importDraft.text=text;m.importDraft.format=file.name.endsWith('.json')?'json':'text';draw();}}
     if((f==='audio-file'||f==='timing-file')&&section()){m.audioFiles[section().id]||={};m.audioFiles[section().id][f==='audio-file'?'audio':'timing']=x.files[0];}
   }
-  function guard(handler){return event=>{const token=generation;if(!live(token))return;if(event.type==='click'&&event.target.closest('[data-story]')||event.type==='submit'&&event.target.closest('[data-story-form]')){event.preventDefault();event.stopPropagation();}try{Promise.resolve(handler(event)).catch(error=>{if(live(token)){m.error=error.message||tr('error');draw();}});}catch(error){if(live(token)){m.error=error.message;draw();}}};}
+  function guard(handler){return event=>{
+    const token=generation;if(!live(token))return;
+    const control=event.type==='click'&&event.target.closest('[data-story]')||
+      event.type==='submit'&&event.target.closest('[data-story-form]');
+    if(control){
+      // Links pause local playback and still use the browser's native navigation.
+      if(!control.matches('a[href]'))event.preventDefault();
+      event.stopPropagation();
+    }
+    try{Promise.resolve(handler(event)).catch(error=>{if(live(token)){m.error=error.message||tr('error');draw();}});}catch(error){if(live(token)){m.error=error.message;draw();}}
+  };}
   function stop(){document.removeEventListener('visibilitychange',hideLiveTurn);dockObserver?.disconnect();dockObserver=null;window.removeEventListener('teacher-audio-state',teacherAudioChanged);window.removeEventListener('resize',updateShelf);closeNotebook();clearSelection();cancelAnimationFrame(selectionFrame);document.removeEventListener('scroll',scheduleSelectionPosition,true);document.removeEventListener('pointerdown',selectionPointerDown,true);document.removeEventListener('pointermove',selectionPointerMove,true);document.removeEventListener('pointerup',selectionPointerUp,true);document.removeEventListener('pointercancel',selectionPointerCancel,true);window.removeEventListener('resize',scheduleSelectionPosition);window.visualViewport?.removeEventListener('resize',scheduleSelectionPosition);window.visualViewport?.removeEventListener('scroll',scheduleSelectionPosition);if(selectionListener)document.removeEventListener('selectionchange',selectionListener);document.removeEventListener('keydown',dismissOnEscape);root?.removeEventListener('toggle',rememberPanel,true);selectionListener=null;if(m)audioPlayer.stop();clearTimeout(offlineTimer);generation++;chapterTicket++;stopAudio();cancelRecording();if(root&&handlers)for(const [name,fn]of Object.entries(handlers))root.removeEventListener(name,fn);root=null;m=null;handlers=null;}
   function importDraftFor(draftKey){
     let importDraft=importDrafts.get(draftKey);

@@ -22,12 +22,13 @@ KOKORO_REVISION = '1939ad2a8e416c0acfeecc08a694d14ef25f2231'
 NICOLA_FILES = {
     'model.onnx': ('onnx/model.onnx', '8fbea51ea711f2af382e88c833d9e288c6dc82ce5e98421ea61c058ce21a34cb'),
     'im_nicola.bin': ('voices/im_nicola.bin', 'bc578e510d52a96d6940d46f12e96d7b3df00905dbea075113226d100e6e1ab0'),
+    'if_sara.bin': ('voices/if_sara.bin', '409b69248798fcdc2542330c76953d230710f19b057e59cb82fdc3c4cf71265c'),
     'tokenizer.json': ('tokenizer.json', '77a02c8e164413299b4b4c403b14f8e0e1c1b727db4d46a09d6327b861060a34'),
 }
 
 
 def install_nicola(folder, local=None):
-    """Verify all three files before publishing the model. Bound memory on laptops."""
+    """Verify the Italian model and styles before publishing them."""
     folder.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=folder) as temp:
         for name, (remote, digest) in NICOLA_FILES.items():
@@ -49,7 +50,7 @@ def install_nicola(folder, local=None):
                     check.update(chunk)
             if check.hexdigest() != digest:
                 raise ValueError(f'Checksum mismatch for {name}. No files installed.')
-        for name in ('tokenizer.json', 'im_nicola.bin', 'model.onnx'):
+        for name in ('tokenizer.json', 'im_nicola.bin', 'if_sara.bin', 'model.onnx'):
             staged = Path(temp) / name
             if staged.exists():
                 staged.replace(folder / name)

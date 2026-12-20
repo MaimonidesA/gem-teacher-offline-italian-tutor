@@ -56,7 +56,9 @@ def main():
             voices.move_to_end(model)
             voice = voices[model]
             if nicola:
-                words = voice.write(req["text"], req["output"], req.get("rate", 1.0))
+                speaker = req.get("speaker")
+                words = voice.write(req["text"], req["output"], req.get("rate", 1.0),
+                                    previous_roles=speaker["previous_roles"] if speaker else None)
                 print(json.dumps({"ok": True, "words": words}), flush=True)
                 continue
             syn = SynthesisConfig(speaker_id=req.get("speaker"), length_scale=req.get("rate", 1.0), normalize_audio=True)

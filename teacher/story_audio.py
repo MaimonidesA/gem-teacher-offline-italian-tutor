@@ -14,7 +14,8 @@ import threading
 import unicodedata
 import wave
 from pathlib import Path
-from . import config
+from . import config, hpmor
+from .italian_dialogue import preceding_roles
 from .speech import voice_for, whisper_threads
 from .story import NARRATED_BOOKS, book_id as validate_book_id
 
@@ -170,7 +171,9 @@ def book_voices(book):
     if book not in NARRATED_BOOKS:
         return []
     available = []
-    for narrator in ('nicola', 'giorgio'):
+    for narrator in ('nicola', 'giorgio', 'cast'):
+        if narrator == 'cast' and book not in hpmor.VOLUMES:
+            continue
         try:
             voice_for('it', narrator)
         except ValueError:
@@ -200,6 +203,15 @@ def section_from(library, data):
     return chapter, section
 
 
+def _recording_path(section, row):
+    """Use a learner's recording only while the file and exact edition match."""
+    if row and row['text_hash'] == hashlib.sha256(section['text'].encode()).hexdigest():
+        path = config.DATA / 'story/audio' / (row['audio_hash'] + '.wav')
+        if path.is_file():
+            return path
+    return None
+
+
 class StoryAudio:
     def __init__(self, store, library, speech):
         self.store, self.library, self.speech = store, library, speech
@@ -208,27 +220,33 @@ class StoryAudio:
                 book TEXT, chapter INTEGER, section TEXT, text_hash TEXT, audio_hash TEXT, timings TEXT,
                 PRIMARY KEY(book,chapter,section))''')
 
+    def recording_sections(self, chapter):
+        with self.store.connect() as db:
+            rows = {r['section']: r for r in db.execute(
+                'SELECT section,text_hash,audio_hash FROM story_audio WHERE book=? AND chapter=?',
+                (chapter['book_id'], chapter['number']))}
+        return [s['id'] for s in chapter['sections'] if _recording_path(s, rows.get(s['id']))]
+
     def speech_for(self, data, *, use_imported=True):
         chapter, section = section_from(self.library, data)
         slow = data.get('slow', False)
         if type(slow) is not bool:
             raise ValueError('Invalid narration settings.')
-        with self.store.connect() as db:
-            row = db.execute('SELECT * FROM story_audio WHERE book=? AND chapter=? AND section=?',
-                             (chapter['book_id'], chapter['number'], section['id'])).fetchone()
-        text_hash = hashlib.sha256(section['text'].encode()).hexdigest()
-        if use_imported and row and row['text_hash'] == text_hash and data.get('voice', 'auto') == 'auto':
-            path = config.DATA / 'story/audio' / (row['audio_hash'] + '.wav')
-            if path.is_file():
+        if use_imported and data.get('voice', 'auto') == 'auto':
+            with self.store.connect() as db:
+                row = db.execute('SELECT * FROM story_audio WHERE book=? AND chapter=? AND section=?',
+                                 (chapter['book_id'], chapter['number'], section['id'])).fetchone()
+            if path := _recording_path(section, row):
                 timings = recording_timings(path, section['text'], json.loads(row['timings']))
                 return {**timings, 'url': '/story-audio/' + path.name, 'narration': 'imported', 'playback_rate': .8 if slow else 1}
         prefs = self.store.settings()
         rate = prefs['speech_rate']
         narrator, rendered_rate = narration_settings(chapter['book_id'], prefs, data.get('voice', 'auto'))
         timing = (functools.partial(save_voice_timing, source='kokoro-phonemes')
-                  if narrator == 'nicola' else save_voice_timing)
+                  if narrator in ('nicola', 'cast') else save_voice_timing)
         path = self.speech.synthesize(section['text'], 'it', rendered_rate, teacher=narrator,
-                                      cache_dir=config.DATA / 'story/audio', on_timing=timing)
+                                      cache_dir=config.DATA / 'story/audio', on_timing=timing,
+                                      previous_roles=preceding_roles(chapter['sections'], section) if narrator == 'cast' else ())
         playback_rate = rendered_rate / (min(2, max(1.45, rate * 1.35)) if slow else rate)
         return {**align(path, section['text']), 'url': '/story-audio/' + path.name,
                 'narration': narrator, 'playback_rate': playback_rate}
@@ -263,18 +281,16 @@ class StoryAudio:
                     result['sections'] += 1
                     path, timings = None, None
                     row = imported.get((book['id'], entry['number'], section['id']))
-                    if voice == 'auto' and row and row['text_hash'] == hashlib.sha256(section['text'].encode()).hexdigest():
-                        candidate = config.DATA / 'story/audio' / (row['audio_hash'] + '.wav')
-                        if candidate.is_file():
-                            path = candidate
-                            try:
-                                timings = json.loads(row['timings'])
-                            except ValueError:
-                                pass
+                    if voice == 'auto' and (path := _recording_path(section, row)):
+                        try:
+                            timings = json.loads(row['timings'])
+                        except ValueError:
+                            pass
                     if path is None:
                         try:
                             path = self.speech.cached_path(section['text'], 'it', rendered_rate,
-                                teacher=narrator, cache_dir=config.DATA / 'story/audio')
+                                teacher=narrator, cache_dir=config.DATA / 'story/audio',
+                                previous_roles=preceding_roles(chapter['sections'], section) if narrator == 'cast' else ())
                         except (OSError, ValueError):
                             continue
                     try:

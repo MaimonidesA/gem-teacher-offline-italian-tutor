@@ -47,8 +47,9 @@ function wav(seconds){const b=Buffer.alloc(44+32000*seconds);b.write('RIFF');b.w
    const guide=request.book_id===digital||series;
    const [first,second]=series?['Il','volume']:request.chapter>1?['Capitolo',request.chapter+'.']:request.section_id==='c1-s1'?['Ada','aspetta']:['Poi','Ada'];
    const words=guide?[{text:first,index:0,start:0,end:.5},{text:second,index:1,start:.5,end:2}]:[{text:'Quando',index:0,start:0,end:60}];
-   const voice=request.voice==='giorgio'?'giorgio':'nicola';
-   return route.fulfill({json:{url:guide?guideAudio:narrator,narration:guide?voice:'imported',timing:'aligned',duration:guide?2:60,words}});
+   const voice=['giorgio','cast'].includes(request.voice)?request.voice:'nicola';
+   return route.fulfill({json:{url:guide?guideAudio:narrator,narration:guide?voice:'imported',timing:'aligned',
+     timing_source:voice==='cast'?'kokoro-phonemes':undefined,duration:guide?2:60,words}});
  });
  await page.route('**/api/speech',route=>{speechCalls.push(route.request().postDataJSON());return route.fulfill({json:{url:teacher}});});
  const transcript='Una frase letta dal mio libro.', translations={en:'A sentence read from my book.',fr:'Une phrase lue dans mon livre.'};
@@ -385,6 +386,67 @@ function wav(seconds){const b=Buffer.alloc(44+32000*seconds);b.write('RIFF');b.w
  assert(await shelf.evaluate(el=>el.scrollWidth===el.clientWidth),'All eight bindings should fit a wide desktop');
  await page.setViewportSize({width:390,height:844});
  await page.waitForFunction(()=>document.querySelector('.story-book-choice.is-selected').getBoundingClientRect().right<=innerWidth);
+ // On a recorded page Auto plays the attachment even when Nicola is installed.
+ // Switching voices without matching timings must still start the new audio.
+ await page.route('**/api/story/chapter?book_id=hpmor-6&number=1',async route=>{
+   const response=await route.fetch();
+   return route.fulfill({response,json:{...await response.json(),recordings:['c1-s1'],
+     italian_dubs:[{id:'45VTIwDrhMw',label:'4–5'}]}});
+ });
+ await page.route('**/api/story/offline?book_id=hpmor-6',route=>route.fulfill({json:{
+   narrator:'nicola',voices:['nicola','giorgio','cast'],audio_ready:1,sections:2,timings_ready:0}}));
+ await page.route('**/api/story/speech',route=>{
+   const request=route.request().postDataJSON();
+   if(request.section_id!=='c1-s1'||request.voice!=='auto')return route.fallback();
+   return route.fulfill({json:{url:narrator,narration:'imported',timing:'unavailable',words:[],duration:60}});
+ });
+ await reloadReader(8);
+ const dubs=page.locator('details.story-dubs');
+ assert.equal(await dubs.evaluate(el=>el.open),false);
+ assert.equal(await dubs.locator('a').count(),1);
+ assert.equal(await dubs.locator('a').getAttribute('href'),'https://www.youtube.com/watch?v=45VTIwDrhMw');
+ await voice.locator('option[value="nicola"]').waitFor({state:'attached'});
+ assert.match(await voice.locator('option[value="auto"]').textContent(),/Enregistrement|Recording/);
+ const awaitRecording=async()=>{
+   await page.waitForFunction(path=>window.__narrators.at(-1)?.src.endsWith(path)&&!window.__narrators.at(-1).paused,narrator);
+   assert.equal(await page.locator('.story-word.is-current').count(),0);
+   assert.match(await page.locator('.story-audio-status').innerText(),/sans minutage|without reliable word timing/);
+ };
+ await play.tap();await awaitRecording();
+ await voice.selectOption('nicola');
+ await page.waitForFunction(()=>document.querySelector('.story-word.is-current[data-word="1"]'));
+ assert.equal(narrationCalls.findLast(call=>call.section_id==='c1-s1').voice,'nicola');
+ await voice.selectOption('auto');await awaitRecording();
+ assert.match(await page.locator('.story-audio-status').innerText(),/début de cette page|top of this page/);
+ // Inspect the native navigation decision after the reader handles the click.
+ // Cancel it here and use a local fragment so the fixture never opens YouTube.
+ const linkAction=await dubs.locator('a').evaluate(link=>{
+   let prevented;
+   document.querySelector('#app').addEventListener('click',event=>{
+     prevented=event.defaultPrevented;
+     event.preventDefault();
+   },{once:true});
+   link.href='#test-dub';
+   link.click();
+   return {prevented,paused:window.__narrators.at(-1).paused};
+ });
+ assert.deepEqual(linkAction,{prevented:false,paused:true});
+ await voice.selectOption('nicola');
+ await reloadReader(8);
+ assert.equal(await voice.inputValue(),'nicola','Explicit Nicola should survive reopening a recorded book');
+ await page.locator('[data-story="page-next"]').tap();
+ await page.locator('[data-section-id="c1-s2"]').waitFor();
+ const unrecorded=await voice.locator('option').allTextContents();
+ assert.equal(unrecorded.filter(label=>label==='Nicola').length,1);
+ assert(!unrecorded.some(label=>/Enregistrement|Recording/.test(label)));
+ assert.match(await voice.locator('option[value="cast"]').textContent(),/Dialogues · IA|Dialogue · AI/);
+ await voice.selectOption('cast');
+ await play.tap();
+ await page.waitForFunction(()=>document.querySelector('.story-word.is-current'));
+ assert.equal(narrationCalls.at(-1).voice,'cast');
+ assert.match(await page.locator('.story-audio-status').innerText(),/Suivi mot à mot|Word highlighting/);
+ await play.tap();await reloadReader(8);
+ assert.equal(await voice.inputValue(),'cast','Synthetic dialogue should survive reopening a book');
  // Phone setup handles native and portable metadata without a pinned HTTPS port.
  for(const portable of [false,true]){await page.route('**/api/network',route=>route.fulfill({json:{enabled:false,portable,urls:[]}}));await page.goto(base+'/phone.html');await page.waitForFunction(()=>!document.querySelector('#phone-addresses').textContent.includes('Finding'));const text=await page.locator('#phone-addresses').textContent();assert(text.includes(portable?'portable launcher':'start_teacher.sh --lan'));await page.unroute('**/api/network');}
  await page.route('**/api/network',route=>route.fulfill({json:{enabled:true,portable:true,stable_url:base,urls:[base]}}));await page.reload();await page.locator('#phone-addresses a').waitFor();assert.equal(await page.locator('#phone-addresses a').count(),1);assert.equal(await page.locator('#phone-addresses a').getAttribute('href'),base);assert.equal(await page.locator('body').textContent().then(x=>x.includes('.local:9443')),false);

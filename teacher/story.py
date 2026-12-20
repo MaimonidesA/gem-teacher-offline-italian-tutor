@@ -630,6 +630,8 @@ class StoryLibrary:
             progress.update(json.loads(saved['content']))
         questions = content.get('questions') or (chapter_questions(book, n) if sections else [])
         if book in hpmor.VOLUMES and content.get('original_number'):
+            if dubs := hpmor.italian_dubs(content['original_number']):
+                content = {**content, 'italian_dubs': dubs}
             if hpmor.original_path('pdf').is_file():
                 content = {**content, 'pdf_page': hpmor.PDF_PAGES[content['original_number'] - 1]}
             if hpmor.original_path('epub').is_file():

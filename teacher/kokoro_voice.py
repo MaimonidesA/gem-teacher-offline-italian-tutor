@@ -5,8 +5,10 @@ import wave
 from pathlib import Path
 
 if __package__:
+    from .italian_dialogue import STYLES, turns
     from .story_voice import narration_phrases, narration_text, word_timings
 else:  # The isolated speech worker runs outside the teacher package.
+    from italian_dialogue import STYLES, turns
     from story_voice import narration_phrases, narration_text, word_timings
 
 
@@ -77,6 +79,17 @@ def _delivery(text, phonemize):
         yield previous, buffer
 
 
+def _takes(text, phonemize, previous_roles):
+    if previous_roles is None:
+        for phrase, phones in _delivery(text, phonemize):
+            yield phrase, phones, 'narrator'
+        return
+    for fragment, offset, role, gap in turns(text, previous_roles):
+        for phrase, phones in _delivery(fragment, phonemize):
+            yield phrase._replace(start_index=offset + phrase.start_index,
+                                  pause_after=phrase.pause_after or gap), phones, role
+
+
 def _sample_counts(ends, token_count, samples):
     """Convert cumulative 40 Hz frame positions into exact 24 kHz lengths."""
     cursor = 0
@@ -101,6 +114,8 @@ class NicolaVoice:
         model = Path(model_path)
         self.vocab = json.loads(model.with_name('tokenizer.json').read_text('utf-8'))['model']['vocab']
         self.styles = np.fromfile(model.with_name('im_nicola.bin'), dtype='<f4').reshape(MAX_PHONES, 256)
+        self.sara_file = model.with_name('if_sara.bin')
+        self.sara = None
         self.espeak = EspeakPhonemizer()
         self.session = onnxruntime.InferenceSession(
             _with_durations(model.read_bytes()), sess_options=options,
@@ -113,14 +128,20 @@ class NicolaVoice:
             phones = phones.replace(pair, symbol)
         return [[c for c in phones if c in self.vocab]]
 
-    def _render(self, phones, scale):
+    def _render(self, phones, scale, role):
         import numpy as np
 
+        blend, duration = STYLES[role]
+        style = self.styles[[len(phones) - 1]]
+        if blend:
+            if self.sara is None:
+                self.sara = np.fromfile(self.sara_file, dtype='<f4').reshape(MAX_PHONES, 256)
+            style = style * (1 - blend) + self.sara[[len(phones) - 1]] * blend
         ids = [0, *(self.vocab[p] for p in phones), 0]
         audio, ends = self.session.run(['waveform', '/encoder/CumSum_output_0'], {
             'input_ids': np.array([ids], dtype=np.int64),
-            'style': self.styles[[len(phones) - 1]],
-            'speed': np.array([SPEED / scale], dtype=np.float32),
+            'style': style,
+            'speed': np.array([SPEED / (scale * duration)], dtype=np.float32),
         })
         audio = audio.ravel()
         counts = _sample_counts(ends.ravel(), len(ids), len(audio))
@@ -138,13 +159,13 @@ class NicolaVoice:
         samples = zip(['^', *phones, '$'], counts)
         return audio[head_cut:len(audio) - tail_cut], samples, lead - head_cut, tail - tail_cut
 
-    def write(self, text, output, length_scale=1.0):
+    def write(self, text, output, length_scale=1.0, *, previous_roles=None):
         import numpy as np
 
         parts, words = [], []
         cursor = rest = previous_tail = 0
-        for phrase, phones in _delivery(text, self.phonemize):
-            sound, samples, lead, tail = self._render(phones, length_scale * phrase.length_scale)
+        for phrase, phones, role in _takes(text, self.phonemize, previous_roles):
+            sound, samples, lead, tail = self._render(phones, length_scale * phrase.length_scale, role)
             gap = max(0, round(rest * RATE) - previous_tail - lead)
             if gap:
                 parts.append(np.zeros(gap, dtype=np.float32))

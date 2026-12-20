@@ -660,7 +660,28 @@ Nicola and Giorgio are local Italian voices. The
 [original podcast](https://hpmorpodcast.com/) is in English. After setup the
 computer can read any page offline. A first listen may take a moment. While
 you listen, the computer prepares the next page and saves the audio and word
-timings. To add Giorgio on native Linux, repeat the command with
+timings.
+
+**To hear different voices**, open **Narration** and select **Dialogues · IA /
+Dialogue · AI**. Try volume 1, chapter 1, page 7 for an exchange between Harry
+and his mother. This optional offline mode uses the Italian Nicola and Sara
+voices. It infers speakers from dialogue tags and nearby pages, so it can
+occasionally assign a line to the wrong speaker. Choose **Nicola** to return
+to one voice. Switching between timed voices keeps your place in the text.
+If you imported an untimed page recording, switching voices restarts that page.
+
+If Dialogue is missing, [update the portable installation](../INSTALL.md#update)
+or repeat the native Nicola command above. The extra voice file is about 510 KiB.
+
+**YouTube · Italian auto-dub** appears under the chapter heading for episodes
+where an Italian track was found in the [original cast playlist](https://www.youtube.com/playlist?list=PLgJhb0Q9X1Qzw3bG9ZmcCKLIVwMawh6MM).
+Open a link and choose **Settings → Audio track → Italiano** in YouTube.
+These online dubs are automatic translations of the English performance. Some
+episodes cover only part of a chapter. The words can differ from the Italian
+edition, so the link pauses local playback and opens separately without
+highlighting. Return to Parliamo to resume your place. Availability can change.
+
+To add Giorgio on native Linux, repeat the command with
 `--voice giorgio`. On Docker, run
 `docker compose exec app python scripts/install_hpmor.py --voice giorgio`.
 
