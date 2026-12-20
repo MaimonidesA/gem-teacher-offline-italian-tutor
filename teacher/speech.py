@@ -90,7 +90,7 @@ class Speech:
         model, speaker = voice_for(language, teacher)
         identity = f"{model.name}|{model.stat().st_size}|{model.stat().st_mtime_ns}|{speaker}"
         if language == "fr":
-            identity += "|fr-phrasing-v1"
+            identity += "|fr-phrasing-v2"
         if teacher in ("giorgio", "nicola"):
             # Older recordings joined dialogue without preserving its punctuation.
             identity += f"|{teacher}-phrasing-v1"

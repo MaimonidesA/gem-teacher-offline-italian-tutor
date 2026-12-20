@@ -15,7 +15,7 @@ cached starts, updates, CPU/GPU choices, resource defaults, phone sharing, stop,
 and failures. They do **not** install Docker Desktop or simulate its WSL backend.
 A Linux container cannot simulate Windows desktop behavior.
 
-The suite contains 333 Python tests and 156 Windows PowerShell assertions.
+The suite contains 334 Python tests and 156 Windows PowerShell assertions.
 One speech test requires the locally installed SIWIS voice and skips when
 it is absent. Browser regressions also cover teacher-guided chapters, selected
 passage questions and mobile layouts.

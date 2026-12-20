@@ -86,6 +86,10 @@ def write_french(wav, voice, text, config):
     if word or config.speaker_id is None:
         delivery = replace(config, length_scale=min(2.0, config.length_scale * 1.10),
                            noise_scale=.45 if word else .48, noise_w_scale=.65 if word else .48)
+    if not word and config.speaker_id is None:
+        # SIWIS drops the /z/ in “une phrase en italien”. Ask eSpeak to link
+        # the sounds, with a single /z/ even in the plural. Speech only.
+        text = re.sub(r'\bphrases?[ \u00a0]+en\b', 'phrase-en', text, flags=re.I)
     rate = voice.config.sample_rate
     wav.setparams((1, 2, rate, 0, 'NONE', ''))
     # Guard the first and last sounds on devices that take time to start playback.

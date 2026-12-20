@@ -75,6 +75,13 @@ class FrenchVoiceTest(unittest.TestCase):
         self.assertAlmostEqual(voice.synthesize.call_args.kwargs['syn_config'].length_scale, 1.43)
         self.assertEqual(audio, bytes(160) + b'aa' + bytes(280) + b'bb' + bytes(160))
 
+    def test_siwis_links_phrase_en_only_at_word_boundaries(self):
+        voice = Mock()
+        voice.synthesize.return_value = [SimpleNamespace(audio_int16_bytes=b'aa')]
+        render(voice, 'Une phrase en italien. Deux phrases en anglais. La phrase entière.')
+        self.assertEqual(voice.synthesize.call_args.args[0],
+                         'Une phrase-en italien. Deux phrase-en anglais. La phrase entière.')
+
     def test_upmc_fallback_keeps_its_sentence_settings(self):
         voice = Mock()
         voice.synthesize.return_value = [SimpleNamespace(audio_int16_bytes=b'aa')]
