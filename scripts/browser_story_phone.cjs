@@ -47,7 +47,7 @@ function wav(seconds){const b=Buffer.alloc(44+32000*seconds);b.write('RIFF');b.w
    const guide=request.book_id===digital||series;
    const [first,second]=series?['Il','volume']:request.chapter>1?['Capitolo',request.chapter+'.']:request.section_id==='c1-s1'?['Ada','aspetta']:['Poi','Ada'];
    const words=guide?[{text:first,index:0,start:0,end:.5},{text:second,index:1,start:.5,end:2}]:[{text:'Quando',index:0,start:0,end:60}];
-   const voice=['giorgio','cast'].includes(request.voice)?request.voice:'nicola';
+   const voice=request.book_id===digital&&request.voice==='auto'?'cast':['giorgio','cast'].includes(request.voice)?request.voice:'nicola';
    return route.fulfill({json:{url:guide?guideAudio:narrator,narration:guide?voice:'imported',timing:'aligned',
      timing_source:voice==='cast'?'kokoro-phonemes':undefined,duration:guide?2:60,words}});
  });
@@ -152,8 +152,11 @@ function wav(seconds){const b=Buffer.alloc(44+32000*seconds);b.write('RIFF');b.w
  // The phone bookmarked the paper course when it was the only available edition.
  await page.route('**/api/story/offline?book_id='+digital,async route=>{
    const response=await route.fetch();
-   return route.fulfill({response,json:{...await response.json(),narrator:'nicola',voices:['nicola','giorgio']}});
- },{times:1});
+   return route.fulfill({response,json:{...await response.json(),narrator:'cast',voices:['nicola','giorgio','cast']}});
+ });
+ const characters=page.locator('[data-field="characters"]');
+ const voice=page.locator('[data-field="voice"]');
+ await page.evaluate(id=>localStorage.setItem('parliamo.story.voice.'+state.profileId+':'+id,'auto'),digital);
  await reloadReader();
  assert.equal(await page.locator('.story-book-cover').getAttribute('data-book'),digital,'A pre-import bookmark should open the new read-along');
  await onDigitalPage(0);
@@ -180,11 +183,14 @@ function wav(seconds){const b=Buffer.alloc(44+32000*seconds);b.write('RIFF');b.w
  assert.equal(await page.locator('.story-question:visible').count(),0);
  assert.equal(await page.locator('details.story-practice[open],details.story-talk[open],details.story-notes[open]').count(),0);
  assert.equal(await autoContinue.isChecked(),false,'Continuous playback should be opt-in');
+ assert(await characters.isChecked(),'Saved automatic narration should now use character voices');
+ assert.equal(await voice.count(),0,'Do not duplicate the character switch in a dropdown');
  assert(await play.isEnabled());
+ const firstReading=narrationCalls.length;
  await play.tap();
  await page.waitForFunction(()=>window.__narrators.at(-1)?.currentTime>=.5&&document.querySelector('.story-word.is-current')?.textContent==='aspetta');
- assert.equal(narrationCalls.at(-1).book_id,digital);
- assert.equal(narrationCalls.at(-1).section_id,'c1-s1');
+ assert.equal(narrationCalls[firstReading].book_id,digital);
+ assert.deepEqual(narrationCalls.slice(firstReading).map(c=>[c.voice,c.section_id]),[['auto','c1-s1'],['auto','c1-s2']]);
  assert(await inView(),'The Guida highlight should follow the recording above the phone controls');
  await play.tap();
  await page.waitForFunction(()=>window.__narrators.at(-1).paused);
@@ -200,7 +206,7 @@ function wav(seconds){const b=Buffer.alloc(44+32000*seconds);b.write('RIFF');b.w
    window.__pausedGuide.paused&&window.__pausedGuide.currentTime===time&&
    Math.abs(window.__pausedGuide.playbackRate-.9)<.001,pausedTime));
  assert.equal(narrationCalls.length,beforePace);
- const voice=page.locator('[data-field="voice"]');
+ await characters.uncheck();
  assert.deepEqual(await voice.locator('option').allTextContents().then(labels=>labels.slice(0,2)),['Nicola','Giorgio']);
  await voice.selectOption('giorgio');
  assert.equal(narrationCalls.length,beforePace,'A paused voice change should wait for Resume');
@@ -209,10 +215,31 @@ function wav(seconds){const b=Buffer.alloc(44+32000*seconds);b.write('RIFF');b.w
  assert.equal(narrationCalls.at(-1).voice,'giorgio');
  assert(await page.evaluate(()=>window.__narrators.at(-1).currentTime>=.5),'The new narrator should resume at the paused word');
  await play.tap();
+ await characters.check();
+ await characters.uncheck();
+ assert.equal(await voice.inputValue(),'giorgio','Turning characters off should restore the last single narrator');
+ await page.setViewportSize({width:1366,height:850});
+ await reloadReader();
+ await characters.waitFor();
+ assert(!await characters.isChecked(),'Preserve explicit opt-out after reopening Guida');
+ assert.equal(await voice.inputValue(),'giorgio');
+ const beforeSwitch=narrationCalls.length;
+ await play.click();
+ await page.waitForFunction(()=>window.__narrators.at(-1)?.currentTime>=.5);
+ await characters.check();
+ await page.waitForFunction(()=>window.__narrators.length>=2&&!window.__narrators.at(-1).paused);
+ assert.deepEqual(narrationCalls.slice(beforeSwitch).filter(c=>c.section_id==='c1-s1').map(c=>c.voice),['giorgio','cast']);
+ assert(await page.evaluate(()=>window.__narrators.at(-1).currentTime>=.5),'A live switch should retain the word');
+ await play.click();
+ await page.setViewportSize({width:390,height:844});
+ await reloadReader();
+ assert(await characters.isChecked(),'An explicit switch to character voices should also survive reopening');
  // Finishing a page should wait for a decision, then continue reading with one tap.
- const beforePageEnd=speechCalls.length;
+ const beforePageEnd=speechCalls.length,beforeGuidaCast=narrationCalls.length;
  await play.tap();
  await waitForChoice();
+ assert.deepEqual(narrationCalls.slice(beforeGuidaCast).map(c=>[c.voice,c.section_id]),
+   [['cast','c1-s1'],['cast','c1-s2']],'Guida dialogue should prepare just the next page while it plays');
  assert(!speechCalls.slice(beforePageEnd).some(part=>part.language==='it'));
  await nextRecording.tap();await atSecondRecording();await play.tap();
  await page.locator('[data-story="page-previous"]').tap();await onDigitalPage(0);

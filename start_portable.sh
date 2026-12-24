@@ -10,6 +10,7 @@ mode=cpu
 mode_changed=0
 phone_host=
 phone_changed=0
+phone_setup=0
 computer_only=0
 if [[ -f .portable-phone ]]; then
   phone_host=$(<.portable-phone)
@@ -30,6 +31,7 @@ while (( $# )); do
     --stop) action=stop ;;
     --status) action=status ;;
     --logs) action=logs ;;
+    --phone) phone_setup=1 ;;
     --phone-host)
       if (( $# < 2 )); then
         printf '%s\n' "--phone-host needs this computer's private Wi-Fi IPv4 address." >&2
@@ -40,7 +42,7 @@ while (( $# )); do
     -h|--help)
       cat <<'HELP'
 Start:  bash start_portable.sh [--gpu|--cpu] [--no-browser]
-Phone:  bash start_portable.sh --phone-host 192.168.1.20
+Phone:  bash start_phone.sh [--phone-host 192.168.1.20]
 Local:  bash start_portable.sh --computer-only
 Update: bash start_portable.sh --update
 Stop:   bash stop_portable.sh
@@ -53,7 +55,8 @@ The first start downloads the app, voices and model. Keep internet connected.
 Later starts reuse the downloaded files. --gpu enables NVIDIA GPU support;
 Linux also needs NVIDIA Container Toolkit. --cpu returns to CPU mode.
 The selected mode is remembered in this folder. Stop retains learning data.
-Phone mode remembers this computer's private Wi-Fi IPv4 address. It requires
+The phone shortcut detects this computer's Wi-Fi or Ethernet address and
+opens the QR code. Use it only on a trusted network. Phone mode requires
 Docker Compose 2.24.4 or newer. --computer-only turns phone sharing off again.
 HELP
       exit 0 ;;
@@ -72,9 +75,36 @@ private_ipv4() {
   done
   (( octets[0] == 10 || octets[0] == 172 && octets[1] >= 16 && octets[1] <= 31 || octets[0] == 192 && octets[1] == 168 ))
 }
-if (( phone_changed && computer_only )); then
-  printf '%s\n' 'Choose either --phone-host or --computer-only.' >&2
+detect_phone_address() {
+  # Read local address assignments. No internet probe or VPN routing needed.
+  local device family address rest
+  local -a wifi=() wired=()
+  while read -r _ device family address rest; do
+    address=${address%/*}
+    [[ "$family" == inet && " $rest " != *' secondary '* ]] || continue
+    private_ipv4 "$address" || continue
+    case "$device" in
+      wl*) wifi+=("$address") ;;
+      en*|eth[0-9]*) wired+=("$address") ;;
+    esac
+  done < <(ip -o -4 addr show up scope global 2>/dev/null)
+  if (( ${#wifi[@]} == 1 )); then
+    printf '%s\n' "${wifi[0]}"
+  elif (( ${#wifi[@]} == 0 && ${#wired[@]} == 1 )); then
+    printf '%s\n' "${wired[0]}"
+  else
+    printf '%s\n' 'Could not identify one private Wi-Fi or Ethernet address.' \
+      'Connect to your home Wi-Fi or specify your computer’s address, e.g. bash start_phone.sh --phone-host 192.168.1.20' >&2
+    return 2
+  fi
+}
+if (( (phone_changed || phone_setup) && computer_only )); then
+  printf '%s\n' 'Choose either phone sharing or --computer-only.' >&2
   exit 2
+fi
+if (( phone_setup && !phone_changed )); then
+  phone_host=$(detect_phone_address)
+  phone_changed=1
 fi
 if (( computer_only )); then
   phone_host=
@@ -108,6 +138,7 @@ if [[ "$docker_os" != linux ]]; then
   exit 1
 fi
 if [[ -n "$phone_host" ]]; then
+  printf 'Sharing the teacher with devices on your trusted home network (%s).\n' "$phone_host"
   compose_version=$(docker compose version --short 2>/dev/null) || compose_version=
   phone_compose_ok=0
   if [[ "$compose_version" =~ ^v?([0-9]{1,4})\.([0-9]{1,4})\.([0-9]{1,4})([-+].*)?$ ]]; then
@@ -171,7 +202,7 @@ if (( update )) || ! docker image inspect parliamo-portable:local >/dev/null 2>&
 fi
 "${compose[@]}" up --detach --wait --wait-timeout 180 ollama
 if ! "${compose[@]}" --profile setup run --rm --no-deps setup check; then
-  printf '%s\n' 'Preparing the teacher, voices and six Italian HPMOR books...'
+  printf '%s\n' 'Preparing the teacher, voices and six HPMOR books in both Italian and English...'
   "${compose[@]}" --profile setup run --rm --no-deps setup setup
 elif (( update )); then
   "${compose[@]}" --profile setup run --rm --no-deps setup reading
@@ -186,8 +217,12 @@ if [[ ! "$port" =~ ^[0-9]+$ ]]; then
   exit 1
 fi
 url="http://127.0.0.1:$port"
+if (( phone_setup )); then url+='/?phone=1'; fi
 printf '\nReady: %s\nStop when finished: bash stop_portable.sh\n' "$url"
 if [[ -n "$phone_host" ]]; then
+  if (( phone_setup )); then
+    printf 'Phone app on the same Wi-Fi: http://%s:%s/reader/install/\n' "$phone_host" "$port"
+  fi
   printf 'Phone setup on the same Wi-Fi: http://%s:%s/phone.html\n' "$phone_host" "$port"
 fi
 if (( open_browser )) && command -v xdg-open >/dev/null 2>&1; then

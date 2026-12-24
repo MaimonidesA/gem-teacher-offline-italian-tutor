@@ -82,20 +82,20 @@ def speech_text(text):
     return _plain(plain, labels)[0]
 
 
-def spoken_response(text, default_language, italian_phrases=(), italian_followup='', italian_reading=''):
+def spoken_response(text, default_language, italian_phrases=(), italian_followup='', italian_reading='',
+                    *, reading_language='it'):
     """Return display text plus a complete, ordered sequence of explicit voices.
 
-    Quoted or emphasized words may reuse an explicit Italian span, selection,
-    or exact phrase from the learner's Italian reading. Ordinary prose is never
-    language-guessed, and explicit French/English annotations take precedence.
+    Quoted words may reuse the selected passage or a phrase from the reading.
+    Explicit voice annotations take precedence over this match.
     """
-    if default_language not in LANGUAGES:
+    if default_language not in LANGUAGES or reading_language not in LANGUAGES:
         raise ValueError('Invalid speech language.')
     display, labels, explicit = _untag(text, default_language)
     known = {phrase.strip().casefold() for phrase in italian_phrases if isinstance(phrase, str) and phrase.strip()}
     start = None
     for i, (language, marked) in enumerate(zip(labels + [''], explicit + [False])):
-        if language == 'it' and marked:
+        if language == reading_language and marked:
             if start is None:
                 start = i
         elif start is not None:
@@ -112,7 +112,7 @@ def spoken_response(text, default_language, italian_phrases=(), italian_followup
                 if phrase.casefold() in known or from_reading:
                     for i in range(match.start(1), match.end(1)):
                         if not explicit[i]:
-                            labels[i] = 'it'
+                            labels[i] = reading_language
     spoken, labels = _plain(display, labels)
     # This question comes from the application's Italian curriculum. Its known
     # language stays authoritative even if the model tagged only part of it.

@@ -349,7 +349,7 @@ class DurableNarrationTests(unittest.TestCase):
             self.assertEqual(override['narration'], 'serena')
             self.assertNotEqual(override['url'], result['url'])
 
-    def test_dialogue_voice_is_optional_for_hpmor_and_preserves_nicola(self):
+    def test_dialogue_voice_for_digital_books_keeps_distinct_audio_and_preserves_nicola(self):
         self.chapter.update(book_id='hpmor-1', sections=self.chapter['sections'][:1])
         self.library.catalog.return_value['books'][0]['id'] = 'hpmor-1'
         request = {'book_id': 'hpmor-1', 'chapter': 1, 'section_id': 'c1-s1'}
@@ -375,8 +375,21 @@ class DurableNarrationTests(unittest.TestCase):
             self.assertNotEqual(self.speech.cached_path('Ciao', 'it', teacher='cast', previous_roles=('woman',)),
                                 self.speech.cached_path('Ciao', 'it', teacher='cast', previous_roles=('man',)))
             self.chapter['book_id'] = DIGITAL_GUIDE
+            self.library.catalog.return_value['books'][0]['id'] = DIGITAL_GUIDE
+            guide = self.story.speech_for({**request, 'book_id': DIGITAL_GUIDE, 'voice': 'cast'})
+            self.assertEqual((guide['narration'], guide['timing_source']), ('cast', 'kokoro-phonemes'))
+            self.assertNotEqual(guide['url'], cast['url'])
+            self.assertEqual(self.synthesize.call_args.args[2]['book_id'], DIGITAL_GUIDE)
+            self.assertTrue(self.story.readiness(DIGITAL_GUIDE, 'cast')['ready'])
+            # Guida should use the cast even if a single-voice take is already cached.
+            guide_request = {**request, 'book_id': DIGITAL_GUIDE}
+            self.assertEqual(self.story.readiness(DIGITAL_GUIDE)['narrator'], 'cast')
+            self.assertEqual(self.story.speech_for(guide_request), guide)
+            self.assertEqual(self.story.speech_for({**guide_request, 'voice': 'nicola'}), regular)
+            self.assertEqual(self.synthesize.call_count, 3)
+            self.chapter['book_id'] = 'little-prince'
             with self.assertRaises(ValueError):
-                self.story.speech_for({**request, 'book_id': DIGITAL_GUIDE, 'voice': 'cast'})
+                self.story.speech_for({**request, 'book_id': 'little-prince', 'voice': 'cast'})
 
     def test_digital_guide_offers_nicola_and_giorgio_with_independent_caches(self):
         self.chapter.update(book_id=DIGITAL_GUIDE, sections=self.chapter['sections'][:1])

@@ -161,11 +161,14 @@ class PortableReadingTests(unittest.TestCase):
                 patch.object(entrypoint, 'model_ready'), patch.object(entrypoint, 'link_whisper'), \
                 patch.object(entrypoint, 'install', return_value=[]) as install, \
                 patch('scripts.install_hpmor.install') as books, \
+                patch('teacher.reader_english.install') as english_books, \
+                patch('teacher.reader_english.fetch_episode', side_effect=AssertionError('Unexpected podcast download')), \
                 patch('scripts.install_story_narrator.install_nicola') as narrator, \
                 patch.object(entrypoint, 'pull_model') as pull:
             entrypoint.main()
             install.assert_called_once_with(entrypoint.RUNTIME)
             books.assert_called_once_with()
+            english_books.assert_called_once_with()
             narrator.assert_called_once_with(entrypoint.RUNTIME / 'voices/nicola')
             pull.assert_called_once_with()
 
@@ -176,14 +179,24 @@ class PortableReadingTests(unittest.TestCase):
                 patch.object(assets, 'install_english') as english, \
                 patch.object(assets, 'install_french', side_effect=OSError('offline')), \
                 patch('scripts.install_hpmor.install', side_effect=ValueError('Existing file differs')), \
+                patch('teacher.reader_english.install') as english_books, \
                 patch('scripts.install_story_narrator.install_nicola') as narrator, \
                 patch('sys.stdout', new_callable=io.StringIO) as log:
             entrypoint.main()
             english.assert_called_once()
+            english_books.assert_called_once_with()
             narrator.assert_called_once_with(entrypoint.RUNTIME / 'voices/nicola')
             self.assertIn('Existing file differs', log.getvalue())
             self.assertIn('update_windows.cmd', log.getvalue())
             self.assertNotIn('are ready for offline use', log.getvalue())
+
+    def test_missing_english_edition_does_not_skip_other_reading_assets(self):
+        with patch('scripts.install_hpmor.install') as italian, \
+                patch('teacher.reader_english.install', side_effect=OSError('offline')), \
+                patch('scripts.install_story_narrator.install_nicola') as narrator:
+            self.assertEqual(entrypoint.install_reading(), ['HPMOR (6 English volumes)'])
+            italian.assert_called_once_with()
+            narrator.assert_called_once_with(entrypoint.RUNTIME / 'voices/nicola')
 
     def test_regular_startup_check_never_downloads_books_or_voices(self):
         with patch.object(sys, 'argv', ['container_entrypoint.py', 'check']), \

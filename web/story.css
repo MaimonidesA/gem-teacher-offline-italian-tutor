@@ -250,6 +250,8 @@ main:has(.story-root){padding-top:12px}
 .story-guide[data-guide-stage="idle"] .story-eyebrow {margin:0}
 .story-guide-message:empty {display:none}
 .story-root .story-listen-toolbar {flex-wrap:wrap}
+.story-root .story-characters {min-height:44px;background:var(--story-soft);border-radius:12px;padding:8px 10px;cursor:pointer;font-size:13px;font-weight:650}
+.story-characters input {width:18px;height:18px;accent-color:var(--story-green);margin:0}
 .story-reading-modes {display:flex;align-items:center;gap:4px 16px;flex-wrap:wrap}
 .story-reading-modes input {width:17px;height:17px;accent-color:var(--story-green);margin:0}
 .story-root .story-reading-modes label {cursor:pointer;min-height:44px;margin:0}

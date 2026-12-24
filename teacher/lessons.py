@@ -3,6 +3,7 @@ import copy
 import json
 import re
 from .curriculum import BY_ID
+from . import english
 
 # Each item is a learner action, not a number of messages or a teacher action.
 OBJECTIVES = {
@@ -71,8 +72,9 @@ def new_plan(topic, level, target):
         grammar = {"fr": fr, "en": en, "example": example}
     vocabulary = [{"text": text, "translation": fr, "english": en, "base": "fr"}
                   for text, fr, en in BY_ID[topic]["phrases"]] if target == "it" else []
-    return {"version": 1, "status": "active", "objectives": objectives, "grammar": grammar,
+    plan = {"version": 1, "status": "active", "objectives": objectives, "grammar": grammar,
             "vocabulary": vocabulary, "recap": {}}
+    return english.prepare_plan(plan, topic, level) if target == "en" else plan
 
 
 def read_plan(session):
@@ -80,7 +82,10 @@ def read_plan(session):
         return None
     value = session["lesson"]
     value = json.loads(value) if isinstance(value, str) else value
-    return copy.deepcopy(value)
+    plan = copy.deepcopy(value)
+    if session["target"] == "en" and plan and plan.get("course") != "en":
+        english.prepare_plan(plan, session["topic"], session["level"])
+    return plan
 
 
 def pending_objective(plan):
@@ -133,7 +138,7 @@ def task_segment(plan, base):
     objective = pending_objective(plan)
     if not objective:
         return None
-    prefix = "Prochaine étape : " if base == "fr" else "Your next task: "
+    prefix = {"fr": "Prochaine étape : ", "it": "Ora tocca a te. ", "en": "Your next task: "}[base]
     return {"language": base, "kind": "instruction", "text": prefix + objective[base] + "."}
 
 
@@ -146,6 +151,18 @@ def fallback_summary(source, base):
     """Always leave a useful recap if local generation is temporarily unavailable."""
     achieved = [o[base] for o in source["objectives"] if o["evidence"]]
     pending = [o[base] for o in source["objectives"] if not o["evidence"]] if source["status"] != "legacy" else []
+    if base == "it":
+        points = ["Obiettivo raggiunto. " + text for text in achieved]
+        if source["grammar"]:
+            points.append(source["grammar"][base] + " " + source["grammar"]["example"])
+        if source["corrections"]:
+            points.append("Ricorda la frase corretta. " + source["corrections"][0]["corrected"])
+        if source["vocabulary"]:
+            points.append("Espressioni utili per il ripasso. " + " · ".join(v["text"] for v in source["vocabulary"][:3]))
+        return {"language": base, "overview": ("Hai raggiunto tutti gli obiettivi." if source["status"] == "achieved"
+                else "Ripassiamo insieme la lezione di inglese."), "points": points[:6],
+                "next_step": pending[0] if pending else "Usa queste espressioni in una situazione nuova.",
+                "source": "saved_learning"}
     fr = base == "fr"
     points = [("Vous avez réussi à : " if fr else "You demonstrated: ") + text for text in achieved]
     if source["grammar"]:

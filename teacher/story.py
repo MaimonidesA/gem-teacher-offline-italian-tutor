@@ -563,7 +563,8 @@ class StoryLibrary:
                 CREATE INDEX IF NOT EXISTS story_history ON story_exchanges(book,chapter,section,id);
             ''')
 
-    def seed(self, book=BOOK_ID):
+    @staticmethod
+    def seed(book=BOOK_ID):
         book_id(book)
         if book in NARRATED_BOOKS:
             edition = config.DATA / 'story/editions' / (book + '.json')

@@ -6,7 +6,8 @@ from unittest.mock import Mock, patch
 
 from scripts import install_story_narrator as installer
 
-from teacher.italian_dialogue import preceding_roles, turns
+from teacher.italian_dialogue import dialogue_reading, preceding_roles, role_starts, turns, voice_style
+from teacher.story import DIGITAL_GUIDE
 from teacher.kokoro_voice import MAX_PHONES, NicolaVoice, _delivery, _sample_counts, _takes, _with_durations
 from teacher.story_voice import word_timings
 
@@ -16,6 +17,46 @@ def letters(text):
 
 
 class NicolaTests(unittest.TestCase):
+    def test_guida_prosser_and_arthur_alternate_after_narration_and_across_pages(self):
+        pages = [{'text': 'Il signor Prosser aspettò.'},
+                 {'text': 'Disse: – Avete finito?\n– Perché? – chiese Dent.\n– Ma signor Dent, è tardi.'},
+                 {'text': '– Ah sì?\n– Sì!\n– Guardate!\nIndicò Prosser. – Eccolo!'}]
+        self.assertEqual(preceding_roles(pages, pages[2], DIGITAL_GUIDE), ('arthur', 'man'))
+        self.assertEqual([x['role'] for x in role_starts(pages, pages[2], DIGITAL_GUIDE)],
+                         ['arthur', 'man', 'arthur', 'narrator', 'arthur'])
+        styles = [voice_style(r, DIGITAL_GUIDE) for r in ('narrator', 'man', 'ford', 'arthur')]
+        self.assertEqual(len({blend for blend, _ in styles}), 4)
+        self.assertEqual(len({pace for _, pace in styles}), 4)
+        self.assertEqual(voice_style('man', 'hpmor-1'), (0., 1.055))
+
+    def test_guida_cast_tags_and_asides_preserve_whitespace_token_positions(self):
+        text = ('– Arthur! – disse Ford. – Aspetta!\n\n– Perché? – chiese Arthur.\n\n'
+                'Il pianeta azzurro–verde – pensò – era sparito.')
+        section = {'text': text}
+        takes = list(_takes(text, letters, (), DIGITAL_GUIDE))
+        self.assertEqual([role for _, _, role in takes],
+                         ['ford', 'narrator', 'ford', 'arthur', 'narrator', 'narrator'])
+        self.assertEqual(role_starts([section], section, DIGITAL_GUIDE), [
+            {'index': 0, 'role': 'ford'}, {'index': 2, 'role': 'narrator'},
+            {'index': 5, 'role': 'ford'}, {'index': 7, 'role': 'arthur'},
+            {'index': 9, 'role': 'narrator'}])
+        cursor = 0
+        for phrase, _, _ in takes:
+            self.assertEqual(phrase.start_index, cursor)
+            cursor += len(phrase.text.split())
+        self.assertEqual(' '.join(p.text for p, _, _ in takes).split(), text.split())
+        self.assertEqual({role for _, _, role in _takes(text, letters, (), 'hpmor-1')}, {'narrator'})
+
+    def test_guida_cast_keeps_speakers_across_page_breaks_and_separates_machines(self):
+        chapters = [{'text': '– Arrivi? – chiese Trillian.\n– Subito – disse Zaphod.'},
+                    {'text': '– Aspetto.\n– Ecco!\n– Tardi – disse Marvin.\n– Pronti? – disse il computer.'}]
+        previous = preceding_roles(chapters, chapters[1], DIGITAL_GUIDE)
+        self.assertEqual(previous, ('trillian', 'zaphod'))
+        self.assertEqual([x['role'] for x in role_starts(chapters, chapters[1], DIGITAL_GUIDE)],
+                         ['trillian', 'zaphod', 'marvin', 'narrator', 'computer', 'narrator'])
+        self.assertEqual(dialogue_reading('Arthur e Zaphod Beeblebrox.', DIGITAL_GUIDE), 'Àrtur e Zèifod Bìbelbrocs.')
+        self.assertEqual(dialogue_reading('Arthur e Zaphod Beeblebrox.', 'hpmor-1'), 'Arthur e Zaphod Beeblebrox.')
+
     def test_dialogue_speakers_and_word_indexes_keep_the_original_text(self):
         text = ('«Harry, sei qui?» chiese Petunia. «Vieni!»\n\n'
                 '«Mamma», disse Harry, «aspetta un attimo».\n\n'

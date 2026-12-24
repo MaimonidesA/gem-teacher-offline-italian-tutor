@@ -1,0 +1,17 @@
+{
+  "name": "Parliamo Reader",
+  "short_name": "Parliamo",
+  "scope": "./",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#f8f3e8",
+  "theme_color": "#183c36",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

@@ -102,11 +102,33 @@
     }
     return text.replace(value,changed);
   }
+  function italian(text){
+    const value=text.trim(), labels=window.italianUI;
+    const translated=labels[value]??value
+      .replace(/^🇬🇧 anglais · appui en italien$/u,'🇬🇧 inglese · supporto in italiano')
+      .replace(/^Sofia · le salon café$/,'Sofia · pausa caffè')
+      .replace(/^Sofia · (.+)$/,(_,title)=>'Sofia · '+(labels[title]||title))
+      .replace(/ · votre professeur$/,' · insegnante')
+      .replace(/^(\d+) échanges · vos mots font leur chemin$/,'$1 scambi · i tuoi progressi')
+      .replace(/^(\d+) échanges · la conversation continue$/,'$1 scambi · la conversazione continua')
+      .replace(/^(\d+) échanges · 3 réponses minimum, puis validation selon vos acquis$/,'$1 scambi · almeno 3 risposte, poi verifica dei progressi')
+      .replace(/^\+(\d+) XP · Un pas de plus !$/,'+$1 XP · Un altro passo!')
+      .replace(/^(\d+) min · Conversation$/,'$1 min · Conversazione')
+      .replace(/^(\d+) XP · (\d+) échanges$/,'$1 XP · $2 scambi')
+      .replace(/^(0?[123])\s+(Les premiers pas|Au quotidien|Un peu plus loin)$/,(_,n,title)=>n+'  '+(labels[title]||title))
+      .replace(/^(A[012]|B[12]) · anglais$/,'$1 · inglese')
+      .replace(/^(A[012]|B[12]) · (Je commence|Quelques bases|Je me débrouille|Je converse|J’approfondis)$/,(_,level,name)=>level+' · '+({'Je commence':'Inizio','Quelques bases':'Basi','Je me débrouille':'Me la cavo','Je converse':'Conversazione','J’approfondis':'Approfondisco'}[name]))
+      .replace(/^([A-Z]{2}) · CONSEIL$/,'$1 · CONSIGLIO').replace(/^([A-Z]{2}) · TRADUCTION$/,'$1 · TRADUZIONE')
+      .replace(/^Tout reste ici · /,'Tutto in locale · ')
+      .replace(/ · Non chargé$/,' · Non caricato').replace(/ · Inconnu$/,' · Sconosciuto')
+      .replace(/^(\d+) Mo$/,'$1 MB');
+    return text.replace(value,translated);
+  }
   function applyText(node,attribute){
     const current=attribute?node.getAttribute(attribute):node.nodeValue;if(!current)return;
     const key=attribute||'text';let records=originals.get(node)||{};let record=records[key];
     if(!record||current!==record.last)record={source:current,last:current};
-    const desired=(locale==='en'?translate(record.source):record.source).replace(/\bSofia\b/g,teacherName).replace(/\bSOFIA\b/g,teacherName.toUpperCase());
+    const desired=(locale==='en'?translate(record.source):locale==='it'?italian(record.source):record.source).replace(/\bSofia\b/g,teacherName).replace(/\bSOFIA\b/g,teacherName.toUpperCase());
     record.last=desired;records[key]=record;originals.set(node,records);
     if(current!==desired){if(attribute)node.setAttribute(attribute,desired);else node.nodeValue=desired;}
   }
@@ -124,7 +146,7 @@
     document.documentElement.lang=locale;
     observer?.observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['placeholder','title','aria-label']});
   }
-  window.setSupportLocale=(base,name='Sofia')=>{locale=base==='en'?'en':'fr';teacherName=name;localize();};
+  window.setSupportLocale=(base,name='Sofia')=>{locale=['en','it'].includes(base)?base:'fr';teacherName=name;localize();};
   observer=new MutationObserver(localize);
   localize();
 })();

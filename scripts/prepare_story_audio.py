@@ -19,7 +19,7 @@ from teacher.profiles import Profiles
 from teacher.speech import Speech
 from teacher.store import Store
 from teacher.story import BOOK_ID, BOOKS, NARRATED_BOOKS, StoryLibrary
-from teacher.story_audio import StoryAudio, narration_settings
+from teacher.story_audio import StoryAudio, dialogue_options, narration_settings
 
 _speech = None
 
@@ -76,7 +76,8 @@ def jobs_for(profiles, ids, book=BOOK_ID, voice='auto'):
             for section in resolved['sections']:
                 # Identical editions/settings across profiles share one recording.
                 path = speech.cached_path(section['text'], 'it', rate,
-                                          teacher=narrator, cache_dir=config.DATA / 'story/audio')
+                                          teacher=narrator, cache_dir=config.DATA / 'story/audio',
+                                          **dialogue_options(resolved, section, narrator))
                 jobs.setdefault(path.name, {'book_id': book, 'voice': voice, 'store': str(store.path), 'settings': prefs,
                     'chapter': chapter['number'], 'section_id': section['id'],
                     'text_sha256': hashlib.sha256(section['text'].encode()).hexdigest()})
@@ -110,7 +111,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--book', choices=(*BOOKS, 'hpmor'), default=BOOK_ID,
                         help='One book ID, or hpmor for all six volumes (default: little-prince)')
-    parser.add_argument('--voice', choices=('auto', 'nicola', 'giorgio'), default='auto',
+    parser.add_argument('--voice', choices=('auto', 'nicola', 'giorgio', 'cast'), default='auto',
                         help='Prepare a specific installed story narrator without changing the selected teacher')
     selection = parser.add_mutually_exclusive_group()
     selection.add_argument('--all-profiles', action='store_true', help='Prepare each existing learner’s edition and selected teacher')
@@ -127,7 +128,15 @@ def main():
         installed = {b['id'] for b in StoryLibrary(profiles.resolve(ids[0])[1]).catalog()['books']}
         if not set(books) <= installed:
             parser.error('Install all six volumes first with scripts/install_hpmor.py.')
-    results = [prepare_book(profiles, ids, book, args.voice, args.verify_only, args.workers) for book in books]
+    results = []
+    for book in books:
+        result = prepare_book(profiles, ids, book, args.voice, args.verify_only, args.workers)
+        results.append(result)
+        if not result and not args.verify_only and (book in NARRATED_BOOKS or book == BOOK_ID):
+            # The phone library only exports the installed edition. Profile
+            # overrides stay on this computer even after a preparation run.
+            from scripts.prepare_reader_audio import prepare
+            prepare(book)
     return max(results)
 
 

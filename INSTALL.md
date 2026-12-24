@@ -1,5 +1,10 @@
 # Install Parliamo
 
+**[Guide rapide en français](DEMARRAGE.md)** · **[Android reader only](docs/READER.md#install-on-android)**
+
+To read in English on Android, start with the reader alone. The following
+steps add the teacher, shared library and browser access on a computer.
+
 Use a 64-bit Intel or AMD computer with at least **16 GB RAM**, **25 GB free
 space** and internet access for the first setup. A graphics card is optional.
 
@@ -11,43 +16,50 @@ space** and internet access for the first setup. A graphics card is optional.
    the engine to start.
 2. **[Download Parliamo ZIP](https://github.com/MaimonidesA/gem-teacher-offline-italian-tutor/archive/refs/heads/main.zip)**.
    Right-click the ZIP, choose **Extract All**, then open the extracted project
-   folder. Double-click **`start_windows.cmd`** (shown as **start_windows** if
-   Windows hides file extensions).
+   folder. For a phone on your trusted home Wi-Fi, double-click **`start_phone.cmd`**
+   (shown as **start_phone** if file extensions are hidden). For a computer-only
+   first setup, double-click **`start_windows.cmd`** instead.
 
 **Leave the window open** during the first download of several gigabytes.
 Your browser opens automatically. If it doesn't, open
 [localhost:18765](http://localhost:18765) once the window says **Ready**.
-You can type or allow microphone access to speak.
+For a phone, [scan the QR code](#use-your-phone). You can type or allow
+microphone access to speak.
 
-**To start reading**, open **Lire ensemble / Story Time**, choose **I metodi
+**To learn English**, choose **English** beside the flag and **Français** or
+**Italiano** for help. Open **Offline books** to start reading.
+
+**To read in Italian**, open **Lire ensemble / Story Time**, choose **I metodi
 della razionalità** and press **Écouter / Listen**. Setup downloads all six
-Italian HPMOR volumes and the voices. **Nicola** narrates in Italian,
+HPMOR volumes in both Italian and English. **Nicola** narrates in Italian,
 **Cori** reads British English and **SIWIS** reads French. Audio is generated
 locally as you read. If a book or voice is missing, connect to the internet
 and double-click **`update_windows.cmd`**.
 
-**Optional** — To prepare every page in advance, keep Parliamo running and
-double-click **`prepare_hpmor_audio.cmd`**. Allow several hours and about
-13 GB of extra space. You can already read offline without this step.
+**Optional** — To prepare all Italian HPMOR audio in advance, keep Parliamo
+running and double-click **`prepare_hpmor_audio.cmd`**. Allow several hours and about
+16 GB of extra space for the original audio and phone copies. You can already read offline without this step.
 
 ## Linux
 
-1. Install [Docker Engine and the Compose plugin](https://docs.docker.com/engine/install/)
-   for your distribution. Confirm `docker info` and `docker compose version`
-   work from your user account; see Docker’s
+1. Install Docker Engine and the Compose plugin for [Ubuntu](https://docs.docker.com/engine/install/ubuntu/)
+   or [Debian](https://docs.docker.com/engine/install/debian/). Confirm `docker info` and `docker compose version`
+   work from your user account. See Docker’s
    [Linux access instructions](https://docs.docker.com/engine/install/linux-postinstall/)
    if access is denied.
 2. [Download and extract Parliamo](https://github.com/MaimonidesA/gem-teacher-offline-italian-tutor/archive/refs/heads/main.zip).
-   Open a terminal in that folder and run
-
-   ```bash
-   bash start_portable.sh
-   ```
+   Open a terminal in that folder. For a phone on your trusted home Wi-Fi,
+   run **`bash start_phone.sh`**. For a computer-only first setup,
+   run **`bash start_portable.sh`**.
 
 Keep the terminal open for the first download. Linux gets the same books and
 voices. Both installations include Python, Piper, Whisper and Ollama.
 
 ## Every day
+
+Choose **English** or **Italiano** beside the flag, then choose your support
+language. Open **Offline books** (**Livres hors ligne** or **Libri offline**)
+for the [standalone reader and optional English podcast](docs/READER.md).
 
 | Action | Windows | Linux |
 | --- | --- | --- |
@@ -61,30 +73,31 @@ notes and downloaded models. Existing native installations keep using port 8765.
 
 ## Use your phone
 
-1. Connect the phone and computer to the same trusted Wi-Fi. Find the computer's
-   **IPv4 address** in its Wi-Fi/network settings (for example `192.168.1.20`).
-2. From the extracted folder, enable phone sharing using **your** address:
+1. Connect both devices to the same **trusted private Wi-Fi**. Other people
+   on that network can access the teacher and profiles. Phone sharing needs
+   Docker Compose 2.24.4 or newer. If prompted by a firewall, allow the
+   program only on your private network (default ports **18765** and **19443**).
+2. Run **`start_phone.cmd`** on Windows or **`bash start_phone.sh`** on Linux.
+   The launcher finds the computer’s address and opens the installation QR.
+   If necessary, choose **Phone QR** (**QR téléphone**) beside **Offline books**.
+3. **Android books**. Scan with your camera, install the app if needed, then
+   return to the page and tap **Connect this computer**. Check the code in
+   the app against the one on the computer. Cancel if they differ.
+   [Download or remove books](docs/READER.md#download-or-remove-books).
+4. **iPhone or live lessons**. Use **Preferences → On my phone** on the
+   computer. Follow the HTTPS setup for your own computer, open the secure
+   site and allow microphone access. Keep the computer awake for lessons.
 
-   | Windows terminal | Linux terminal |
-   | --- | --- |
-   | `.\start_windows.cmd -PhoneHost 192.168.1.20` | `bash start_portable.sh --phone-host 192.168.1.20` |
+Sharing stays on for later starts. Run the phone launcher again if your
+address changes. If it finds several networks, use the computer’s Wi-Fi IPv4
+address in place of the example below, in a terminal in the extracted folder.
 
-3. Scan the **QR on Parliamo’s opening screen** with your phone camera, or open
-   the printed **phone setup address**. The QR is also in Preferences → On my
-   phone and is generated locally without internet. Follow the page’s one-time
-   certificate installation/trust instructions for Android or iPhone, then open
-   the secure address and allow the microphone. The books, teacher discussions,
-   answers and notes use the same learning profile as the computer.
+| Action | Windows | Ubuntu / Debian |
+| --- | --- | --- |
+| Select an address | `.\start_phone.cmd -PhoneHost 192.168.1.20` | `bash start_phone.sh --phone-host 192.168.1.20` |
+| Turn off sharing | `.\start_windows.cmd -ComputerOnly` | `bash start_portable.sh --computer-only` |
 
-Keep the computer awake with Parliamo running. Bookmark the secure page or add it
-to your home screen. If the firewall asks, allow access on your private network;
-the default ports are **18765 and 19443**. Phone sharing needs Compose 2.24.4+.
-It is remembered on later starts. If your Wi-Fi address changes, repeat step 2.
-The saved certificate authority is retained.
-
-To return to computer-only access, run `.\start_windows.cmd -ComputerOnly` or
-`bash start_portable.sh --computer-only`. Existing native Linux users can keep
-their [current phone setup](docs/USER_GUIDE.md#use-your-phone-on-the-same-wi-fi).
+Existing native Linux users can keep their [current phone setup](docs/USER_GUIDE.md#use-your-phone-on-the-same-wi-fi).
 
 ## Update
 

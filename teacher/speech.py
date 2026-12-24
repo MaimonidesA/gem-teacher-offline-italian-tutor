@@ -87,7 +87,7 @@ class Speech:
             self.process = None
 
     @staticmethod
-    def cached_path(text, language, rate=1.0, teacher="sofia", *, cache_dir=None, previous_roles=()):
+    def cached_path(text, language, rate=1.0, teacher="sofia", *, cache_dir=None, previous_roles=(), dialogue_book=None):
         """Return the exact cache path without generating audio or creating files."""
         model, speaker = voice_for(language, teacher)
         identity = f"{model.name}|{model.stat().st_size}|{model.stat().st_mtime_ns}|{speaker}"
@@ -100,16 +100,20 @@ class Speech:
             identity += f"|{teacher}-phrasing-v1"
         if teacher == "cast":
             identity += f"|dialogue-v1|{model.with_name('if_sara.bin').stat().st_mtime_ns}|{','.join(previous_roles)}"
+            if dialogue_book:
+                identity += f"|{dialogue_book}|guida-cast-v2"
         digest = hashlib.sha256(f"{language}|{identity}|{float(rate)}|{text}".encode()).hexdigest()
         return (Path(cache_dir) if cache_dir is not None else config.DATA / "speech") / f"{digest}.wav"
 
-    def synthesize(self, text, language, rate=1.0, teacher="sofia", *, cache_dir=None, on_timing=None, previous_roles=()):
+    def synthesize(self, text, language, rate=1.0, teacher="sofia", *, cache_dir=None, on_timing=None,
+                   previous_roles=(), dialogue_book=None):
         """Speak locally, optionally retaining audio outside the evictable cache.
 
         Story Time uses a durable directory for prepared book recordings. The
         filename still identifies the exact text, voice version and speed.
         """
-        output = self.cached_path(text, language, rate, teacher, cache_dir=cache_dir, previous_roles=previous_roles)
+        output = self.cached_path(text, language, rate, teacher, cache_dir=cache_dir,
+                                  previous_roles=previous_roles, dialogue_book=dialogue_book)
         # Durable WAVs are published atomically and never evicted. A prepared
         # page can play immediately while the worker is generating another.
         if cache_dir is not None and output.is_file():
@@ -139,7 +143,7 @@ class Speech:
                         pass  # The regenerable cache may have been evicted.
                 model, speaker = voice_for(language, teacher)
                 if teacher == 'cast':
-                    speaker = {'previous_roles': previous_roles}
+                    speaker = {'previous_roles': previous_roles, 'book_id': dialogue_book}
                 words = self._synthesize_file(text, model, speaker, rate, temporary)
                 if words and on_timing:
                     on_timing(temporary, text, words)

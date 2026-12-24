@@ -10,7 +10,7 @@ and a [GitHub Actions workflow](../.github/workflows/validate.yml).
 | Windows runner | Actual Windows PowerShell 5.1 parsing and launcher lifecycle, with a fake Docker command |
 | Browser checks | Teacher controls, saved drafts, reading, audio separation, phone layouts and HTTPS microphone capture |
 
-Windows tests run `start_windows.cmd`, `update_windows.cmd`, `prepare_hpmor_audio.cmd`
+Windows tests run `start_phone.cmd`, `start_windows.cmd`, `update_windows.cmd`, `prepare_hpmor_audio.cmd`
 and `stop_windows.cmd` from a path containing spaces. They check first setup,
 cached starts, optional audio preparation, repairs
 for missing books and voices, CPU/GPU choices, resource defaults, phone sharing,
@@ -18,17 +18,41 @@ stop and failures. The tests use a simulated Docker command, so Docker Desktop
 and its WSL backend still need testing on a Windows computer.
 A Linux container cannot simulate Windows desktop behavior.
 
-The suite contains 355 Python tests. The Windows job runs the launcher checks
+The Windows job runs the launcher checks
 under PowerShell 5.1.
 Two speech tests use the locally installed SIWIS and Cori voices. Each skips
 if its voice is absent. Browser regressions also cover teacher-guided chapters, selected
-passage questions and mobile layouts.
+passage questions, switching between English and Italian courses, offline
+bookmarks, podcast highlighting and mobile layouts.
 
 The complete Docker application is tested separately on Linux with isolated
 volumes. Physical Android/iPhone certificate installation, a real microphone,
 Windows Docker Desktop setup and Windows GPU passthrough need device testing.
 Browser automation uses synthetic microphone input and does not establish those
 hardware-specific guarantees.
+
+## Offline reader checks on 24 December 2026
+
+The signed public APK installed on Android 11 in the emulator. With no
+computer configured, the French home screen downloaded all six English
+volumes and opened the first chapter. A separate JVM comparison checked
+all 122 chapters and 4,973 pages against the teacher edition. The pairing
+dialog matched the disposable computer code and the reader fetched its
+catalog over HTTPS without a system certificate. Selecting a sample EPUB
+in the Android file picker opened its text in the English reader. Browser tests decode
+the displayed QR and check the Android Chrome handoff.
+
+The Android 11 emulator test used a Wi-Fi transfer fixture with a disposable
+local HTTPS certificate and the first Italian Guida chapter. The app downloaded
+the text, MP3 and word timings. Page 18 sought to the corresponding audio.
+After the test server was shut down and the app restarted, playback and word
+highlighting resumed offline. Removing only the text left the recording playable.
+Physical device speech quality, camera scanning and Google Translate sharing
+still need a phone.
+
+The local library has all 144 English podcast recordings. Their timing indexes
+contain 572,999 matched words. The reader downloads an index alongside each
+chosen recording. The generic Android installer contains an empty catalog.
 
 ## Portable reading checks on 20 December 2026
 

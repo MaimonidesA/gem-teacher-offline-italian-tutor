@@ -1,18 +1,36 @@
 # Parliamo usage and native Linux reference
 
+[Démarrage en français](../DEMARRAGE.md) · [Android reader](READER.md) · [Windows or Linux with a phone](../INSTALL.md#use-your-phone)
+
 This detailed reference describes the original native Linux installation.
 For the portable Windows/Linux package, start with [INSTALL.md](../INSTALL.md).
 Run the commands below from the repository folder, not the `docs` folder.
 
-Parliamo is a standalone, offline language tutor. Learn Italian
-through short conversations with Sofia or Serena, with French as your support language
-and English help when you need it. The learning path, daily goal, notebook and
-reviews take inspiration from language-learning apps; the lessons are real
-conversations with your local Gemma model.
+Parliamo is a local language tutor. Practise with Sofia or Serena in guided
+lessons or the coffee room. Your computer runs Gemma and keeps the profiles,
+conversations and notebooks for your household.
 
-Switch French/English support whenever you like, practise in guided lessons or
-the coffee room, get written phrase corrections, save expressions, and keep
-separate local learner profiles for the whole household.
+## Learn English with French or Italian support
+
+1. Select **English** in the top bar beside the flag.
+2. Choose **Français** or **Italiano** in the support menu. This sets the
+   language of instructions, hints, translations and new feedback.
+3. Tap the English phrase or its translation on the home page to hear it.
+   Pick a topic to start a guided lesson, or open the coffee room to chat.
+   Type a reply or tap the microphone to speak. Tap again to send.
+4. Use **Écouter FR** or **Ascolta IT** under an English sentence to hear the
+   translation. Save useful phrases in your notebook. Each of the eight
+   lessons includes three goals, a grammar note and a spoken English example.
+5. For books, open **Livres hors ligne** or **Libri offline**. When connected
+   to your teacher, select a passage and open it in the tutor. You can listen,
+   translate, request an explanation or ask a question by text or voice.
+   The teacher receives the selection when you ask and keeps it out of your
+   conversation history. The microphone on a phone needs HTTPS and permission.
+
+Both teachers share the installed English voice. In preferences you can
+choose a different default correction language. Switch the flag back to
+**Italiano** to return to your Italian course. Each course remembers its
+support choice, working level, progress and notebook for your profile.
 
 ## Two Italian voices, one conversation
 
@@ -188,7 +206,9 @@ On the computer, enable the saved LAN setting:
 ./start_teacher.sh --lan --no-browser
 ```
 
-Open **Preferences → On my phone** on the computer and enter the displayed
+For **Android books**, use [Phone QR](READER.md#connect-a-computer) to pair
+the reader. For **live lessons in a browser**, open **Preferences → On my
+phone** on the computer and enter the displayed
 setup address in your phone's browser. It looks like
 `http://COMPUTER_WIFI_IP:8765/phone.html`. The setup page explains how to download
 and trust this computer's **Gem Teacher Local CA** certificate on iPhone/iPad or
@@ -278,16 +298,13 @@ time, as before.
   Each language has separate practice progress, notebook and working level.
 - Choose one of eight topics: introductions, cafés, directions, food,
   daily life, travel, storytelling and free conversation. Every topic is open.
-- French is the default support language. **Help in English** explains the
-  current exchange; **Plus simple** revisits the basics; **Un petit indice**
-  provides a hint. The **Langue d’appui / Support language** selector at the top
-  switches the entire teaching support between French and English immediately
-  for the next reply, including existing lessons, resumed chats and the coffee room.
-  English mode uses English instructions, hints and new notes, with
-  English conversation controls. French mode retains **Help in English** as a
-  temporary aid; it does not change your saved support-language choice. You can
-  also change the same preference in settings. Switching keeps your current chat,
-  progress and unsent draft. Earlier messages remain in their original language.
+- French is the default support language. Switch support in the top bar
+  or preferences. Italian learners can choose French or English. English
+  learners can choose French or Italian. The next reply uses the new choice,
+  including in resumed chats and the coffee room. Your unsent draft stays
+  in place and earlier messages keep their original language. In Italian
+  lessons with French support, **Help in English** offers temporary help.
+  **Plus simple** revisits the basics and **Un petit indice** provides a hint.
 - A completed learner reply earns 10 XP; lesson openings and help actions do not.
   Every guided lesson shows **three concrete objectives** above the conversation.
   The existing phrase reviewer also checks the current objective, using a quote
@@ -330,14 +347,14 @@ time, as before.
   If generation is unavailable, a recap assembled from saved learning is kept.
 - Each new learner reply receives a written feedback card beneath the sentence:
   a score out of 5, meaning clarity, a corrected phrase when needed, and a short
-  French explanation by default. **Default correction language** in preferences
-  can independently switch new feedback to English. Correct
+  explanation. **Default correction language** in preferences
+  sets the language of new feedback. Correct
   phrases receive 5/5. Replay a correction using its speaker button. Scores are
   model estimates based on the typed phrase or audio transcript, not acoustic
   pronunciation measurements. Historical replies without ratings stay unrated.
-  Each card offers **Lire FR / Read FR**, **Écouter FR / Listen FR**, **Read EN**,
-  and **Listen EN**. Reading changes the displayed explanation without starting
-  speech; listening shows and speaks that language. The original language is
+  Each card offers reading and listening in both available support languages.
+  Reading changes the displayed explanation. Listening shows and speaks
+  the explanation in that language. The original language is
   read directly; the other language is translated locally once and cached per
   message and language. Earlier feedback keeps its original language until you
   select another version. Scores and progress never change when reading or listening.
@@ -351,7 +368,7 @@ time, as before.
   certification or an objective pronunciation test.
 - **Garder** opens an editable phrase card with translations and a note.
   **Traduire cette expression avec Sofia** runs a focused local translation
-  into your support language and English, independently of the lesson response.
+  into your support language, independently of the lesson response.
   Notebook reviews use intervals of 1, 3, 7, 14 and 30 days for remembered
   expressions; missed expressions remain due.
 - **Une touche d’humour** enables occasional gentle humor; it is on initially.
@@ -702,13 +719,23 @@ recordings. Add `--verify-only` to check stored pages without generating audio.
 
 ### Digital Hitchhiker edition
 
+For listening with the computer off, [install Parliamo Reader](READER.md).
+Choose **Italiano → Guida galattica per gli autostoppisti → Text and audio**.
+
 Once the digital edition is installed, tap **Guida galattica per gli autostoppisti**
 on the shelf to bring the Italian text into view. Tap **Écouter / Listen** in the
-floating bar to hear the narrator and follow the highlighted words. Under
-**Narration**, choose **Nicola** or **Giorgio** if installed. Both are local
-synthetic Italian voices. Adjust **Vitesse / Speed** from 0.75× to 1.2× while
-listening or paused. Switching between Nicola and Giorgio keeps your place
-at the current word. The browser remembers the pace for this book and learner.
+floating bar to hear the narrator and follow the highlighted words.
+
+**Voix des personnages / Character voices** is on by default when Nicola
+and Sara are installed. If you previously chose a single narrator, tick the
+box above the text. Try chapter 1, page 18 for Arthur and Prosser or page 28
+for Arthur and Ford. The voices work offline. Speaker changes are inferred
+from the text, so an unmarked reply can be assigned to the wrong character.
+
+Untick the box to choose a single narrator. Adjust **Vitesse / Speed** from
+0.75× to 1.2× while listening or paused. Switching between timed voices keeps
+your place at the current word. The browser remembers the voice and pace for
+this book and learner.
 
 Choose [Continuous reading or Live mode](#continuous-reading-and-live-mode)
 beside the speed control. You can still pause, select words and ask for help.
@@ -737,7 +764,10 @@ python3 scripts/prepare_story_audio.py --book hitchhikers-guide-digital --all-pr
 python3 scripts/prepare_story_audio.py --book hitchhikers-guide-digital --all-profiles --verify-only
 ```
 
-Nicola needs about 311 MiB for the voice plus space for the recordings. To
+Nicola needs about 311 MiB for the voice plus space for the recordings.
+The Nicola installer includes Sara's voice for dialogue. The commands above
+prepare character voices automatically for Guida. For HPMOR, add `--voice cast`
+when preparing audio to select character voices. To
 add the smaller Giorgio voice as a second choice, run these commands too.
 
 ```bash
@@ -854,8 +884,8 @@ to follow it again. **From the start** replays the section. Slow reading uses
 the same audio and word markers.
 
 Automatic narration prefers an imported recording for the matching text,
-then Nicola or Giorgio for digital Guida and HPMOR volumes in that order,
-then your local teacher.
+then character voices for the digital Guida. Other fallbacks are Nicola,
+Giorgio and your local teacher, in that order.
 Choose **Teacher voice** to override it. The first listen stores any missing
 audio in `data/story/`. Nicola and Giorgio supply speech durations directly. For other
 voices, local Whisper and `ffmpeg` can measure matching words. Missing or

@@ -52,6 +52,7 @@
     offlineAudio:['enregistrements conservés sur cet ordinateur','recordings stored on this computer'],offlineTiming:['sections avec suivi des mots','sections with word timing'],
     auto:['Automatique','Automatic'],recorded:['Enregistrement','Recording'],teacherVoice:['Voix du professeur','Teacher voice'],narration:['Narration','Narration'],
     cast:['Dialogues · IA','Dialogue · AI'],
+    characters:['Voix des personnages','Character voices'],
     dubs:['YouTube · Doublage automatique italien','YouTube · Italian auto-dub'],
     dubHint:['Dans YouTube, choisissez ⚙ → Piste audio → Italiano si disponible. La traduction peut différer du livre. Pas de surlignage. Revenez ici pour reprendre la lecture locale.','In YouTube, choose ⚙ → Audio track → Italiano if available. The wording may differ from the book. There is no highlighting. Return here to resume local reading.'],
     restartPage:['La nouvelle voix reprend au début de cette page.','The new voice starts at the top of this page.'],
@@ -397,7 +398,7 @@
   }
   function offlinePanel(){const o=m.offline;if(m.chapter?.mode==='paper'||m.book?.paper_chapters===m.book?.chapter_count&&m.book?.chapter_count)return '';return o?`<div class="story-offline" role="status"><strong>${e(tr(!o.sections?'textNeeded':o.ready?'offlineReady':'offlineLocal'))}</strong><span>${o.audio_ready} / ${o.sections} ${e(tr('offlineAudio'))}</span><span>${o.timings_ready} / ${o.sections} ${e(tr('offlineTiming'))}</span></div>`:'';}
   const offlineFinished=()=>m.book?.paper_chapters===m.book?.chapter_count&&m.book?.chapter_count||m.offline&&(!m.offline.sections||(m.offline.ready&&m.offline.timings_checked>=m.offline.sections));
-  const narratorNames={nicola:'Nicola',giorgio:'Giorgio',get cast(){return m?.book?.series?tr('cast'):null;}};
+  const narratorNames={nicola:'Nicola',giorgio:'Giorgio',get cast(){return narratedBook()?tr('cast'):null;}};
   const hasRecording=()=>m.chapter?.recordings?.includes(section()?.id);
   const autoVoice=()=>m.chapter?.source?.narrator||(hasRecording()?tr('recorded'):narratorNames[m.offline?.narrator]||tr('auto'));
   const voiceRoles=()=>`${tr('narrator')}: ${narratorName()} · ${tr('teacher')}: ${teacherInfo().name}`;
@@ -410,10 +411,10 @@
       const panel=root.querySelector('.story-offline');
       if(panel)panel.outerHTML=offlinePanel();
       else root.querySelector('.story-book-cover')?.insertAdjacentHTML('afterend',offlinePanel());
-      const choice=root.querySelector('[data-field="voice"]');
+      const choice=root.querySelector('.story-narration');
       if(choice){
         if(narratorNames[m.voice]&&!result.voices?.includes(m.voice))m.voice='auto';
-        choice.innerHTML=narratorOptions();
+        choice.innerHTML=narratorControl();
         root.querySelector('.story-voice-roles').textContent=voiceRoles();
         updateFloating();
       }
@@ -781,17 +782,29 @@
     const c=m.chapter,s=section(),lesson=c.paper_lesson,support=lesson.support?.[m.support];
     return `<div class="story-reader-column story-paper-column"><section class="story-card story-reader story-paper-reader"><div class="story-reader-heading"><div><p class="story-eyebrow">${e(tr('paper'))} · ${e(tr('chapter'))} ${c.number} · B1+ / B2</p><h2>${e(c.title)}</h2></div>${languageSelect()}</div>${guidePanel()}<div class="story-paper-instruction"><h3>${e(tr('paperTitle'))}</h3><p>${e(tr('paperIntro'))}</p><small>${e(tr('editionNote'))}</small>${button('lesson-play',gt('instruction'),'class="story-text-button" data-lesson-part="instructions"')}</div><section class="story-paper-before"><h3>${e(tr('beforeReading'))}</h3><p lang="it">${e(lessonText(lesson.pre_read))}</p>${button('lesson-play',gt('before'),'class="story-text-button" data-lesson-part="pre_read"')}</section><details class="story-paper-context"><summary>${e(tr('afterReading'))}</summary><small>${e(tr('lessonNotes'))}</small><p lang="it">${e(lessonText(lesson.context))}</p>${button('lesson-play',gt('context'),'class="story-text-button" data-lesson-part="context"')}${support?`<p class="story-paper-support" lang="${e(m.support)}">${e(lessonText(support))}</p>${button('lesson-play',gt('support'),'class="story-text-button" data-lesson-part="support"')}`:''}<h3>${e(tr('languageFocus'))}</h3><p lang="it">${e(lessonText(lesson.language_focus))}</p>${button('lesson-play',gt('language'),'class="story-text-button" data-lesson-part="language_focus"')}</details><div class="story-read-aloud"><div><h3>${e(tr('yourTurn'))}</h3><p>${e(tr('paperReadHint'))}</p></div>${button('record',tr(m.recording==='starting'?'starting':m.recording?'stopRecord':'record'),`${m.recording==='starting'||busy('read:'+s.id)?'disabled':''} class="${m.recording?'story-recording':''}"`)}<small>${e(tr('paperRecordNote'))}</small>${busy('read:'+s.id)?`<p role="status">${e(tr('thinking'))}</p>`:''}${feedback(m.results['read:'+s.id],'read:'+s.id)}</div></section><section class="story-card story-checkpoint"><p class="story-eyebrow">${e(tr('checkpoint'))}</p>${languageLesson()?`<p class="story-language-practice-hint">${e(lt('practiceHint'))}</p>`:''}${s.questions.map(q=>question(q,'section')).join('')}<div class="story-discussion"><h3>${e(tr('discuss'))}</h3><form data-story-form="discuss"><label class="story-visually-hidden" for="story-discuss">${e(tr('discuss'))}</label><textarea id="story-discuss" rows="3" maxlength="2500" data-draft="discuss:${s.id}" placeholder="${e(tr('discussionHint'))}" required>${e(m.drafts['discuss:'+s.id]||'')}</textarea><button ${busy('discuss:'+s.id)?'disabled':''}>${e(tr(busy('discuss:'+s.id)?'thinking':'send'))}</button></form>${button('discuss-record',tr(recorder?.action==='discuss'?'stopRecord':'speakDiscussion'),busy('discuss:'+s.id)?'disabled':'')}${feedback(m.results['discuss:'+s.id],'discuss:'+s.id)}</div></section>${notesPanel()}<section class="story-card story-chapter-finish"><p class="story-eyebrow">${e(tr('finish'))}</p>${c.questions.map(q=>question(q,'chapter')).join('')}${m.completed?`<p class="story-success">${e(tr('chapterDone'))}</p>`:button('complete-paper',tr('completeChapter'),'class="story-primary"')}</section></div>`;
   }
-  function narratorOptions(){
+  const guideCast=()=>m.bookId===DIGITAL_GUIDE&&m.offline?.voices?.includes('cast');
+  function singleVoice(){
+    const saved=stored('singleVoice.'+bookKey(),'');
+    if(saved==='teacher'||saved!=='cast'&&m.offline?.voices?.includes(saved))return saved;
+    return hasRecording()?'auto':m.offline?.voices?.find(id=>id!=='cast')||'teacher';
+  }
+  function narratorControl(){
     const automatic=autoVoice();
-    const choices=[['auto',narratorNames[m.voice]===automatic?tr('auto'):automatic]];
+    const toggle=guideCast(),autoCast=toggle&&!hasRecording()&&m.offline.narrator==='cast';
+    const enabled=toggle&&(m.voice==='cast'||m.voice==='auto'&&autoCast);
+    const control=toggle?`<label class="story-check story-characters"><input type="checkbox" data-field="characters" ${enabled?'checked':''}>${e(tr('characters'))}</label>`:'';
+    if(enabled)return control;
+    const choices=autoCast?[]:[['auto',narratorNames[m.voice]===automatic?tr('auto'):automatic]];
     for(const id of m.offline?.voices||[]){
+      if(toggle&&id==='cast')continue;
       const label=narratorNames[id];
       if(label&&(label!==automatic||m.voice===id))choices.push([id,label]);
     }
     choices.push(['teacher',tr('teacherVoice')]);
     if(m.voice!=='auto'&&narratorNames[m.voice]&&!choices.some(([id])=>id===m.voice))
       choices.push([m.voice,narratorNames[m.voice]]);
-    return choices.map(([id,label])=>`<option value="${id}" ${m.voice===id?'selected':''}>${e(label)}</option>`).join('');
+    const options=choices.map(([id,label])=>`<option value="${id}" ${m.voice===id?'selected':''}>${e(label)}</option>`).join('');
+    return control+`<label>${e(tr('narration'))}<select data-field="voice">${options}</select></label>`;
   }
   const readingRates=[.75,.85,.9,.95,1,1.05,1.1,1.2];
   function paceControl(){
@@ -802,7 +815,7 @@
   }
   function listenToolbar(){
     return `<div class="story-listen-toolbar">
-      <label class="story-narration">${e(tr('narration'))}<select data-field="voice">${narratorOptions()}</select></label>
+      <div class="story-narration">${narratorControl()}</div>
       ${paceControl()}
       <div class="story-reading-modes">
         <label class="story-check"><input type="checkbox" data-field="auto-continue" ${m.continuous?'checked':''}>${e(tr('continuous'))}</label>
@@ -1146,7 +1159,8 @@
       p.onplay=p.onpause=()=>{if(live(token)&&player===p)updateNarration();};
       p.onplaying=()=>{
         p.onplaying=null;
-        if(!live(token)||player!==p||!m.book.series||!hasNextPage()||r.narration==='imported')return;
+        if(!live(token)||player!==p||!hasNextPage()||r.narration==='imported')return;
+        if(!m.book.series&&r.narration!=='cast')return;
         // Ask the computer to prepare just the next page. No audio is sent
         // to the phone until the learner actually turns the page.
         if(m.voice==='auto'&&m.offline?.ready)return;
@@ -1613,18 +1627,23 @@
       draw();
       return;
     }
-    if(f==='voice'||f==='slow'){
-      const switching=f==='voice'&&narratedBook();
-      const resume=switching&&player&&!player.paused,atEnd=m.atEnd;
+    if(f==='voice'||f==='slow'||f==='characters'){
+      const switching=f!=='slow'&&narratedBook();
+      const resume=switching&&(m.speechLoading||player&&!player.paused),atEnd=m.atEnd;
       // Voices have different timelines. During a pause between speakers,
       // pick up at the next spoken word instead of replaying the page.
-      const word=player&&!player.ended?timings.find(w=>w.end>player.currentTime)?.index:m.resumeWord;
+      const word=player&&!player.ended?timings.find(w=>w.end>player.currentTime)?.index:m.seekWord??m.resumeWord;
       const untimed=player&&!player.ended?m.narration==='imported'&&!timings.length:m.resumeUntimed;
-      stopAudio();stopTeacher();m[f]=f==='slow'?x.checked:x.value;
+      stopAudio();stopTeacher();
+      if(f==='slow')m.slow=x.checked;
+      else if(f==='characters'){
+        if(x.checked)remember('singleVoice.'+bookKey(),m.voice);
+        m.voice=x.checked?'cast':singleVoice();
+      }else m.voice=x.value;
       if(switching){
-        remember('voice.'+bookKey(),x.value);
+        remember('voice.'+bookKey(),m.voice);
         m.atEnd=atEnd;
-        if(x.value!=='teacher'){m.resumeWord=word;m.resumeUntimed=untimed;}
+        m.resumeWord=word;m.resumeUntimed=untimed;
       }
       draw();
       if(resume)return play();

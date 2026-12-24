@@ -41,7 +41,7 @@ function updateChrome() {
   $$('[data-profile-name]').forEach(el=>el.textContent=data.profile.name);
   $$('[data-profile-initial]').forEach(el=>el.textContent=Array.from(data.profile.name)[0].toLocaleUpperCase());
   $('#book-count').textContent = data.bookmarks.length; $('#streak').textContent = data.stats.streak;
-  $('#support-language').value = data.settings.base;setSupportLocale(data.settings.base,teacherInfo().name);
+  syncSupportPicker(data.settings);setSupportLocale(data.settings.base,teacherInfo().name);
   renderTeachers();
   $('#target-language').value = data.settings.target; $('#target-flag').textContent = flags[data.settings.target];
   $('#page-label').textContent = labels[state.view];
@@ -79,7 +79,7 @@ function replayTeacher(id='sofia'){
 function renderTeachers(){
   const strip=$('#teacher-strip');if(!strip||!state.data?.teachers)return;
   strip.hidden=false;
-  strip.innerHTML=`<div class="teacher-strip-heading"><strong>Votre professeur</strong><span>Écoutez un exemple avant de choisir.</span></div><div class="teacher-choices">${state.data.teachers.map(t=>`<div class="teacher-option"><button class="teacher-choice ${t.id}" data-teacher-select="${t.id}" aria-pressed="${t.id===state.data.settings.teacher}" ${!t.available?'disabled':''}><span class="teacher-avatar" data-verbatim>${t.initial}</span><span><strong data-verbatim>${t.name}</strong><small>${t.available?esc(t.description):'Voix à installer'}</small></span>${t.id===state.data.settings.teacher?icon('check'):''}</button><button class="teacher-sample" data-teacher-preview="${t.id}" ${!t.available?'disabled data-unavailable="true"':''}>${icon('volume')} Écouter un exemple</button></div>`).join('')}</div>`;
+  strip.innerHTML=`<div class="teacher-strip-heading"><strong>Votre professeur</strong><span>Écoutez un exemple avant de choisir.</span></div><div class="teacher-choices">${state.data.teachers.map(t=>`<div class="teacher-option"><button class="teacher-choice ${t.id}" data-teacher-select="${t.id}" aria-pressed="${t.id===state.data.settings.teacher}" ${!t.available?'disabled':''}><span class="teacher-avatar" data-verbatim>${t.initial}</span><span><strong data-verbatim>${t.name}</strong><small>${t.available?(state.data.settings.target==='en'?'Exemples et conversation en anglais':esc(t.description)):'Voix à installer'}</small></span>${t.id===state.data.settings.teacher?icon('check'):''}</button><button class="teacher-sample" data-teacher-preview="${t.id}" ${!t.available?'disabled data-unavailable="true"':''}>${icon('volume')} Écouter un exemple</button></div>`).join('')}</div>`;
 }
 async function switchTeacher(id){
   if(state.busy||state.translating)return toast('Attendez la fin de la réponse pour changer de professeur.');
@@ -140,7 +140,9 @@ async function profilesModal(){
 function render() { updateChrome(); if(state.view!=='story')window.StoryTime?.stop(); ({learn:renderLearn,conversation:renderConversation,coffee:renderCoffee,story:()=>StoryTime.render(),notebook:renderNotebook,progress:renderProgress,settings:renderSettings}[state.view] || renderLearn)(); }
 function setView(view) {
   if (state.busy||state.translating) return toast('Attendez la réponse, ou utilisez Arrêter pour changer de page.');
-  window.StoryTime?.stop();stopRecording(false); audioPlayer.stop(); state.handsfree = false; state.view = labels[view] ? view : 'learn';
+  window.StoryTime?.stop();stopRecording(false); audioPlayer.stop(); state.handsfree = false;
+  if(view==='story'&&state.data.settings.target==='en')return window.location.assign(readerURL(state.data.settings));
+  state.view = labels[view] ? view : 'learn';
   if (state.view !== 'notebook') state.review = null;
   render(); window.scrollTo({top:0,behavior:'instant'});
 }
@@ -160,10 +162,11 @@ function renderLearn() {
   const dayNames = ['D','L','M','M','J','V','S'];
   const word = bookmarks[0];
   const hour = new Date().getHours(); const greeting = settings.target==='it' ? (hour>=17?'Buonasera':'Buongiorno') : settings.target==='fr'?'Bonjour':'Hello';
-  $('#app').innerHTML = `<div class="welcome-row"><div><h1>${greeting}, on s’y met ? <span style="color:#a9b47d;font-size:25px">✳</span></h1><p>Un peu d’${settings.target==='it'?'italien':settings.target==='en'?'anglais':'apprentissage'}, beaucoup de découvertes.</p></div><button class="base-badge" data-view="settings">${icon('globe')} Depuis ${settings.base==='fr'?'le français':'l’anglais'}</button></div>
+  $('#app').innerHTML = `<div class="welcome-row"><div><h1>${greeting}, on s’y met ? <span style="color:#a9b47d;font-size:25px">✳</span></h1><p>Un peu d’${settings.target==='it'?'italien':settings.target==='en'?'anglais':'apprentissage'}, beaucoup de découvertes.</p></div><button class="base-badge" data-view="settings">${icon('globe')} Depuis ${settings.base==='fr'?'le français':settings.base==='it'?'l’italien':'l’anglais'}</button></div>
+    ${readerLink(settings)}
     <section id="phone-startup" class="panel phone-startup" hidden></section>
-    <div class="dashboard-grid"><section><div class="hero"><div class="hero-copy"><div class="eyebrow">VOTRE RENDEZ-VOUS AVEC L’${settings.target==='it'?'ITALIE':'APPRENTISSAGE'}</div><h2>Un petit pas.<br>Une vraie<br>conversation.</h2><p>Votre professeur s’adapte à vous.<br>Parlez, essayez, et trouvez vos mots.</p>
-    <button class="button" ${resume?`data-resume="${resume.id}"`:`data-topic="${next.id}"`}>${resume?'Retrouver Sofia':'C’est parti !'} ${icon('arrow')}</button></div><img class="hero-art" src="/piazza.svg" alt="Une fenêtre ouverte sur l’Italie, un espresso et un petit Ciao !"></div>
+    <div class="dashboard-grid"><section><div class="hero${settings.target==='en'?' english-hero':''}"><div class="hero-copy"><div class="eyebrow">VOTRE RENDEZ-VOUS AVEC L’${settings.target==='it'?'ITALIE':'APPRENTISSAGE'}</div><h2>Un petit pas. <br>Une vraie <br>conversation.</h2><p>Votre professeur s’adapte à vous.<br>Parlez, essayez, et trouvez vos mots.</p>
+    <button class="button" ${resume?`data-resume="${resume.id}"`:`data-topic="${next.id}"`}>${resume?'Retrouver Sofia':'C’est parti !'} ${icon('arrow')}</button></div>${settings.target==='en'?englishSample(topics.find(t=>t.id===resume?.topic)||next,settings.base):'<img class="hero-art" src="/piazza.svg" alt="Une fenêtre ouverte sur l’Italie, un espresso et un petit Ciao !">'}</div>
     <button class="coffee-invitation" data-view="coffee"><span class="coffee-mark">${icon('coffee')}</span><span><strong>Une pause au salon café ?</strong><small>Un livre, une idée, votre journée… parlons de ce qui vous intéresse.</small></span>${icon('arrow')}</button>
     <div class="section-heading"><div><h2>Votre chemin, à votre rythme</h2><p>De petites conversations pour de grandes envies.</p></div><span class="eyebrow">${settings.level} · ${names[settings.target]}</span></div>
     <div class="unit-tabs" role="group" aria-label="Unités du parcours">${['Les premiers pas','Au quotidien','Un peu plus loin'].map((name,i)=>`<button class="unit-tab ${state.unit===i+1?'active':''}" data-unit="${i+1}">${String(i+1).padStart(2,'0')} &nbsp; ${name}</button>`).join('')}</div>
@@ -173,17 +176,17 @@ function renderLearn() {
     <aside class="right-rail"><section class="panel"><div class="panel-title"><h3>Un peu chaque jour</h3>${icon('sun')}</div>
     <div class="goal-ring"><svg viewBox="0 0 120 120" aria-hidden="true"><circle class="track" cx="60" cy="60" r="51"/><circle class="value" cx="60" cy="60" r="51" stroke-dasharray="${percent*320.4} 320.4"/></svg><div class="goal-text"><strong>${stats.today_xp}<span style="font-size:15px;color:#a8b298"> / ${settings.daily_goal}</span></strong><span>XP aujourd’hui</span></div></div><p class="goal-message">${percent>=1?'Objectif atteint. Bravissimo !':'Chaque échange vous fait avancer.'}</p>
     <div class="week-dots">${stats.week.map((day,i)=>`<div class="week-day ${day.xp?'done':''} ${i===6?'today':''}"><i>${day.xp?'✓':'·'}</i>${dayNames[new Date(day.day+'T12:00:00').getDay()]}</div>`).join('')}</div></section>
-    <section class="panel notebook-panel"><div class="panel-title"><h3>Les mots qui restent</h3>${icon('bookmark')}</div><div class="notebook-word">${word?esc(word.text):'Un carnet à vous.'}</div><div class="notebook-translation">${word?esc(word.translation):'Vos découvertes méritent une place.'}</div><p>${word?`${bookmarks.length} expression${bookmarks.length>1?'s':''} sauvegardée${bookmarks.length>1?'s':''}. ${stats.due} à revoir aujourd’hui.`:'Gardez un mot, une phrase, une façon de dire. Retrouvez-les quand vous en avez besoin.'}</p><div class="mini-divider"></div><button class="text-button" data-view="notebook">Ouvrir mon carnet ${icon('arrow')}</button></section>
+    <section class="panel notebook-panel"><div class="panel-title"><h3>Les mots qui restent</h3>${icon('bookmark')}</div><div class="notebook-word">${word?esc(word.text):'Un carnet à vous.'}</div><div class="notebook-translation">${word?esc(notebookMeaning(word)):'Vos découvertes méritent une place.'}</div><p>${word?`${bookmarks.length} expression${bookmarks.length>1?'s':''} sauvegardée${bookmarks.length>1?'s':''}. ${stats.due} à revoir aujourd’hui.`:'Gardez un mot, une phrase, une façon de dire. Retrouvez-les quand vous en avez besoin.'}</p><div class="mini-divider"></div><button class="text-button" data-view="notebook">Ouvrir mon carnet ${icon('arrow')}</button></section>
     ${notesPanel(state.data.memory?.notes)}<section class="panel tutor-panel"><div class="avatar">${esc(teacherInfo().initial)}</div><div><h3>Faites connaissance avec Sofia</h3><p>À votre écoute, pour apprendre à votre rythme.</p><div class="online-label"><i></i> Votre professeur personnel</div></div></section>
     <div class="tip-card">${icon('headphones')}<p><strong>Un conseil tout simple</strong>Dites les mots à voix haute, même doucement. Ils deviennent un peu plus les vôtres.</p></div></aside></div>`;
   renderPhoneStartup($('#phone-startup'),state.data.network);updatePhonePanel($('#phone-startup'));
 }
 function renderNotebook() {
   if (state.review) return renderReview();
-  const books = state.data.bookmarks.filter(b => `${b.text} ${b.translation} ${b.note}`.toLowerCase().includes(state.search.toLowerCase()));
+  const books = state.data.bookmarks.filter(b => `${b.text} ${b.translation} ${b.italian||''} ${b.note}`.toLowerCase().includes(state.search.toLowerCase()));
   $('#app').innerHTML = `<div class="page-intro"><div class="eyebrow">LES MOTS QUI VOUS ACCOMPAGNENT</div><h1>Mon petit carnet</h1><p>Une expression entendue. Un mot à retrouver. Un souvenir de conversation.</p></div>
     <div class="view-toolbar"><input id="book-search" class="input search" placeholder="Chercher un mot, une expression…" aria-label="Chercher dans le carnet" value="${esc(state.search)}"><div style="display:flex;gap:10px"><button class="button secondary" data-action="add-word">${icon('plus')} Ajouter</button><button class="button" data-action="review" ${state.data.stats.due?'':'disabled'}>Réviser · ${state.data.stats.due}</button></div></div>
-    ${books.length?`<div class="book-grid">${books.map(b=>`<article class="word-card"><div class="word-heading"><h3>${esc(b.text)}</h3><button class="icon-button" data-speak-book="${b.id}" aria-label="Écouter cette expression">${icon('volume')}</button></div><p>${esc(b.translation)}</p>${b.english?`<p class="english">EN · ${esc(b.english)}</p>`:''}${b.note?`<p class="word-note">${esc(b.note)}</p>`:''}<div class="word-card-bottom"><span class="due-pill">${b.due<=localDay()?'À revoir':`À revoir le ${new Date(b.due+'T12:00:00').toLocaleDateString('fr-FR',{day:'numeric',month:'short'})}`}</span><div><button class="icon-button" data-edit-book="${b.id}" aria-label="Modifier la note">${icon('book')}</button><button class="icon-button" data-delete-book="${b.id}" aria-label="Supprimer cette expression">${icon('trash')}</button></div></div></article>`).join('')}</div>`:
+    ${books.length?`<div class="book-grid">${books.map(b=>`<article class="word-card"><div class="word-heading"><h3>${esc(b.text)}</h3><button class="icon-button" data-speak-book="${b.id}" aria-label="Écouter cette expression">${icon('volume')}</button></div><p>${esc(notebookMeaning(b))}</p>${otherMeaning(b)?`<p class="english">${b.target==='en'?'':'EN · '}${esc(otherMeaning(b))}</p>`:''}${b.note?`<p class="word-note">${esc(b.note)}</p>`:''}<div class="word-card-bottom"><span class="due-pill">${b.due<=localDay()?'À revoir':`À revoir le ${new Date(b.due+'T12:00:00').toLocaleDateString('fr-FR',{day:'numeric',month:'short'})}`}</span><div><button class="icon-button" data-edit-book="${b.id}" aria-label="Modifier la note">${icon('book')}</button><button class="icon-button" data-delete-book="${b.id}" aria-label="Supprimer cette expression">${icon('trash')}</button></div></div></article>`).join('')}</div>`:
     `<div class="empty-state">${icon('bookmark')}<h3>${state.search?'Aucun mot ne correspond.':'Vos premiers mots vous attendent.'}</h3><p>En conversation, touchez « Garder » pour retrouver une expression ici. Vous pouvez aussi ajouter vos propres découvertes.</p><button class="button" data-action="add-word">Ajouter une expression ${icon('plus')}</button></div>`}`;
   $('#app').insertAdjacentHTML('beforeend',lessonLibrary());
   $('#book-search').addEventListener('input', event => { const position=event.target.selectionStart; state.search=event.target.value; renderNotebook(); $('#book-search').focus(); $('#book-search').setSelectionRange(position,position); });
@@ -192,7 +195,7 @@ function localDay() { const d=new Date();return `${d.getFullYear()}-${String(d.g
 function renderReview() {
   const review = state.review, item=review.items[review.index];
   if(!item) { $('#app').innerHTML=`<div class="review-card panel"><div class="completion-icon">✳</div><h1>Les mots reviennent.</h1><p class="muted" style="margin:15px 0">${review.index} expression(s) revue(s). Retrouvez-les à leur prochaine échéance.</p><button class="button" data-action="end-review">Retour au carnet</button></div>`; return; }
-  $('#app').innerHTML=`<div class="page-intro"><div class="eyebrow">UN PETIT RENDEZ-VOUS AVEC VOS MOTS</div><h1>Ça vous revient ?</h1><p>Essayez de retrouver le sens avant de retourner la carte.</p></div><section class="review-card panel"><div class="review-counter">${review.index+1} / ${review.items.length} · ${flags[item.target]}</div><h2>${esc(item.text)}</h2><button class="icon-button" data-speak-book="${item.id}" aria-label="Écouter">${icon('volume')}</button>${review.revealed?`<div class="review-answer">${esc(item.translation)}<p class="subtle" style="margin-top:12px">${esc(item.english)}</p></div><div class="review-actions"><button class="button secondary" data-grade="again">Encore un peu</button><button class="button" data-grade="good">Je m’en souviens ${icon('check')}</button></div>`:`<div class="review-actions"><button class="button secondary" data-action="reveal">Voir le sens</button></div>`}</section><button class="text-button" data-action="end-review">Quitter la révision</button>`;
+  $('#app').innerHTML=`<div class="page-intro"><div class="eyebrow">UN PETIT RENDEZ-VOUS AVEC VOS MOTS</div><h1>Ça vous revient ?</h1><p>Essayez de retrouver le sens avant de retourner la carte.</p></div><section class="review-card panel"><div class="review-counter">${review.index+1} / ${review.items.length} · ${flags[item.target]}</div><h2>${esc(item.text)}</h2><button class="icon-button" data-speak-book="${item.id}" aria-label="Écouter">${icon('volume')}</button>${review.revealed?`<div class="review-answer">${esc(notebookMeaning(item))}<p class="subtle" style="margin-top:12px">${esc(otherMeaning(item))}</p></div><div class="review-actions"><button class="button secondary" data-grade="again">Encore un peu</button><button class="button" data-grade="good">Je m’en souviens ${icon('check')}</button></div>`:`<div class="review-actions"><button class="button secondary" data-action="reveal">Voir le sens</button></div>`}</section><button class="text-button" data-action="end-review">Quitter la révision</button>`;
 }
 function renderProgress() {
   const {stats,settings,sessions,bookmarks}=state.data; const done=sessions.filter(s=>s.finished); const max=Math.max(30,...stats.week.map(d=>d.xp));
@@ -203,8 +206,8 @@ function renderProgress() {
 function renderSettings() {
   const s=state.data.settings, h=state.health;
   $('#app').innerHTML=`<div class="page-intro"><div class="eyebrow">À VOTRE FAÇON</div><h1>Un professeur qui vous ressemble.</h1><p>Vos langues, votre rythme, et ce qui vous aide à apprendre.</p></div><div class="settings-grid"><form id="settings-form" class="panel settings-form">
-    <div class="field-row"><div class="field"><label for="base">Ma langue d’appui</label><select class="input" id="base" name="base"><option value="fr" ${s.base==='fr'?'selected':''}>Français d’abord</option><option value="en" ${s.base==='en'?'selected':''}>English first</option></select><small>Ce choix s’applique aussi aux conversations en cours. En français, Help in English reste disponible.</small></div><div class="field"><label for="level">Mon niveau de travail</label><select class="input" id="level" name="level">${[['A0','Je commence'],['A1','Quelques bases'],['A2','Je me débrouille'],['B1','Je converse'],['B2','J’approfondis']].map(([l,n])=>`<option ${s.level===l?'selected':''} value="${l}">${l} · ${n}</option>`).join('')}</select></div></div>
-    <div class="field"><label for="feedback_base">Langue par défaut des corrections</label><select class="input" id="feedback_base" name="feedback_base"><option value="fr" ${s.feedback_base==='fr'?'selected':''}>Français</option><option value="en" ${s.feedback_base==='en'?'selected':''}>English</option></select><small>Chaque correction propose toujours le texte et l’audio en français et en anglais.</small></div>
+    <div class="field-row"><div class="field"><label for="base">Ma langue d’appui</label><select class="input" id="base" name="base">${supportOptions(s.target,s.base)}</select><small>${s.target==='en'?'Votre professeur parle anglais. Vous pouvez choisir le français ou l’italien pour les explications et les corrections.':'Ce choix s’applique aussi aux conversations en cours. En français, Help in English reste disponible.'}</small></div><div class="field"><label for="level">Mon niveau de travail</label><select class="input" id="level" name="level">${[['A0','Je commence'],['A1','Quelques bases'],['A2','Je me débrouille'],['B1','Je converse'],['B2','J’approfondis']].map(([l,n])=>`<option ${s.level===l?'selected':''} value="${l}">${l} · ${n}</option>`).join('')}</select></div></div>
+    <div class="field"><label for="feedback_base">Langue par défaut des corrections</label><select class="input" id="feedback_base" name="feedback_base">${supportOptions(s.target,s.feedback_base)}</select><small>${s.target==='en'?'Chaque correction propose le texte et l’audio en français et en italien.':'Chaque correction propose toujours le texte et l’audio en français et en anglais.'}</small></div>
     <label class="toggle-row"><span>Adapter les leçons à mes réponses<small>Simplifier quand je bloque, avancer quand je suis à l’aise.</small></span><input type="checkbox" name="auto_adapt" ${s.auto_adapt?'checked':''}></label>
     <div class="field"><label for="instructions">Ce que Sofia devrait retenir</label><textarea class="input" name="instructions" id="instructions" maxlength="1500" placeholder="J’aime voyager et cuisiner. Corrige doucement mes articles. Reviens sur le passé composé…">${esc(s.instructions)}</textarea><small>Ces consignes accompagnent chaque leçon. Vos retours sur les réponses restent aussi dans votre export.</small></div>
     <div class="field-row"><div class="field"><label for="daily_goal">Mon objectif quotidien</label><select class="input" id="daily_goal" name="daily_goal">${[10,20,30,50,100].map(n=>`<option value="${n}" ${s.daily_goal===n?'selected':''}>${n} XP · ${n/10} échanges</option>`).join('')}</select></div><div class="field"><label for="speech_rate">Débit de la voix</label><select class="input" id="speech_rate" name="speech_rate">${[[1.3,'Tout doucement'],[1.1,'Un peu plus lent'],[1,'Naturel'],[.85,'Plus rapide']].map(([v,n])=>`<option value="${v}" ${s.speech_rate===v?'selected':''}>${n}</option>`).join('')}</select></div></div>
@@ -216,13 +219,14 @@ function renderSettings() {
     <div class="field"><label for="model">Le modèle local de Sofia</label><select class="input" id="model" name="model">${modelOptions(h?.models,s.model)}</select><small>Les modèles cloud sont exclus. Aucune installation automatique.</small></div>
     <button class="button" type="submit">Enregistrer mes préférences ${icon('check')}</button></form>
     <aside><section class="panel"><div class="panel-title"><h3>Tout se passe ici.</h3>${icon('lock')}</div><dl class="system-list" id="system-status">${systemStatus(h)}</dl><div class="privacy-note"><strong>Vos mots vous appartiennent.</strong>Conversations, progrès et carnet sont enregistrés ici. Les enregistrements du micro sont traités en mémoire ; ils ne sont pas conservés. Aucun service de reconnaissance vocale du navigateur n’est utilisé.</div><div class="settings-actions"><button class="button secondary small" data-action="diagnostic">Vérifier</button><button class="button secondary small" data-action="warmup">Préparer Sofia</button></div></section><section class="panel" style="margin-top:20px"><h3>La suite de votre apprentissage</h3><p class="subtle" style="margin:12px 0">Exportez vos conversations, corrections, consignes et retours pour une sauvegarde ou pour préparer de meilleures leçons avec un futur modèle.</p><button class="text-button" data-action="export">${icon('download')} Exporter toutes mes données</button></section></aside></div>`;
+  if(s.target==='en')$('#base').addEventListener('change',()=>$('#feedback_base').value=$('#base').value);
   $('#settings-form').addEventListener('submit',saveSettings);
   const panel=document.createElement('section');panel.className='panel phone-panel';
   $('.settings-grid>aside').prepend(panel);
   renderPhonePanel(panel,state.data.network);
   updatePhonePanel(panel);
   const note=document.createElement('section');note.className='panel teacher-note';
-  note.innerHTML='<h3>À propos des voix</h3><p>Sofia utilise Paola. Serena utilise une voix féminine en italien standard, sans accent régional annoncé. Les anciennes voix Aurora et Leonardo ont été retirées. Les voix françaises et anglaises restent les mêmes.</p><p>Les boutons « Autre voix » relisent exactement la même phrase sans changer votre professeur ni vos progrès.</p>';
+  note.innerHTML=s.target==='en'?'<h3>À propos des voix</h3><p>Les deux professeurs utilisent la même voix anglaise.</p>':'<h3>À propos des voix</h3><p>Sofia utilise Paola. Serena utilise une voix féminine en italien standard, sans accent régional annoncé. Les anciennes voix Aurora et Leonardo ont été retirées. Les voix françaises et anglaises restent les mêmes.</p><p>Les boutons « Autre voix » relisent exactement la même phrase sans changer votre professeur ni vos progrès.</p>';
   $('.settings-grid>aside').append(note);
 }
 function renderPhoneStartup(panel,network){
@@ -236,8 +240,8 @@ function renderPhonePanel(panel,network){
   const snapshot=JSON.stringify([network,state.data.settings.base]);
   if(panel.dataset.network===snapshot)return;
   panel.dataset.network=snapshot;panel.dataset.verbatim='';
-  const t=(fr,en)=>state.data.settings.base==='en'?en:fr;
-  panel.innerHTML=`<h3>${t('Sur mon téléphone','On my phone')}</h3>`;
+  const t=lessonCopy;
+  panel.innerHTML=`<h3>${t('Sur mon téléphone','On my phone')}</h3>${installerLinks(state.data.settings.base)}`;
   if(network?.enabled){
     const qr=document.createElement('div');panel.append(qr);PhoneQR.render(qr,network,{language:state.data.settings.base});
     const links=[...new Set([network.stable_url,...(network.urls||[])].filter(Boolean))];
@@ -250,11 +254,13 @@ function renderPhonePanel(panel,network){
 async function updatePhonePanel(panel){
   if(!panel.isConnected)return;
   if(!document.hidden){
+    checkInstaller();
     try{
       const network=await api('/api/network');
       if(!panel.isConnected)return;
       state.data.network=network;
       if(panel.id==='phone-startup')renderPhoneStartup(panel,network);else renderPhonePanel(panel,network);
+      updateInstallLinks(network);
     }catch{/* Keep the last known address during a brief disconnection. */}
   }
   setTimeout(()=>updatePhonePanel(panel),5000);
@@ -268,10 +274,14 @@ async function saveSettings(event) {
 }
 function showModal(html) { $('#modal-content').innerHTML=html; $('#modal').showModal(); }
 function wordModal(book={}) {
-  showModal(`<h2>${book.id?'Votre expression':'Une nouvelle découverte'}</h2><p>Gardez ce que vous avez envie de retrouver.</p><form id="word-form"><div class="field"><label for="word-text">Mot ou expression</label><input required class="input" id="word-text" name="text" maxlength="1600" value="${esc(book.text||'')}"></div><div class="field"><label for="word-translation">Sens en ${names[state.data.settings.base]}</label><input class="input" id="word-translation" name="translation" maxlength="2000" value="${esc(book.translation||'')}"></div><div class="field"><label for="word-english">English, if it helps</label><input class="input" id="word-english" name="english" maxlength="2000" value="${esc(book.english||'')}"></div><div class="field"><label for="word-note">Un contexte, une astuce, un souvenir</label><textarea class="input" id="word-note" name="note" maxlength="2000">${esc(book.note||'')}</textarea></div><button class="button" type="submit">Garder dans mon carnet ${icon('bookmark')}</button></form>`);
+  const {target,base}=state.data.settings;
+  const primary=target==='en'&&base==='it'?'italian':'translation';
+  const secondary=target==='en'?(base==='it'?'translation':'italian'):'english';
+  const secondLabel=target==='en'?(base==='it'?'Significato in francese':'Sens en italien'):'English, if it helps';
+  showModal(`<h2>${book.id?'Votre expression':'Une nouvelle découverte'}</h2><p>Gardez ce que vous avez envie de retrouver.</p><form id="word-form"><div class="field"><label for="word-text">Mot ou expression</label><input required class="input" id="word-text" name="text" maxlength="1600" value="${esc(book.text||'')}"></div><div class="field"><label for="word-translation">Sens en ${names[state.data.settings.base]}</label><input class="input" id="word-translation" name="${primary}" maxlength="2000" value="${esc(book[primary]||'')}"></div><div class="field"><label for="word-english">${secondLabel}</label><input class="input" id="word-english" name="${secondary}" maxlength="2000" value="${esc(book[secondary]||'')}"></div><div class="field"><label for="word-note">Un contexte, une astuce, un souvenir</label><textarea class="input" id="word-note" name="note" maxlength="2000">${esc(book.note||'')}</textarea></div><button class="button" type="submit">Garder dans mon carnet ${icon('bookmark')}</button></form>`);
   if(book.id) $('#word-text').readOnly=true;
   const translateButton=document.createElement('button');translateButton.type='button';translateButton.className='text-button';translateButton.style.marginTop='10px';translateButton.textContent='Traduire cette expression avec Sofia';$('#word-text').after(translateButton);
-  translateButton.onclick=async()=>{translateButton.disabled=true;translateButton.textContent='Sofia traduit…';try{const value=await api('/api/translate',{text:$('#word-text').value,source:book.target||state.data.settings.target,base:state.session?.base||state.data.settings.base});$('#word-translation').value=value.translation;$('#word-english').value=value.english;}catch(error){toast(errorText(error));}finally{translateButton.disabled=false;translateButton.textContent='Traduire cette expression avec Sofia';}};
+  translateButton.onclick=async()=>{translateButton.disabled=true;translateButton.textContent='Sofia traduit…';try{const value=await api('/api/translate',{text:$('#word-text').value,source:book.target||state.data.settings.target,base:state.session?.base||state.data.settings.base});$('#word-translation').value=value.translation;if(target!=='en')$('#word-english').value=value.english;}catch(error){toast(errorText(error));}finally{translateButton.disabled=false;translateButton.textContent='Traduire cette expression avec Sofia';}};
   $('#word-form').addEventListener('submit',async event=>{event.preventDefault();try{await api('/api/bookmarks',{...Object.fromEntries(new FormData(event.target)),target:book.target||state.data.settings.target});$('#modal').close();await refresh();if(state.view==='notebook')renderNotebook();toast('Une expression de plus dans votre carnet.');}catch(error){toast(errorText(error));}});
 }
 async function exportData() { const data=await api('/api/export');const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download=`parliamo-${data.profile.id}-${localDay()}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000); }
@@ -319,7 +329,7 @@ function renderConversation() {
   const last=[...session.messages].reverse().find(m=>m.role==='assistant');state.lastResult=last?.payload||null;
   $('#app').innerHTML=`<div id="lesson-plan"></div><div class="conversation-layout"><section class="chat-panel ${coffee?'coffee-chat':''}"><header class="chat-header"><div class="avatar">${esc(teacherInfo().initial)}</div><div><h3>Sofia · ${coffee?'le salon café':esc(topic.title)}</h3><p id="chat-language-caption">${flags[session.target]} ${esc(names[session.target])} · appui en ${esc(names[session.base])}</p></div><div class="chat-header-actions"><span class="level-label">${session.level}</span><button class="icon-button" data-action="stop-audio" aria-label="Arrêter la voix et la réponse" title="Arrêter la voix et la réponse">${icon('stop')}</button></div></header>
     <div id="messages" class="messages" role="log" aria-live="polite" aria-label="Conversation avec Sofia">${chatIntro(session)}${session.messages.map(renderMessage).join('')}<div id="live-response"></div></div>
-    <div id="lesson-milestone" class="lesson-milestone" role="status"></div><div class="composer-wrap"><div class="help-row"><button class="help-chip" data-help="hint">Un petit indice</button><button class="help-chip" data-help="simplify">Plus simple, s’il vous plaît</button>${session.base==='fr'?'<button class="help-chip" data-help="english">Help in English</button>':''}</div><div class="voice-indicator" id="voice-indicator"></div><form id="composer" class="composer"><button class="mic-button" type="button" id="mic-button" aria-label="Commencer un enregistrement" title="Cliquez pour parler, recliquez pour envoyer">${icon('mic')}</button><textarea id="chat-input" aria-label="Votre réponse" placeholder="Écrivez… ou osez le dire à voix haute." maxlength="2500" rows="1"></textarea><button class="button send-button" type="submit" aria-label="Envoyer">${icon('send')}</button></form><div class="composer-meta"><label class="voice-toggle"><input type="checkbox" id="handsfree" ${state.handsfree?'checked':''}> Voix ouverte</label><span id="turn-status">Votre micro reste sur cet ordinateur</span></div></div></section>
+    <div id="lesson-milestone" class="lesson-milestone" role="status"></div><div class="composer-wrap"><div class="help-row"><button class="help-chip" data-help="hint">Un petit indice</button><button class="help-chip" data-help="simplify">Plus simple, s’il vous plaît</button>${session.base==='fr'&&session.target!=='en'?'<button class="help-chip" data-help="english">Help in English</button>':''}</div><div class="voice-indicator" id="voice-indicator"></div><form id="composer" class="composer"><button class="mic-button" type="button" id="mic-button" aria-label="Commencer un enregistrement" title="Cliquez pour parler, recliquez pour envoyer">${icon('mic')}</button><textarea id="chat-input" aria-label="Votre réponse" placeholder="Écrivez… ou osez le dire à voix haute." maxlength="2500" rows="1"></textarea><button class="button send-button" type="submit" aria-label="Envoyer">${icon('send')}</button></form><div class="composer-meta"><label class="voice-toggle"><input type="checkbox" id="handsfree" ${state.handsfree?'checked':''}> Voix ouverte</label><span id="turn-status">Votre micro reste sur cet ordinateur</span></div></div></section>
     <aside class="lesson-side">${coffee?coffeeSidebar(session):'<section class="panel" id="lesson-resources"></section>'}
 
     <div id="level-suggestion"></div><div id="teacher-notes"></div><section class="panel notebook-panel" id="phrase-panel"></section><section class="panel" id="correction-panel"></section><div class="metrics" id="metrics">Audio ${state.data.settings.audio_mode==='native'?'direct vers Gemma':'via Whisper'} · réponse progressive<br>La difficulté suit votre compréhension.</div></aside></div>`;
@@ -338,7 +348,7 @@ function assessmentHtml(assessment, id, teacher='sofia', language='fr') {
   if(!assessment)return '';
   const verdicts={correct:'Très bien !',almost:'Presque !',needs_work:'Une piste pour progresser',unclear:'Reprenons doucement',unrated:'Un conseil de Sofia'};
   const clarity={clear:'Sens clair',partly_clear:'Sens partiellement clair',unclear:'À clarifier'};
-  return `<div class="phrase-feedback ${assessment.verdict}" aria-label="Retour sur votre phrase"><div class="feedback-heading"><strong>${verdicts[assessment.verdict]||'Votre phrase'}</strong>${Number.isInteger(assessment.rating)?`<span class="phrase-score" title="Estimation du professeur pour cette phrase">${assessment.rating}<small>/5</small></span>`:''}</div>${assessment.explanation&&assessment.praise?`<p>${esc(assessment.praise)}</p>`:''}${assessment.corrected?`<div class="corrected-phrase"><span>À DIRE</span><strong>${esc(assessment.corrected)}</strong><button class="icon-button" data-correction="${id}" aria-label="Écouter la phrase corrigée">${icon('volume')}</button>${state.session?.target==='it'?`<button class="slow-correction" data-correction="${id}" data-slow="true" title="Écouter lentement en italien">IT lent</button>`:''}</div>${state.session?.target==='it'?`<div class="segment-tools voice-comparison">${otherVoiceButtons(id,0,teacher,true)}</div>`:''}`:''}${assessment.explanation||assessment.praise?`<p class="feedback-explanation" id="explanation-${id}" lang="${language}" data-verbatim aria-live="polite">${language.toUpperCase()} · ${esc(assessment.explanation||assessment.praise)}</p><div class="segment-tools explanation-tools">${['fr','en'].map(lang=>`<span class="explanation-language"><button data-explanation="${id}" data-language="${lang}" data-play="false" aria-pressed="${lang===language}">${lang==='fr'?'Lire FR':'Read EN'}</button><button data-explanation="${id}" data-language="${lang}" data-play="true">${icon('volume')} ${lang==='fr'?'Écouter FR':'Listen EN'}</button></span>`).join('')}</div>`:''}<small>${clarity[assessment.clarity]||''}${Number.isInteger(assessment.rating)?' · appréciation du professeur':''}</small></div>`;
+  return `<div class="phrase-feedback ${assessment.verdict}" aria-label="Retour sur votre phrase"><div class="feedback-heading"><strong>${verdicts[assessment.verdict]||'Votre phrase'}</strong>${Number.isInteger(assessment.rating)?`<span class="phrase-score" title="Estimation du professeur pour cette phrase">${assessment.rating}<small>/5</small></span>`:''}</div>${assessment.explanation&&assessment.praise?`<p>${esc(assessment.praise)}</p>`:''}${assessment.corrected?`<div class="corrected-phrase"><span>À DIRE</span><strong>${esc(assessment.corrected)}</strong><button class="icon-button" data-correction="${id}" aria-label="Écouter la phrase corrigée">${icon('volume')}</button>${state.session?.target==='en'?`<button class="slow-correction" data-correction="${id}" data-slow="true" title="Écouter lentement en anglais">EN lent</button>`:state.session?.target==='it'?`<button class="slow-correction" data-correction="${id}" data-slow="true" title="Écouter lentement en italien">IT lent</button>`:''}</div>${state.session?.target==='it'?`<div class="segment-tools voice-comparison">${otherVoiceButtons(id,0,teacher,true)}</div>`:''}`:''}${assessment.explanation||assessment.praise?`<p class="feedback-explanation" id="explanation-${id}" lang="${language}" data-verbatim aria-live="polite">${language.toUpperCase()} · ${esc(assessment.explanation||assessment.praise)}</p><div class="segment-tools explanation-tools">${supportCodes(state.session?.target).map(lang=>`<span class="explanation-language"><button data-explanation="${id}" data-language="${lang}" data-play="false" aria-pressed="${lang===language}">${lang==='fr'?'Lire FR':lang==='it'?'Leggi IT':'Read EN'}</button><button data-explanation="${id}" data-language="${lang}" data-play="true">${icon('volume')} ${lang==='fr'?'Écouter FR':lang==='it'?'Ascolta IT':'Listen EN'}</button></span>`).join('')}</div>`:''}<small>${clarity[assessment.clarity]||''}${Number.isInteger(assessment.rating)?' · appréciation du professeur':''}</small></div>`;
 }
 function renderMessage(message) {
   if(message.payload.action==='summary'&&message.payload.lesson_summary)return summaryMessage(message);
@@ -355,10 +365,11 @@ function shouldSpeak(segment,action) {
 }
 function segmentHtml(segment,index=0,message=null) {
   const kind=segmentKind(segment,message?.payload.action), target=segment.language===state.session?.target;
-  return `<div class="segment ${kind==='translation'?'translation':''}"><span class="segment-language">${esc(segment.language.toUpperCase())}${kind==='instruction'?' · CONSEIL':kind==='translation'?' · TRADUCTION':''}</span>${esc(segment.text)}${message?`<div class="segment-tools"><button data-segment-play="${message.id}" data-index="${index}" title="Écouter cette phrase">${icon('volume')} ${segment.language.toUpperCase()}</button>${segment.language==='it'?`<button data-segment-play="${message.id}" data-index="${index}" data-slow="true" title="Écouter lentement en italien">${icon('clock')} IT lent</button>`:''}${target?['fr','en'].filter(l=>l!==segment.language).map(lang=>`<button data-translation="${message.id}" data-index="${index}" data-language="${lang}">${lang==='fr'?'Écouter FR':'Listen EN'}</button>`).join(''):''}</div>${segment.language==='it'?`<div class="segment-tools voice-comparison">${otherVoiceButtons(message.id,index,message.payload.teacher||'sofia')}</div>`:''}<div class="requested-translation" id="translation-${message.id}-${index}" aria-live="polite"></div>`:''}</div>`;
+  return `<div class="segment ${kind==='translation'?'translation':''}"><span class="segment-language">${esc(segment.language.toUpperCase())}${kind==='instruction'?' · CONSEIL':kind==='translation'?' · TRADUCTION':''}</span>${esc(segment.text)}${message?`<div class="segment-tools"><button data-segment-play="${message.id}" data-index="${index}" title="Écouter cette phrase">${icon('volume')} ${segment.language.toUpperCase()}</button>${target&&segment.language==='en'?`<button data-segment-play="${message.id}" data-index="${index}" data-slow="true" title="Écouter lentement en anglais">${icon('clock')} EN lent</button>`:segment.language==='it'?`<button data-segment-play="${message.id}" data-index="${index}" data-slow="true" title="Écouter lentement en italien">${icon('clock')} IT lent</button>`:''}${target?supportCodes(state.session?.target).filter(l=>l!==segment.language).map(lang=>`<button data-translation="${message.id}" data-index="${index}" data-language="${lang}">${lang==='fr'?'Écouter FR':lang==='it'?'Ascolta IT':'Listen EN'}</button>`).join(''):''}</div>${segment.language==='it'&&state.session?.target!=='en'?`<div class="segment-tools voice-comparison">${otherVoiceButtons(message.id,index,message.payload.teacher||'sofia')}</div>`:''}<div class="requested-translation" id="translation-${message.id}-${index}" aria-live="polite"></div>`:''}</div>`;
 }
 function phraseForBase(result) {
   const phrase={...result.phrase};
+  if(state.data.settings.target==='en')return {...phrase,...englishMeanings({...phrase,base:result.base})};
   if(state.data.settings.base==='en')phrase.translation=phrase.english||phrase.translation;
   else if(result.base==='en')phrase.translation='';
   return phrase;
@@ -366,7 +377,7 @@ function phraseForBase(result) {
 function renderLessonDetails() {
   const result=state.lastResult, session=state.session;
   if(!$('#phrase-panel'))return;
-  $('#phrase-panel').innerHTML=`<div class="panel-title"><h3>À glisser dans votre carnet</h3>${icon('bookmark')}</div>${result?.phrase?.text?`<p class="phrase-highlight">${esc(result.phrase.text)}</p><p class="subtle">${esc(phraseForBase(result).translation)}</p><button class="text-button" data-action="save-phrase" style="margin-top:14px">Garder cette expression ${icon('plus')}</button>`:'<p class="subtle" style="margin-top:15px">Une expression à retenir apparaîtra au fil de votre conversation.</p>'}`;
+  $('#phrase-panel').innerHTML=`<div class="panel-title"><h3>À glisser dans votre carnet</h3>${icon('bookmark')}</div>${result?.phrase?.text?`<p class="phrase-highlight">${esc(result.phrase.text)}</p><p class="subtle">${esc(notebookMeaning({...phraseForBase(result),target:state.session.target}))}</p><button class="text-button" data-action="save-phrase" style="margin-top:14px">Garder cette expression ${icon('plus')}</button>`:'<p class="subtle" style="margin-top:15px">Une expression à retenir apparaîtra au fil de votre conversation.</p>'}`;
   $('#correction-panel').innerHTML=`<h3>Un petit coup de pouce</h3>${result?.correction?`<p class="correction">${esc(result.correction)}</p>`:'<p class="subtle" style="margin-top:12px">Cherchez vos mots tranquillement. Sofia vous aide, une idée à la fois.</p>'}${result?.focus?`<div class="eyebrow" style="margin-top:15px;font-size:8px;color:#a1ad8c">${esc(result.focus)}</div>`:''}`;
   if($('#coffee-current-subject'))$('#coffee-current-subject').textContent=session.subject||'Au fil de vos envies';
   if($('#coffee-count'))$('#coffee-count').textContent=`${session.turns} échanges · vos mots font leur chemin`;
@@ -549,10 +560,10 @@ class AudioPlayer {
 const audioPlayer=new AudioPlayer();
 function voiceStatus(text){if($('#voice-indicator'))$('#voice-indicator').textContent=text;}
 function maybeListen(){if(state.handsfree&&!state.busy&&!audioPlayer.active&&!state.recorder&&['conversation','coffee'].includes(state.view)&&!state.translating&&state.session)startRecording(true);}
-async function startRecording(automatic=false){
+async function startRecording(automatic=false,onVoice=null){
   if(state.busy||state.translating||state.recorder)return;
   audioPlayer.stop();
-  const rec={frames:[],preroll:[],rate:48000,started:performance.now(),lastSpeech:0,voiced:0,noise:.002,automatic,active:false,stream:null,context:null,node:null};state.recorder=rec;
+  const rec={onVoice,frames:[],preroll:[],rate:48000,started:performance.now(),lastSpeech:0,voiced:0,noise:.002,automatic,active:false,stream:null,context:null,node:null};state.recorder=rec;
   try{
     if(!navigator.mediaDevices?.getUserMedia)throw new Error('Pour le micro sur téléphone, ouvrez l’adresse HTTPS après la configuration du certificat dans Préférences.');
     voiceStatus('Autorisez le microphone pour commencer.');
@@ -590,7 +601,8 @@ async function stopRecording(send=false){
   $('#mic-button')?.classList.remove('recording');$('#mic-button')?.setAttribute('aria-label','Commencer un enregistrement');voiceStatus('');
   if(send){if(rec.voiced<.2){toast('Aucune parole détectée. Approchez-vous du micro et réessayez.');state.handsfree=false;if($('#handsfree'))$('#handsfree').checked=false;return;}
     const length=rec.frames.reduce((sum,frame)=>sum+frame.length,0),samples=new Float32Array(length);let offset=0;for(const frame of rec.frames){samples.set(frame,offset);offset+=frame.length;}
-    const encoded=encodeWav(samples,rec.rate);await sendTurn('reply','',encoded);
+    const encoded=encodeWav(samples,rec.rate);
+    if(rec.onVoice)await rec.onVoice(encoded);else await sendTurn('reply','',encoded);
   }
 }
 function encodeWav(samples,rate){
@@ -605,12 +617,19 @@ document.addEventListener('click',async event=>{
   const button=event.target.closest('button,a');if(!button)return;
   try{
     if(button.matches('.modal-close'))return $('#modal').close();
+    if(button.dataset.studyVoice){
+      if(state.busy||state.translating)return;
+      await stopRecording(false);audioPlayer.stop();
+      audioPlayer.enqueue({text:button.dataset.studyVoice,language:button.lang});
+      return;
+    }
     if(await lessonClick(button))return;
     if(button.dataset.switchProfile)return await switchProfile(button.dataset.switchProfile);
     if(button.dataset.teacherSelect)return await switchTeacher(button.dataset.teacherSelect);
     if(button.dataset.teacherPreview){
       if(state.busy||state.translating)return;
       window.StoryTime?.pause();await stopRecording(false);audioPlayer.stop();
+      if(state.data.settings.target==='en')return audioPlayer.enqueue({text:'Good morning! Could I have a coffee, please?',language:'en',teacher:button.dataset.teacherPreview});
       audioPlayer.enqueue({text:'Buongiorno! Vorrei un caffè, per favore. Puoi parlare più lentamente?',language:'it',teacher:button.dataset.teacherPreview});return;
     }
     if(button.dataset.view){event.preventDefault();return setView(button.dataset.view);}
@@ -674,11 +693,11 @@ $('#support-language').addEventListener('change',async event=>{
     if(state.session)state.session=await api('/api/sessions/'+encodeURIComponent(state.session.id));
     state.handsfree=wasHandsfree;render();
     if(draft!==undefined&&$('#chat-input'))$('#chat-input').value=draft;
-    toast(base==='en'?'English support is on from the next reply.':'L’appui en français reprend dès la prochaine réponse.');
+    toast(base==='it'?'Il supporto in italiano è attivo.':base==='en'?'English support is on from the next reply.':'L’appui en français reprend dès la prochaine réponse.');
   } catch(error){toast(errorText(error));updateChrome();}
   finally {state.busy=false;$('#support-language').disabled=false;$('#target-language').disabled=false;if(state.handsfree)maybeListen();}
 });
-$('#target-language').addEventListener('change',async event=>{try{state.handsfree=false;window.StoryTime?.pause();await stopRecording(false);audioPlayer.stop();await api('/api/settings',{target:event.target.value});state.session=null;state.lastResult=null;state.review=null;state.search='';await refresh();render();toast(`Votre parcours en ${names[event.target.value]} est prêt.`);}catch(error){toast(errorText(error));updateChrome();}});
+$('#target-language').addEventListener('change',switchLearningTarget);
 $('#modal').addEventListener('click',event=>{if(event.target===$('#modal'))$('#modal').close();});
 window.addEventListener('pagehide',()=>{window.StoryTime?.stop();state.handsfree=false;stopRecording(false);audioPlayer.stop();state.controller?.abort();});
 document.addEventListener('visibilitychange',()=>{if(document.hidden){window.StoryTime?.pause();state.handsfree=false;stopRecording(false);if($('#handsfree'))$('#handsfree').checked=false;}});
@@ -691,7 +710,11 @@ async function init(){
     const legacy=localStorage.getItem('parliamo-session');
     if(legacy&&!localStorage.getItem(sessionKey('default')))localStorage.setItem(sessionKey('default'),legacy);
     localStorage.removeItem('parliamo-session');
-    await refresh();state.session=await savedSession(state.profileId,state.data.settings.target);render();await checkHealth();
+    const passage=await prepareReaderReturn();
+    await refresh();
+    state.session=await savedSession(state.profileId,state.data.settings.target);render();
+    if(passage)openPassageDialog(passage);
+    await checkHealth();
   }
   catch(error){$('#app').innerHTML=`<div class="empty-state"><h1>Votre espace se repose.</h1><p>${esc(errorText(error))}</p><p>Ouvrez Gem Teacher sur l’ordinateur, puis actualisez cette page.</p></div>`;}
 }

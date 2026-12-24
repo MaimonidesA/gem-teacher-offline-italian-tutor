@@ -18,6 +18,9 @@ artifacts/
 *.onnx
 *.gguf
 *.key
+*.p12
+*.jks
+*.keystore
 *.pem
 *.crt
 *.cer

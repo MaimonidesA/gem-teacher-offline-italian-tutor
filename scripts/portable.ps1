@@ -7,6 +7,7 @@ param(
     [switch]$Gpu,
     [switch]$Cpu,
     [string]$PhoneHost,
+    [switch]$PhoneSetup,
     [switch]$ComputerOnly,
     [switch]$NoBrowser
 )
@@ -65,6 +66,26 @@ function Test-PrivateIpv4 {
         ([int]$Octets[0] -eq 192 -and [int]$Octets[1] -eq 168))
 }
 
+function Get-PhoneAddress {
+    # Interface types 71 and 6 are Wi-Fi and Ethernet. Ignore virtual adapters
+    # such as Docker, WSL and VPNs even if they have private IP addresses.
+    $Wifi = @()
+    $Wired = @()
+    $Addresses = Get-NetIPAddress -AddressFamily IPv4 -AddressState Preferred
+    foreach ($Adapter in (Get-NetAdapter -Physical)) {
+        if ($Adapter.Status -ne 'Up') { continue }
+        foreach ($Entry in $Addresses) {
+            if ($Entry.InterfaceIndex -ne $Adapter.InterfaceIndex -or $Entry.SkipAsSource) { continue }
+            if (-not (Test-PrivateIpv4 -Address $Entry.IPAddress)) { continue }
+            if ($Adapter.InterfaceType -eq 71) { $Wifi += $Entry.IPAddress }
+            elseif ($Adapter.InterfaceType -eq 6) { $Wired += $Entry.IPAddress }
+        }
+    }
+    if ($Wifi.Count -eq 1) { return $Wifi[0] }
+    if ($Wifi.Count -eq 0 -and $Wired.Count -eq 1) { return $Wired[0] }
+    throw 'Could not identify one private Wi-Fi or Ethernet address. Connect to your home Wi-Fi or specify your computer''s address, e.g. .\start_phone.cmd -PhoneHost 192.168.1.20'
+}
+
 function Assert-PhoneComposeVersion {
     $ErrorActionPreference = 'Continue'
     $Version = & docker compose version --short 2>$null
@@ -81,13 +102,14 @@ function Assert-PhoneComposeVersion {
 try {
     if ($Gpu -and $Cpu) { throw 'Choose either -Gpu or -Cpu.' }
     $PhoneSpecified = $PSBoundParameters.ContainsKey('PhoneHost')
-    if ($PhoneSpecified -and $ComputerOnly) { throw 'Choose either -PhoneHost or -ComputerOnly.' }
+    if (($PhoneSpecified -or $PhoneSetup) -and $ComputerOnly) { throw 'Choose either phone sharing or -ComputerOnly.' }
     $RepoPath = Split-Path -Parent $PSScriptRoot
     Set-Location -LiteralPath $RepoPath
     $PhonePath = Join-Path $RepoPath '.portable-phone'
     $SelectedPhone = ''
     if (-not $ComputerOnly) {
         if ($PhoneSpecified) { $SelectedPhone = $PhoneHost }
+        elseif ($PhoneSetup) { $SelectedPhone = Get-PhoneAddress }
         elseif (Test-Path -LiteralPath $PhonePath) { $SelectedPhone = ([string](Get-Content -LiteralPath $PhonePath -Raw)).Trim() }
         if (($PhoneSpecified -or $SelectedPhone) -and -not (Test-PrivateIpv4 -Address $SelectedPhone)) {
             throw 'Phone sharing needs this computer''s private Wi-Fi IPv4 address: 10.x.x.x, 172.16-31.x.x or 192.168.x.x. Use -ComputerOnly to disable sharing.'
@@ -117,7 +139,7 @@ try {
     $script:ComposeArgs = @('compose', '--project-name', 'gemma-teacher-portable', '--file', 'compose.yaml')
     if ($Mode -eq 'nvidia') { $script:ComposeArgs += @('--file', 'compose.gpu.yaml') }
     if ($SelectedPhone) { $script:ComposeArgs += @('--file', 'compose.phone.yaml') }
-    if ($PhoneSpecified) {
+    if ($PhoneSpecified -or $PhoneSetup) {
         Set-Content -LiteralPath "$PhonePath.tmp" -Value $SelectedPhone -Encoding Ascii
         Move-Item -LiteralPath "$PhonePath.tmp" -Destination $PhonePath -Force
     } elseif ($ComputerOnly -and (Test-Path -LiteralPath $PhonePath)) {
@@ -138,6 +160,7 @@ try {
         Move-Item -LiteralPath "$ModePath.tmp" -Destination $ModePath -Force
     }
     Write-Host "Starting the portable teacher ($Mode)."
+    if ($SelectedPhone) { Write-Host "Sharing the teacher with devices on your trusted home network ($SelectedPhone)." }
     Write-Host 'First setup can take several minutes and download several GB. Keep this window open.'
     $ImagePresent = Test-DockerCommand -Arguments @('image', 'inspect', 'parliamo-portable:local')
     if ($Update -or -not $ImagePresent) {
@@ -147,7 +170,7 @@ try {
     Invoke-Compose -Arguments @('up', '--detach', '--wait', '--wait-timeout', '180', 'ollama')
     $SetupRun = @('--profile', 'setup', 'run', '--rm', '--no-deps', 'setup')
     if (-not (Test-DockerCommand -Arguments ($script:ComposeArgs + $SetupRun + 'check') -ShowOutput)) {
-        Write-Host 'Preparing the teacher model, voices and six Italian HPMOR books...'
+        Write-Host 'Preparing the teacher model, voices and six HPMOR books in both Italian and English...'
         Invoke-Compose -Arguments ($SetupRun + 'setup')
     } elseif ($Update) {
         Write-Host 'Checking for missing books and voices...'
@@ -159,8 +182,10 @@ try {
         throw 'The app started, but its browser address could not be determined.'
     }
     $AppUrl = 'http://127.0.0.1:' + $Matches[1]
+    if ($PhoneSetup) { $AppUrl += '/?phone=1' }
     Write-Host "`nReady: $AppUrl"
     Write-Host 'Stop when finished: double-click stop_windows.cmd.'
+    if ($PhoneSetup) { Write-Host "Phone app on the same Wi-Fi: http://${SelectedPhone}:$($Matches[1])/reader/install/" }
     if ($SelectedPhone) { Write-Host "Phone setup on the same Wi-Fi: http://${SelectedPhone}:$($Matches[1])/phone.html" }
     if (-not $NoBrowser) {
         try { Start-Process $AppUrl }

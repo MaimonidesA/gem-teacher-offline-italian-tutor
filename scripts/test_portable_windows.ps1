@@ -25,7 +25,7 @@ $SavedEnvironment = @{}
 $EnvironmentNames = @('PATH', 'FAKE_DOCKER_LOG', 'FAKE_IMAGE_EXIT', 'FAKE_CHECK_EXIT',
     'FAKE_DAEMON_EXIT', 'FAKE_SETUP_EXIT', 'FAKE_READING_EXIT', 'FAKE_COMPOSE_EXIT', 'FAKE_OS',
     'FAKE_DOCKER_ENV_LOG', 'FAKE_CPUS', 'FAKE_CPUS_EXIT',
-    'FAKE_COMPOSE_VERSION', 'PARLIAMO_PHONE_HOST',
+    'FAKE_COMPOSE_VERSION', 'PARLIAMO_PHONE_HOST', 'FAKE_WIFI_IP', 'FAKE_WIRED_IP',
     'PARLIAMO_DEFAULT_MODEL_CPUS', 'PARLIAMO_DEFAULT_APP_CPUS',
     'PARLIAMO_MODEL_CPUS', 'PARLIAMO_APP_CPUS', 'PARLIAMO_NUM_THREADS')
 foreach ($Name in $EnvironmentNames) {
@@ -63,7 +63,7 @@ function Assert-StartSequence {
 
 function Invoke-TestLauncher {
     param([string[]]$Arguments = @(),
-          [ValidateSet('start_windows.cmd', 'update_windows.cmd', 'stop_windows.cmd', 'prepare_hpmor_audio.cmd')][string]$Launcher)
+          [ValidateSet('start_windows.cmd', 'start_phone.cmd', 'update_windows.cmd', 'stop_windows.cmd', 'prepare_hpmor_audio.cmd')][string]$Launcher)
     $ErrorActionPreference = 'Continue'
     if (Test-Path -LiteralPath $LogPath) { Remove-Item -LiteralPath $LogPath }
     if (Test-Path -LiteralPath $EnvironmentLogPath) { Remove-Item -LiteralPath $EnvironmentLogPath }
@@ -92,8 +92,29 @@ function Invoke-TestLauncher {
 
 try {
     New-Item -ItemType Directory -Path $ScriptsPath, $ToolsPath -Force | Out-Null
-    Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'portable.ps1') -Destination $ScriptsPath
-    foreach ($Launcher in @('start_windows.cmd', 'update_windows.cmd', 'stop_windows.cmd', 'prepare_hpmor_audio.cmd')) {
+    # Override only network enumeration in the disposable launcher copy.
+    $FakeNetwork = @'
+function Get-NetAdapter {
+    param([switch]$Physical)
+    if (-not $Physical) { throw 'Phone discovery must exclude virtual adapters.' }
+    [pscustomobject]@{InterfaceIndex = 5; InterfaceType = 6; Status = 'Up'}
+    [pscustomobject]@{InterfaceIndex = 6; InterfaceType = 71; Status = 'Up'}
+    [pscustomobject]@{InterfaceIndex = 7; InterfaceType = 71; Status = 'Disconnected'}
+}
+function Get-NetIPAddress {
+    param($AddressFamily, $AddressState)
+    if ($AddressFamily -ne 'IPv4' -or $AddressState -ne 'Preferred') { throw 'Wrong address filter.' }
+    [pscustomobject]@{InterfaceIndex = 5; IPAddress = $env:FAKE_WIRED_IP; SkipAsSource = $false}
+    [pscustomobject]@{InterfaceIndex = 6; IPAddress = $env:FAKE_WIFI_IP; SkipAsSource = $false}
+    [pscustomobject]@{InterfaceIndex = 6; IPAddress = '192.168.10.11'; SkipAsSource = $true}
+    [pscustomobject]@{InterfaceIndex = 7; IPAddress = '10.0.0.100'; SkipAsSource = $false}
+    [pscustomobject]@{InterfaceIndex = 8; IPAddress = '172.17.0.1'; SkipAsSource = $false}
+}
+'@
+    $LauncherText = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'portable.ps1') -Raw
+    $LauncherText = $LauncherText.Replace('function Get-PhoneAddress {', $FakeNetwork + "`r`nfunction Get-PhoneAddress {")
+    Set-Content -LiteralPath (Join-Path $ScriptsPath 'portable.ps1') -Value $LauncherText -Encoding Ascii
+    foreach ($Launcher in @('start_windows.cmd', 'start_phone.cmd', 'update_windows.cmd', 'stop_windows.cmd', 'prepare_hpmor_audio.cmd')) {
         Copy-Item -LiteralPath (Join-Path $RepoPath $Launcher) -Destination $CopyPath
     }
     $env:FAKE_DOCKER_LOG = $LogPath
@@ -237,6 +258,24 @@ exit 0
     $env:FAKE_CPUS_EXIT = '0'
 
     $PhonePath = Join-Path $CopyPath '.portable-phone'
+    $env:FAKE_WIFI_IP = '192.168.0.11'
+    $env:FAKE_WIRED_IP = '10.0.0.12'
+    $Run = Invoke-TestLauncher -Launcher start_phone.cmd
+    Assert-True ($Run.Code -eq 0) ('Phone shortcut failed: ' + $Run.Output)
+    Assert-True ($Run.Limits.PhoneHost -eq '192.168.0.11') 'Phone shortcut should select active physical Wi-Fi.'
+    Assert-True ($Run.Output.Contains('http://127.0.0.1:19876/?phone=1')) 'Phone shortcut must open the QR panel.'
+    Assert-True ($Run.Output.Contains('http://192.168.0.11:19876/reader/install/')) 'Phone shortcut must print the installer link.'
+    $env:FAKE_WIFI_IP = '169.254.1.1'
+    $Run = Invoke-TestLauncher -Launcher start_phone.cmd
+    Assert-True ($Run.Code -eq 0 -and $Run.Limits.PhoneHost -eq '10.0.0.12') 'Phone shortcut must recheck the address and allow Ethernet.'
+    $env:FAKE_WIRED_IP = '203.0.113.8'
+    $Run = Invoke-TestLauncher -Launcher start_phone.cmd
+    Assert-True ($Run.Code -ne 0 -and $Run.Calls.Count -eq 0 -and $Run.Output.Contains('-PhoneHost')) 'Unsafe automatic sharing should stop before Docker and explain the manual alternative.'
+    Assert-True ((Get-Content -LiteralPath $PhonePath -Raw).Trim() -eq '10.0.0.12') 'Failed detection must preserve the previous setting.'
+    $Run = Invoke-TestLauncher -Arguments @('-PhoneSetup', '-PhoneHost', '10.10.10.8')
+    Assert-True ($Run.Code -eq 0 -and $Run.Limits.PhoneHost -eq '10.10.10.8') 'Manual phone selection should override discovery.'
+    $Run = Invoke-TestLauncher -Arguments @('-PhoneSetup', '-ComputerOnly')
+    Assert-True ($Run.Code -ne 0 -and $Run.Calls.Count -eq 0) 'Conflicting phone shortcut options must stop before Docker.'
     $Run = Invoke-TestLauncher -Arguments @('-PhoneHost', '192.168.1.20', '-Gpu')
     Assert-True ($Run.Code -eq 0) ('Phone setup failed: ' + $Run.Output)
     Assert-True (Has-Call -Calls $Run.Calls -Token 'compose.phone.yaml') 'Phone sharing must use the dedicated override.'

@@ -1,6 +1,6 @@
 'use strict';
 // Saved summaries are reused; older lessons can request one local summary.
-function lessonCopy(fr,en){return state.data.settings.base==='en'?en:fr;}
+function lessonCopy(fr,en){const base=state.data.settings.base;return base==='it'?window.italianUI[fr]||en:base==='en'?en:fr;}
 function teacherSummaryHtml(summary, playback=''){
   return `<section class="teacher-summary"><div class="summary-heading"><h3>${lessonCopy('Ce que nous avons appris','What we learned')}</h3>${playback}</div><p data-verbatim>${esc(summary.overview)}</p><ul data-verbatim>${summary.points.map(point=>`<li>${esc(point)}</li>`).join('')}</ul><div class="summary-next"><strong>${lessonCopy('Pour la suite','What to practise next')}</strong><p data-verbatim>${esc(summary.next_step)}</p></div></section>`;
 }
@@ -25,7 +25,7 @@ function nextLessonButton(session){
 }
 function grammarCard(plan){
   if(!plan.grammar)return '';
-  return `<section class="lesson-grammar"><h3>${lessonCopy('La petite pause grammaire','A little grammar break')}</h3><p data-verbatim>${esc(plan.grammar[state.data.settings.base])}</p><p class="grammar-example" data-verbatim>${esc(plan.grammar.example)}</p></section>`;
+  return `<section class="lesson-grammar"><h3>${lessonCopy('La petite pause grammaire','A little grammar break')}</h3><p data-verbatim>${esc(plan.grammar[state.data.settings.base])}</p><p class="grammar-example" data-verbatim>${esc(plan.grammar.example)}${plan.course==='en'?` <button class="icon-button" lang="en" data-study-voice="${esc(plan.grammar.example)}" aria-label="Écouter l’exemple en anglais">${icon('volume')}</button>`:''}</p></section>`;
 }
 function renderLessonPlan(){
   const root=$('#lesson-plan'), session=state.session, plan=session?.lesson;
@@ -49,6 +49,7 @@ async function openLessonRecap(id){
   renderLessonRecap();
 }
 function vocabularyMeaning(item){
+  if(state.data.settings.target==='en')return notebookMeaning({...item,target:'en'});
   return state.data.settings.base==='en'?item.english||item.translation:item.base==='fr'?item.translation:item.english||item.translation;
 }
 function renderLessonRecap(){
@@ -59,7 +60,7 @@ function renderLessonRecap(){
     ${plan.teacher_summary?teacherSummaryHtml(plan.teacher_summary,`<button class="text-button" data-summary-speak>${icon('volume')} ${lessonCopy('Écouter le résumé','Listen to the summary')}</button>`):session.finished?`<button class="button secondary small" data-summary-create>${lessonCopy('Préparer le résumé du professeur','Prepare the teacher’s summary')}</button>`:''}
     ${!plan.teacher_summary&&notes?.summary?`<p data-verbatim>${esc(notes.summary)}</p>`:''}${notes?.practice?.length?`<h3>${lessonCopy('À retravailler','Keep practising')}</h3><ul data-verbatim>${notes.practice.map(n=>`<li>${esc(n)}</li>`).join('')}</ul>`:''}${grammarCard(plan)}
     <div class="recap-vocabulary-heading"><h3>${lessonCopy('Les mots de cette leçon','This lesson’s vocabulary')}</h3><button class="button small" data-lesson-practice ${plan.vocabulary.length?'':'disabled'}>${lessonCopy('Pratiquer ces mots','Practise these words')}</button></div><p class="subtle">${lessonCopy('Expressions utiles au sujet et rencontrées pendant la leçon.','Useful expressions for the topic and phrases collected during the lesson.')}</p>
-    <div class="lesson-vocabulary">${plan.vocabulary.map((item,i)=>`<article><div><strong data-verbatim>${esc(item.text)}</strong><p data-verbatim>${esc(vocabularyMeaning(item))}</p>${state.data.settings.base==='fr'&&item.base==='fr'&&item.english?`<small data-verbatim>EN · ${esc(item.english)}</small>`:''}${item.reviews?`<small>${lessonCopy('Révisions','Reviews')}: ${item.reviews} · ${item.remembered?lessonCopy('Retenu','Remembered'):lessonCopy('À revoir','Practise again')}</small>`:''}</div><div class="vocabulary-actions"><button class="icon-button" data-lesson-speak="${i}" aria-label="${lessonCopy('Écouter','Listen')}">${icon('volume')}</button><button class="icon-button" data-lesson-save="${i}" aria-label="${lessonCopy('Garder dans mon carnet','Save to my notebook')}">${icon('bookmark')}</button></div></article>`).join('')}</div>
+    <div class="lesson-vocabulary">${plan.vocabulary.map((item,i)=>`<article><div><strong data-verbatim>${esc(item.text)}</strong><p data-verbatim>${esc(vocabularyMeaning(item))}</p>${session.target!=='en'&&state.data.settings.base==='fr'&&item.base==='fr'&&item.english?`<small data-verbatim>EN · ${esc(item.english)}</small>`:''}${item.reviews?`<small>${lessonCopy('Révisions','Reviews')}: ${item.reviews} · ${item.remembered?lessonCopy('Retenu','Remembered'):lessonCopy('À revoir','Practise again')}</small>`:''}</div><div class="vocabulary-actions"><button class="icon-button" data-lesson-speak="${i}" aria-label="${lessonCopy('Écouter','Listen')}">${icon('volume')}</button><button class="icon-button" data-lesson-save="${i}" aria-label="${lessonCopy('Garder dans mon carnet','Save to my notebook')}">${icon('bookmark')}</button></div></article>`).join('')}</div>
     <div class="recap-actions"><button class="button secondary small" data-resume="${session.id}">${lessonCopy('Continuer à discuter','Keep chatting')}</button>${plan.status==='ended_early'?`<button class="button small" data-resume-objectives="${session.id}">${lessonCopy('Reprendre les objectifs','Resume the goals')}</button>`:plan.status==='active'?'':nextLessonButton(session)}<button class="text-button" data-action="back-to-path">${lessonCopy('Retour au parcours','Back to my path')}</button></div></div>`);
 }
 function renderLessonPractice(){
@@ -106,7 +107,7 @@ async function lessonClick(button){
   if(button.dataset.lessonSave!==undefined){
     const item=state.recapSession.lesson.vocabulary[Number(button.dataset.lessonSave)];
     const topic=state.data.topics.find(t=>t.id===state.recapSession.topic);
-    await api('/api/bookmarks',{text:item.text,translation:vocabularyMeaning(item),english:item.english,target:state.recapSession.target,note:topic.title+' · '+state.recapSession.level});
+    await api('/api/bookmarks',{text:item.text,...(state.recapSession.target==='en'?englishMeanings(item):{translation:vocabularyMeaning(item),english:item.english}),target:state.recapSession.target,note:topic.title+' · '+state.recapSession.level});
     await refresh();button.disabled=true;toast(lessonCopy('Expression gardée dans votre carnet.','Expression saved to your notebook.'));return true;
   }
   return false;

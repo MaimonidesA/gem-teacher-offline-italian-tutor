@@ -1,0 +1,76 @@
+.reader-link {
+  display:inline-flex; align-items:center; gap:9px; margin:0 0 16px;
+  padding:10px 15px; border-radius:14px; color:#345849; background:#e4eedf;
+  font-size:14px; font-weight:700; text-decoration:none;
+}
+.reader-link:hover,.reader-link:focus-visible { background:#d3e4cb; }
+.reader-link .icon { width:18px; height:18px; }
+.reader-help { overflow-wrap:anywhere; }
+.reader-help blockquote {
+  margin:16px 0; padding:14px 18px; max-height:28vh; overflow:auto;
+  border-left:3px solid #889e6a; background:#f7f6ef;
+  font:1.15rem/1.6 Georgia,serif; white-space:pre-wrap;
+}
+.reader-help form { margin-top:22px; }
+.reader-help textarea { width:100%; margin:8px 0; font-size:16px; }
+.reader-help .reader-buttons { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+.reader-help #reader-response { line-height:1.6; margin:15px 0; }
+.reader-help #reader-response p { margin:8px 0; }
+.reader-help .reader-link { margin:4px 0 0; }
+.lesson-grammar .grammar-example .icon-button { vertical-align:middle; }
+.english-example {
+  width:40%; margin:0 6% 0 0; padding:24px 18px; border-radius:17px;
+  background:#fffdf7; border:1px solid #e8dcc5; box-shadow:0 6px 14px #b395671c;
+}
+.english-example strong {
+  display:block; font-size:11px; color:#7b6543; text-transform:uppercase;
+  letter-spacing:.06em; margin-bottom:14px;
+}
+.english-example button {
+  display:block; width:100%; min-height:44px; padding:8px 0; background:none;
+  text-align:left; color:#4b6a5a; border:0; font-size:16px; overflow-wrap:anywhere;
+}
+.english-example button[lang="en"] {
+  font:24px/1.2 Georgia,serif; color:#284c3b; border-bottom:1px solid #e7e4dc;
+}
+.english-example button:hover { color:#924626; }
+.english-example .icon { width:17px; height:17px; vertical-align:middle; }
+@media(max-width:640px) {
+  .hero.english-hero { display:block; padding:20px; }
+  .english-hero .hero-copy { width:auto; padding:0; }
+  .english-hero h2 { font-size:26px; }
+  .english-hero h2 br { display:none; }
+  .english-hero .hero-copy p { font-size:14px; max-width:none; }
+  .english-hero .hero-copy .button { font-size:14px; min-height:44px; }
+  .english-example { width:auto; margin:18px 0 0; padding:14px; }
+  .english-example strong { margin-bottom:6px; }
+  .english-example button[lang="en"] { font-size:21px; }
+}
+.reader-actions,#reader-install { display:flex; flex-wrap:wrap; align-items:center; gap:9px; }
+.reader-actions { margin:0 0 16px; }
+.reader-actions .reader-link { min-height:44px; margin:0; }
+#reader-install[hidden],#reader-install .apk-qr[hidden] { display:none; }
+#reader-install .apk-download,#reader-install .apk-qr {
+  min-height:44px; display:inline-flex; align-items:center; justify-content:center;
+  gap:8px; padding:10px 14px; border-radius:14px; border:1px solid #d5e0d1;
+  background:#fff; font-size:14px; font-weight:700; color:#345849; text-decoration:none;
+}
+#reader-install .apk-download .icon { width:18px; height:18px; }
+#reader-install .apk-download:hover,#reader-install .apk-qr:hover { background:#e4eedf; }
+#reader-install small { display:none; }
+#reader-install .apk-qr[hidden]+small { display:block; margin:0; }
+#reader-install small a { color:#345849; text-underline-offset:3px; }
+#reader-install small span { display:none; }
+.phone-panel #reader-install { margin:12px 0; }
+#reader-install-code { flex-direction:column; text-align:center; }
+#reader-install-code .phone-qr-picture { max-width:100%; }
+#reader-install-code p { font-size:14px; color:var(--ink); }
+@media(max-width:700px),(pointer:coarse) {
+  #reader-install .apk-qr { display:none; }
+  #reader-install small,#reader-install .apk-qr[hidden]+small {
+    display:block; width:100%; margin:0; font-size:12px; line-height:1.55; color:var(--ink);
+  }
+  #reader-install small span { display:inline; }
+}
+
+.pair-code{display:block;font:700 1.24rem/1.6 monospace;letter-spacing:.04em;white-space:nowrap;margin-top:6px}

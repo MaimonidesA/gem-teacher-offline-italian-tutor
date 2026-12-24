@@ -194,6 +194,28 @@ The source and translator’s license accompany the local adaptations.
 The repository includes installation code and original exercise templates.
 It does not include the books, derived recordings or podcast episodes.
 
+## Offline reader · English HPMOR and podcast
+
+The [desktop installer](scripts/install_english_books.py) and Android reader retrieve the
+[revised EPUB, version 1.2.16](https://github.com/hpmor-book/hpmor/releases/tag/v1.2.16)
+of [Eliezer Yudkowsky’s story](https://hpmor.com/), based on J. K. Rowling’s
+*Harry Potter* books. It extracts chapter text, omits front matter and
+illustrations, and groups the 122 original chapters into six volumes. The
+printed split in chapter 113 is joined to match the serial.
+
+The [Methods of Rationality Podcast](https://hpmorpodcast.com/archive/) is
+presented by Eneasz Brodski with a full cast. Optional audio downloads use
+the publisher’s original MP3 files, including [bonus readings](https://hpmorpodcast.com/archive/other-audio/).
+Local timing files match words to those recordings without altering the MP3s.
+
+The generic Android installer contains the reader software and an empty catalog.
+The optional English download retrieves the EPUB directly from the release
+above and verifies its checksum. Other books, recordings and word timings
+can be transferred from your computer on demand.
+Personal builds include a local teacher address, its public certificate and
+library metadata. Keep these builds private. The application’s MIT license
+does not cover third-party books or recordings.
+
 ## Story Time speech tools
 
 - [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) and the
@@ -212,5 +234,11 @@ It does not include the books, derived recordings or podcast episodes.
   an ONNX conversion of [Jonatas Grosman’s Italian Wav2Vec2](https://huggingface.co/jonatasgrosman/wav2vec2-large-xlsr-53-italian)
   under the [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0).
   Users supply the model and vocabulary separately.
+- The [English timing tool](scripts/align_english_podcast.py) downloads and
+  verifies [Xenova’s ONNX export](https://huggingface.co/Xenova/wav2vec2-base-960h/tree/a19f851b3d42865797e410752b4c570c871e4825/onnx)
+  of [Facebook’s Wav2Vec2 Base 960h](https://huggingface.co/facebook/wav2vec2-base-960h).
+  The original model card lists the [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0).
+  The tool uses locally installed FFmpeg, NumPy and ONNX Runtime. Android
+  narration uses the device’s installed voices.
 
 These models are downloaded separately and are absent from this repository.

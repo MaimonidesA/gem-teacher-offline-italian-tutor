@@ -1,4 +1,13 @@
 'use strict';
+// The offline reader can be installed before setting up the teacher's microphone.
+fetch('/reader/install.json').then(response=>response.json()).then(({android})=>{
+  if(android!==true)return;
+  const panel=document.querySelector('#phone-reader-install');
+  const language=navigator.language.split('-')[0];
+  panel.lang=PhoneQR.android[language]?language:'en';
+  panel.querySelector('a').textContent=PhoneQR.android[panel.lang].title;
+  panel.hidden=false;
+}).catch(()=>{});
 let phoneNetworkSnapshot='';
 (async function refreshAddresses(){
   const output=document.querySelector('#phone-addresses');

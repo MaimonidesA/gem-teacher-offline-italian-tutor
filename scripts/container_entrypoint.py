@@ -85,11 +85,13 @@ def speech_ready():
 
 
 def install_reading():
-    """Fetch the Italian edition and narrator independently, only on setup or update."""
+    """Fetch both editions and the narrator independently on setup or update."""
     from scripts import install_hpmor, install_story_narrator
+    from teacher import reader_english
     missing = []
     for label, prepare in (
         ("HPMOR (6 Italian volumes)", install_hpmor.install),
+        ("HPMOR (6 English volumes)", reader_english.install),
         ("Nicola (Italian narration)", lambda: install_story_narrator.install_nicola(RUNTIME / "voices/nicola")),
     ):
         print(f"Preparing {label}…", flush=True)
@@ -137,7 +139,8 @@ def main():
                 print("Teacher available without " + ", ".join(missing) + ". "
                       "Retry online with update_windows.cmd or bash start_portable.sh --update.", flush=True)
             else:
-                print("Six Italian volumes, Nicola, Cori and SIWIS are ready for offline use.", flush=True)
+                print("Six volumes in Italian and English, Nicola, Cori and SIWIS are ready for offline use. "
+                      "Download the English podcast separately in the reader.", flush=True)
         elif args.command == "check":
             if not speech_ready() or not model_ready():
                 raise ValueError("First-time setup or repair is needed.")

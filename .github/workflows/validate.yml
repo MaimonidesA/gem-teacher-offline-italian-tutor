@@ -25,8 +25,8 @@ jobs:
         run: python -m unittest discover -s tests -q
       - name: JavaScript and shell syntax
         run: |
-          for file in web/*.js scripts/browser_*.cjs; do node --check "$file"; done
-          bash -n start_portable.sh stop_portable.sh
+          for file in web/*.js web/reader/*.js scripts/browser_*.cjs; do node --check "$file"; done
+          for file in start_portable.sh start_phone.sh stop_portable.sh; do bash -n "$file"; done
 
   windows-launcher:
     runs-on: windows-latest
@@ -53,6 +53,8 @@ jobs:
         run: |
           export PLAYWRIGHT_MODULE="$RUNNER_TEMP/parliamo-browser/node_modules/playwright"
           node scripts/browser_settings_health.cjs
+          node scripts/browser_english.cjs
+          node scripts/browser_reader.cjs
           node scripts/browser_story_phone.cjs
           node scripts/browser_story_live.cjs
           node scripts/browser_story_guided.cjs

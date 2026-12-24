@@ -14,12 +14,14 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlsplit, parse_qs
 from . import config, engine, hpmor, network, lessons
 from .curriculum import TOPICS, BY_ID
+from . import english
 from .speech import Speech, transcribe
 from .spoken_text import speech_text
 from .store import Store
 from .profiles import Profiles
 from .story import NARRATED_BOOKS, StoryLibrary, explanation_translation
 from .story_audio import StoryAudio
+from . import reader, reader_english
 from .story_live import live_turn
 
 TURN_LOCK = threading.Lock()
@@ -30,19 +32,20 @@ def ensure_lesson_summary(store, sid):
     session, source = store.summary_source(sid)
     if session["lesson"].get("teacher_summary", {}).get("for_finished") == session["finished"]:
         return None
-    prefs = store.settings()
+    prefs = store.settings(session["target"])
     try:
         summary = engine.summarize_lesson(source, prefs["base"], prefs["model"])
     except (ValueError, OSError):
         summary = lessons.fallback_summary(source, prefs["base"])
     return store.save_lesson_summary(sid, session["finished"], summary, prefs["teacher"])
 
-def settings_values(data):
+def settings_values(data, current_target="it"):
     allowed = {"target", "base", "model", "level", "daily_goal", "auto_speak", "audio_mode", "pause_ms",
                "instructions", "auto_adapt", "speech_rate", "mic_device", "auto_translate", "humor", "teacher", "feedback_base"}
     if not isinstance(data, dict) or set(data) - allowed:
         raise ValueError("Réglage inconnu.")
-    for key, choices in [("target", config.LANGUAGES), ("base", ("fr", "en")), ("feedback_base", ("fr", "en")), ("level", config.LEVELS),
+    support = english.supports(data.get("target", current_target))
+    for key, choices in [("target", config.LANGUAGES), ("base", support), ("feedback_base", support), ("level", config.LEVELS),
                          ("audio_mode", ("native", "whisper")), ("teacher", tuple(config.TEACHERS))]:
         if key in data and data[key] not in choices:
             raise ValueError(f"Valeur incorrecte : {key}")
@@ -195,8 +198,8 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header(name, value)
         self.end_headers()
 
-    def audio_file(self, file):
-        """Stream one WAV byte range so browsers can seek without downloading it all.
+    def audio_file(self, file, content_type='audio/wav'):
+        """Stream one byte range so browsers can seek without downloading it all.
 
         Malformed, multiple, and unsatisfiable ranges receive 416. We do not
         publish validators, so an If-Range request receives the full file.
@@ -205,6 +208,8 @@ class Handler(BaseHTTPRequestHandler):
             size = os.fstat(source.fileno()).st_size
             start, end, code = 0, size - 1, 200
             headers = [('Accept-Ranges', 'bytes')]
+            if content_type == 'application/vnd.android.package-archive':
+                headers.append(('Content-Disposition', 'attachment; filename="Parliamo-Reader.apk"'))
             ranges = self.headers.get_all('Range', [])
             if ranges and not self.headers.get('If-Range'):
                 value = ranges[0].strip()
@@ -220,10 +225,10 @@ class Handler(BaseHTTPRequestHandler):
                         code = 206
                         headers.append(('Content-Range', f'bytes {start}-{end}/{size}'))
                 if code != 206:
-                    self.send_headers(416, 'audio/wav', 0, headers + [('Content-Range', f'bytes */{size}')])
+                    self.send_headers(416, content_type, 0, headers + [('Content-Range', f'bytes */{size}')])
                     return
             remaining = end - start + 1
-            self.send_headers(code, 'audio/wav', remaining, headers)
+            self.send_headers(code, content_type, remaining, headers)
             source.seek(start)
             try:
                 while remaining:
@@ -262,6 +267,30 @@ class Handler(BaseHTTPRequestHandler):
                 return self.json({"profiles": self.server.profiles.list()})
             if path == "/api/network":
                 return self.json(self.server.phone)
+            if path.startswith('/reader/'):
+                if path == '/reader/':
+                    path = '/reader/index.html'
+                if path in ('/reader/install', '/reader/install/'):
+                    path = '/reader/install.html'
+                if path == '/reader/android.apk':
+                    apk = reader.installer()
+                    if not apk.is_file():
+                        return self.json({'error': 'Build your own reader APK first.'}, 404)
+                    return self.audio_file(apk, 'application/vnd.android.package-archive')
+                if path == '/reader/pair.json':
+                    return self.json(reader.pairing() if self.server.phone['enabled'] else {})
+                if path == '/reader/install.json':
+                    apk = reader.installer()
+                    return self.json({'android': apk.is_file(), 'paired': apk.name == reader.PERSONAL_APK and apk.is_file()})
+                episode = re.fullmatch(r'/reader/audio/([a-z0-9-]+)\.mp3', path)
+                if episode:
+                    track = reader.audio_path(episode[1])
+                    if not track.is_file():
+                        return self.json({'error': 'Download the episode first.'}, 404)
+                    return self.audio_file(track, 'audio/mpeg')
+                if (asset := reader.asset(path)) is not None:
+                    self.send_headers(200, 'application/json; charset=utf-8', len(asset))
+                    return self.wfile.write(asset)
             if path in ('/story/hpmor.pdf', '/story/hpmor.epub'):
                 ext = path.rsplit('.', 1)[1]
                 document = hpmor.original_file(ext)
@@ -274,7 +303,10 @@ class Handler(BaseHTTPRequestHandler):
             if path.startswith("/api/"):
                 profile, store = self.server.profiles.resolve(self.headers.get("X-Parliamo-Profile", "default"))
             if path == "/api/state":
-                return self.json({**store.dashboard(), "topics": TOPICS, "profile": profile, "network": self.server.phone, "teachers": config.teacher_catalog(), "teacher_names": config.TEACHER_NAMES})
+                dashboard = store.dashboard()
+                prefs = dashboard["settings"]
+                topics = english.course_topics(prefs["base"]) if prefs["target"] == "en" else TOPICS
+                return self.json({**dashboard, "topics": topics, "profile": profile, "network": self.server.phone, "teachers": config.teacher_catalog(), "teacher_names": config.TEACHER_NAMES})
             if path == "/api/health":
                 return self.json(health(store))
             if path == '/api/story':
@@ -334,6 +366,9 @@ class Handler(BaseHTTPRequestHandler):
             path = urlsplit(self.path).path
             self.profile, self.store = self.server.profiles.resolve(self.headers.get("X-Parliamo-Profile", "default"))
             store = self.store
+            if path == '/api/reader/download':
+                track = reader_english.fetch_episode(data.get('id'))
+                return self.json({'size': track.stat().st_size})
             if path.startswith('/api/story/'):
                 library = StoryLibrary(store)
                 if path == '/api/story/progress':
@@ -363,7 +398,14 @@ class Handler(BaseHTTPRequestHandler):
                 if not TURN_LOCK.acquire(blocking=False):
                     return self.json({"error": "Attendez la fin de la réponse avant de modifier les réglages."}, 409)
                 try:
-                    return self.json(store.update_settings(settings_values(data)))
+                    return self.json(store.update_settings(settings_values(data, store.settings()["target"])))
+                finally:
+                    TURN_LOCK.release()
+            if path == "/api/reader-help":
+                if not TURN_LOCK.acquire(blocking=False):
+                    return self.json({"error": "The teacher is busy. Please try again."}, 409)
+                try:
+                    return self.json(english.reader_answer(data, store.settings()))
                 finally:
                     TURN_LOCK.release()
             if path == "/api/sessions":
@@ -409,8 +451,8 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/assessment-explanation":
                 mid = str(data.get("message_id", ""))
                 language = data.get("language", "fr")
-                if language not in ("fr", "en"):
-                    raise ValueError("Choisissez le français ou l’anglais pour l’explication.")
+                if language not in english.supports(store.settings()["target"]):
+                    raise ValueError("Choisissez une langue d’appui.")
                 feedback = store.assessment_text(str(data.get("session_id", "")), mid)
                 translated = feedback["text"] if feedback["language"] == language else store.translation(mid, -1, language)
                 if not translated:
@@ -431,7 +473,7 @@ class Handler(BaseHTTPRequestHandler):
                 text = data.get("text", "")
                 source = data.get("source", store.settings()["target"])
                 base = data.get("base", store.settings()["base"])
-                if not isinstance(text, str) or not 1 <= len(text.strip()) <= 1000 or source not in config.LANGUAGES or base not in ("fr", "en"):
+                if not isinstance(text, str) or not 1 <= len(text.strip()) <= 1000 or source not in config.LANGUAGES or base not in english.supports(source):
                     raise ValueError("Choisissez une expression de 1 à 1 000 caractères et des langues valides.")
                 if not TURN_LOCK.acquire(blocking=False):
                     return self.json({"error": "Attendez la fin de la réponse pour traduire."}, 409)
@@ -443,7 +485,7 @@ class Handler(BaseHTTPRequestHandler):
                 language, index = data.get("language"), data.get("segment")
                 message = store.message(str(data.get("session_id", "")), str(data.get("message_id", "")))
                 segments = message["payload"].get("segments", [])
-                if language not in ("fr", "en") or type(index) is not int or not 0 <= index < len(segments):
+                if language not in english.supports(store.settings()["target"]) or type(index) is not int or not 0 <= index < len(segments):
                     raise ValueError("Phrase ou langue incorrecte.")
                 segment = segments[index]
                 translated = store.translation(message["id"], index, language)
@@ -451,8 +493,9 @@ class Handler(BaseHTTPRequestHandler):
                     if not TURN_LOCK.acquire(blocking=False):
                         return self.json({"error": "Attendez la fin de la réponse pour traduire."}, 409)
                     try:
-                        values = engine.translate_phrase(segment["text"], segment["language"], "fr", store.settings()["model"])
-                        translations = {"fr": values["translation"], "en": values["english"]}
+                        base = "it" if language == "it" else "fr"
+                        values = engine.translate_phrase(segment["text"], segment["language"], base, store.settings()["model"])
+                        translations = {base: values["translation"], "en": values["english"]}
                         store.save_translations(message["id"], index, translations)
                         translated = translations[language]
                     finally:
@@ -461,7 +504,7 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/bookmarks":
                 if not isinstance(data.get("text"), str) or not data["text"].strip() or len(data["text"]) > 1600:
                     raise ValueError("Ajoutez un mot ou une expression (1 600 caractères maximum).")
-                for key in ("translation", "english", "note"):
+                for key in ("translation", "english", "italian", "note"):
                     if key in data and (not isinstance(data[key], str) or len(data[key]) > 2000):
                         raise ValueError("Cette note est trop longue.")
                 if data.get("target", store.settings()["target"]) not in config.LANGUAGES:
@@ -490,9 +533,12 @@ class Handler(BaseHTTPRequestHandler):
                     engine.model_info(model)
                     engine.query("/api/generate", {"model": model, "prompt": "", "stream": False,
                         "keep_alive": "15m", "options": {"num_ctx": 4096}}, timeout=120)
-                    # Preload the Italian voice without occupying GPU memory.
+                    # Preload the chosen target voice without occupying GPU memory.
                     try:
-                        self.server.speech.synthesize("Ciao!", "it", teacher=store.settings()["teacher"])
+                        prefs = store.settings()
+                        target = prefs["target"]
+                        self.server.speech.synthesize({"it": "Ciao!", "en": "Hello!", "fr": "Bonjour !"}[target],
+                                                      target, teacher=prefs["teacher"])
                     except (OSError, ValueError):
                         pass
                     return self.json(health(store))
@@ -528,7 +574,7 @@ class Handler(BaseHTTPRequestHandler):
             self.wfile.write((json.dumps(value, ensure_ascii=False) + "\n").encode())
             self.wfile.flush()
         try:
-            prefs = self.store.settings()
+            prefs = self.store.settings(session["target"])
             session["base"] = prefs["base"]
             prefs["memory"] = self.store.memory(session["target"])["notes"]
             if session["notes"]["summary"]:

@@ -50,7 +50,7 @@ class PortableLauncherTest(unittest.TestCase):
         self.repo.mkdir()
         self.bin = Path(self.tmp.name) / 'fake tools'
         self.bin.mkdir()
-        for name in ('start_portable.sh', 'stop_portable.sh'):
+        for name in ('start_portable.sh', 'stop_portable.sh', 'start_phone.sh'):
             shutil.copyfile(ROOT / name, self.repo / name)
         (self.bin / 'docker').write_text(FAKE_DOCKER)
         (self.bin / 'docker').chmod(0o755)
@@ -164,6 +164,50 @@ class PortableLauncherTest(unittest.TestCase):
         self.assertTrue(any('compose.gpu.yaml' in call for call in calls))
         self.assertIsNone(json.loads(self.env_log.read_text().splitlines()[-1])['PARLIAMO_PHONE_HOST'])
         self.assertEqual((self.repo / '.env').read_bytes(), settings)
+
+    def test_phone_shortcut_auto_selects_wifi_opens_qr_and_rechecks_after_address_change(self):
+        ip = self.bin / 'ip'
+        ip.write_text('#!/bin/sh\nprintf "%s\\n" "$FAKE_ADDRESSES"\n')
+        ip.chmod(0o755)
+        browser = self.bin / 'xdg-open'
+        browser.write_text('#!/bin/sh\nprintf "%s\\n" "$1" > opened-url\n')
+        browser.chmod(0o755)
+        settings = self.repo / '.portable-phone'
+        settings.write_text('192.168.9.9\n')
+        other = ('1: docker0 inet 172.17.0.1/16 scope global docker0\n'
+                 '2: tun0 inet 10.1.0.2/24 scope global tun0\n'
+                 '3: enp0s3 inet 10.2.0.2/24 scope global dynamic enp0s3\n'
+                 '4: wlan0 inet 192.168.0.99/24 scope global secondary wlan0\n')
+        for extra, expected in [('5: wlp2s0 inet 192.168.0.5/24 scope global dynamic wlp2s0', '192.168.0.5'),
+                                ('', '10.2.0.2')]:
+            result, calls = self.run_launcher(script='start_phone.sh', FAKE_ADDRESSES=other + extra)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual((self.repo / 'opened-url').read_text().strip(), 'http://127.0.0.1:19876/?phone=1')
+            self.assertIn(f'http://{expected}:19876/reader/install/', result.stdout)
+            self.assertEqual(settings.read_text().strip(), expected)
+            self.assertTrue(any('compose.phone.yaml' in call for call in calls))
+            self.assertEqual(json.loads(self.env_log.read_text().splitlines()[-1])['PARLIAMO_PHONE_HOST'], expected)
+
+    def test_phone_shortcut_fails_closed_and_allows_a_manual_override(self):
+        ip = self.bin / 'ip'
+        ip.write_text('#!/bin/sh\nprintf "%s\\n" "$FAKE_ADDRESSES"\n')
+        ip.chmod(0o755)
+        settings = self.repo / '.portable-phone'
+        settings.write_text('192.168.9.9\n')
+        for rows in ('', '1: docker0 inet 172.17.0.1/16\n2: wg0 inet 10.0.0.2/24',
+                     '1: wlan0 inet 203.0.113.8/24', '1: wlan0 inet 10.1.1.2/24\n2: wlan1 inet 10.2.2.2/24'):
+            result, calls = self.run_launcher('--no-browser', script='start_phone.sh', FAKE_ADDRESSES=rows)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn('--phone-host', result.stderr)
+            self.assertEqual(calls, [])
+            self.assertEqual(settings.read_text().strip(), '192.168.9.9')
+        result, calls = self.run_launcher('--computer-only', '--no-browser', script='start_phone.sh')
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(calls, [])
+        result, _ = self.run_launcher('--phone-host', '10.1.1.2', '--no-browser', script='start_phone.sh')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(settings.read_text().strip(), '10.1.1.2')
+        self.assertIn('http://127.0.0.1:19876/?phone=1', result.stdout)
 
     def test_phone_accepts_private_ipv4_ranges(self):
         for address in ('10.0.0.2', '172.16.0.2', '172.31.255.2', '192.168.1.2'):

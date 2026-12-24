@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#183c36">
+  <title>Parliamo · Offline books</title>
+  <link rel="icon" href="/reader/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/reader/install.css">
+  <script defer src="/reader/install.js"></script>
+</head>
+<body>
+  <header>
+    <div class="rail">
+      <a class="brand" href="/reader/"><img src="/reader/icon.svg" width="38" height="38" alt="">Parliamo</a>
+      <select id="language" aria-label="Language">
+        <option value="en" lang="en">English</option>
+        <option value="fr" lang="fr">Français</option>
+        <option value="it" lang="it">Italiano</option>
+      </select>
+    </div>
+  </header>
+  <main>
+    <h1 data-text="title">Offline books</h1>
+    <p class="intro" data-text="intro">Read and listen in Italian or English, even when your computer is off.</p>
+    <section class="card">
+      <h2>Android 10+</h2>
+      <p id="status" role="status">Checking for your app…</p>
+      <button id="retry" hidden data-text="retry">Check again</button>
+      <div id="ready" hidden>
+        <a id="download" href="/reader/android.apk" download="Parliamo-Reader.apk">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/>
+          </svg>
+          <span data-text="download">Download the APK</span>
+        </a>
+        <a id="local-apk" href="/reader/android.apk" download="Parliamo-Reader.apk" data-text="local" hidden>Download from this computer over Wi-Fi</a>
+        <ol>
+          <li data-text="install">Open the APK in Downloads and tap Install or Update.</li>
+          <li data-text="connect">Keep both devices on the same Wi-Fi. For computer books, come back to this page after installing.</li>
+          <li id="connect-app" hidden>
+            <div>
+              <a id="connect-reader" data-text="connectApp">Connect this computer</a>
+              <p data-text="match">Only confirm if the app shows the same code as your computer.</p>
+            </div>
+          </li>
+          <li id="certificate" hidden><a href="/phone.html" target="_blank" rel="noopener" data-text="certificate">Install this computer’s certificate on Android.</a></li>
+          <li id="pairing" hidden>
+            <div>
+              <span data-text="pair">Paste the computer’s HTTPS address into Aa → Gemma Wi-Fi address. Tap Refresh books.</span>
+              <div id="connection" hidden>
+                <input type="text" id="host" readonly dir="ltr" aria-label="Teacher address">
+                <button id="copy" data-text="copy">Copy</button>
+              </div>
+              <small id="copied" role="status"></small>
+            </div>
+          </li>
+          <li data-text="save">Choose a book. Download the text, audio or both before going offline.</li>
+        </ol>
+      </div>
+    </section>
+    <section class="browser">
+      <h2 data-text="alternative">iPhone or web browser</h2>
+      <p id="setup" hidden><a href="/phone.html" data-text="setup">Set up HTTPS on your phone first</a></p>
+      <p data-text="home">Open the reader and choose Add to Home Screen in your browser.</p>
+      <a id="browser" href="/reader/"><span data-text="open">Open the reader</span> <span aria-hidden="true">→</span></a>
+    </section>
+  </main>
+</body>
+</html>

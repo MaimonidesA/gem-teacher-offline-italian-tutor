@@ -19,7 +19,10 @@ No source folder or existing native data directory is mounted into the app.
 Ollama is private to the Compose network. By default only the app port is
 published, on `127.0.0.1:18765`. Optional
 [phone sharing](../INSTALL.md#use-your-phone) publishes the setup and HTTPS ports
-on the local network. Host and Origin checks remain active in both modes.
+on the detected private address as well as loopback. Use `start_phone.cmd`
+or `bash start_phone.sh` to enable it and open the QR code. Host and Origin
+checks remain active in both modes. Use a trusted network since devices on
+it can access profiles.
 
 You can keep the original native Linux app running on port 8765. The portable
 copy starts with its own learner profiles and downloads; it does not import your

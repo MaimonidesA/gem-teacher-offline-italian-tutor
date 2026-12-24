@@ -93,6 +93,25 @@ class AudioPreparationSelectionTests(unittest.TestCase):
         self.assertEqual(audio_path.read_bytes(), before)
         self.synth.assert_not_called()
 
+    def test_dialogue_preparation_deduplicates_only_when_the_speakers_match(self):
+        other = self.profiles.create('Second learner')['id']
+        _, second = self.profiles.resolve(other)
+        with patch.object(config, 'RUNTIME', self.root / 'runtime'):
+            folder = config.RUNTIME / 'voices/nicola'
+            folder.mkdir(parents=True)
+            for name in ('model.onnx', 'im_nicola.bin', 'if_sara.bin', 'tokenizer.json'):
+                (folder / name).write_bytes(b'test')
+            shared = '– Sì, arrivo. ' + 'Ancora un momento. ' * 23
+            for store, who in [(self.store, 'Arthur'), (second, 'Marvin')]:
+                text = '– Pronto? – chiese ' + who + '. ' + 'Attese. ' * 57 + '\n\n' + shared
+                StoryLibrary(store).import_book({'book_id': DIGITAL_GUIDE,
+                                                'chapters': [{'number': 1, 'text': text}]})
+            jobs = preparation.jobs_for(self.profiles, ['default', other], DIGITAL_GUIDE, 'cast')
+            expected = {Speech.cached_path(shared.strip(), 'it', teacher='cast', dialogue_book=DIGITAL_GUIDE,
+                                           previous_roles=(role,)).name for role in ('arthur', 'marvin')}
+            self.assertEqual({key for key, job in jobs.items() if job['section_id'] == 'c1-s2'}, expected)
+            self.synth.assert_not_called()
+
     def test_one_digital_narrator_job_serves_two_profiles_even_with_a_private_recording(self):
         other = self.profiles.create('Second learner')['id']
         _, other_store = self.profiles.resolve(other)

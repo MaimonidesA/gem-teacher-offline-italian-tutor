@@ -5,10 +5,10 @@ import wave
 from pathlib import Path
 
 if __package__:
-    from .italian_dialogue import STYLES, turns
+    from .italian_dialogue import dialogue_reading, turns, voice_style
     from .story_voice import narration_phrases, narration_text, word_timings
 else:  # The isolated speech worker runs outside the teacher package.
-    from italian_dialogue import STYLES, turns
+    from italian_dialogue import dialogue_reading, turns, voice_style
     from story_voice import narration_phrases, narration_text, word_timings
 
 
@@ -79,12 +79,12 @@ def _delivery(text, phonemize):
         yield previous, buffer
 
 
-def _takes(text, phonemize, previous_roles):
+def _takes(text, phonemize, previous_roles, book_id=None):
     if previous_roles is None:
         for phrase, phones in _delivery(text, phonemize):
             yield phrase, phones, 'narrator'
         return
-    for fragment, offset, role, gap in turns(text, previous_roles):
+    for fragment, offset, role, gap in turns(text, previous_roles, book_id):
         for phrase, phones in _delivery(fragment, phonemize):
             yield phrase._replace(start_index=offset + phrase.start_index,
                                   pause_after=phrase.pause_after or gap), phones, role
@@ -128,10 +128,10 @@ class NicolaVoice:
             phones = phones.replace(pair, symbol)
         return [[c for c in phones if c in self.vocab]]
 
-    def _render(self, phones, scale, role):
+    def _render(self, phones, scale, role, book_id=None):
         import numpy as np
 
-        blend, duration = STYLES[role]
+        blend, duration = voice_style(role, book_id)
         style = self.styles[[len(phones) - 1]]
         if blend:
             if self.sara is None:
@@ -159,18 +159,21 @@ class NicolaVoice:
         samples = zip(['^', *phones, '$'], counts)
         return audio[head_cut:len(audio) - tail_cut], samples, lead - head_cut, tail - tail_cut
 
-    def write(self, text, output, length_scale=1.0, *, previous_roles=None):
+    def write(self, text, output, length_scale=1.0, *, previous_roles=None, book_id=None):
         import numpy as np
+
+        def spoken(value):
+            return self.phonemize(dialogue_reading(value, book_id))
 
         parts, words = [], []
         cursor = rest = previous_tail = 0
-        for phrase, phones, role in _takes(text, self.phonemize, previous_roles):
-            sound, samples, lead, tail = self._render(phones, length_scale * phrase.length_scale, role)
+        for phrase, phones, role in _takes(text, spoken, previous_roles, book_id):
+            sound, samples, lead, tail = self._render(phones, length_scale * phrase.length_scale, role, book_id)
             gap = max(0, round(rest * RATE) - previous_tail - lead)
             if gap:
                 parts.append(np.zeros(gap, dtype=np.float32))
                 cursor += gap
-            words.extend(word_timings(phrase.text, self.phonemize, samples, RATE,
+            words.extend(word_timings(phrase.text, spoken, samples, RATE,
                                       frame_offset=cursor, token_offset=phrase.start_index))
             parts.append(sound)
             cursor += len(sound)

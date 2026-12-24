@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#183c36">
+<title>Parliamo · Reader</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="reader.css">
+<script defer src="locale.js"></script>
+<script defer src="player.js"></script>
+<script defer src="library.js"></script>
+<script defer src="reader.js"></script>
+</head>
+<body>
+<header><div class="rail">
+<button id="home"><img src="icon.svg" width="38" height="38" alt="">Parliamo</button>
+<nav><button id="gemma">Gemma ↗</button><button id="prefs" aria-label="Settings">Aa</button></nav>
+</div></header>
+<main id="shelf">
+<div class="mast"><small id="status" role="status"></small><h1 data-t="shelf"></h1>
+<div class="tabs"><button data-lang="it" lang="it">Italiano</button><button data-lang="en" lang="en">English</button></div></div>
+<p id="install" hidden><a href="install/" data-t="install"></a></p>
+<section id="quickStart" hidden>
+  <div id="starter">
+    <small data-t="englishBooks"></small>
+    <h2 lang="en">Harry Potter and the Methods of Rationality</h2>
+    <p data-t="phoneReading"></p>
+    <button id="englishBooks" class="fill" data-t="loadSeries"></button>
+  </div>
+  <button id="importBook" data-t="localBook"></button>
+  <p id="quickStatus" role="status" hidden></p>
+  <p id="linkTip" data-t="computerTip"></p>
+</section>
+<div class="syncLine" id="syncLine"><span id="sync"></span><button id="update" data-t="sync"></button></div>
+<div id="resume"></div>
+<div id="books"></div>
+
+
+</main>
+<main id="reading" hidden>
+<div class="bar"><button id="back" data-t="back"></button><button id="podcasts" data-t="podcast" hidden></button><button id="toc" data-t="chapters"></button></div>
+<article>
+<small id="booktitle"></small><h2 id="chapter"></h2>
+<div id="pagebar"><label id="where" for="pages"></label><input id="pages" type="range" min="1" value="1"></div>
+<div id="text"></div>
+<p class="hint" data-t="hint"></p>
+</article>
+<div class="dock" id="dock">
+<div class="controls"><button id="source"></button><button id="pace"></button><label><input type="checkbox" id="continuous" checked><span data-t="auto"></span></label></div>
+<div id="track" hidden><span id="elapsed"></span><input id="seek" type="range" min="0" max="1" value="0" step="100"><span id="duration"></span></div>
+<div class="transport">
+<button id="prev" data-t="prev"></button>
+<button id="play"><span id="playicon">▶</span> <span id="playlabel"></span></button>
+<button id="next" data-t="next"></button>
+</div>
+</div>
+</main>
+<div id="selection" hidden>
+<button id="here" data-t="here"></button><button id="copy" data-t="copy"></button>
+<button id="send" data-t="send"></button><button id="ask">Gemma ↗</button><button id="clear" aria-label="Close">×</button>
+</div>
+<dialog id="sheet"><form method="dialog"><button class="close" aria-label="Close">×</button></form><div id="options"></div></dialog>
+<div id="notice" role="status" hidden></div>
+</body></html>

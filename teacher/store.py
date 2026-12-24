@@ -55,6 +55,8 @@ class Store:
             CREATE INDEX IF NOT EXISTS messages_session ON messages(session_id,created);
             CREATE INDEX IF NOT EXISTS sessions_language ON sessions(target,started);
             """)
+            if "italian" not in {r["name"] for r in db.execute("PRAGMA table_info(bookmarks)")}:
+                db.execute("ALTER TABLE bookmarks ADD COLUMN italian TEXT DEFAULT ''")
             columns = {r["name"] for r in db.execute("PRAGMA table_info(sessions)")}
             if "notes" not in columns:
                 db.execute("ALTER TABLE sessions ADD COLUMN notes TEXT NOT NULL DEFAULT '{}'")
@@ -75,13 +77,21 @@ class Store:
     def connect(self):
         return database(self.path)
 
-    def settings(self):
+    def settings(self, target=None):
         result = {"target": "it", "base": "fr", "model": config.DEFAULT_MODEL, "level": "A1",
                   "daily_goal": 30, "auto_speak": True, "audio_mode": "native", "pause_ms": 650,
                   "instructions": "", "auto_adapt": True, "speech_rate": 1.0, "mic_device": "",
                   "auto_translate": False, "humor": True, "teacher": "sofia", "feedback_base": "fr"}
         with self.connect() as db:
             result.update({r["key"]: json.loads(r["value"]) for r in db.execute("SELECT * FROM settings")})
+        if target is not None:
+            result["target"] = target
+        # Older profiles use the unqualified keys for Italian and French.
+        # Keep their choice intact when studying English.
+        for key in ("base", "feedback_base"):
+            preferred = result.pop(key + "_en", "fr")
+            if result["target"] == "en":
+                result[key] = preferred if preferred in ("fr", "it") else "fr"
         result["level"] = result.get("level_" + result["target"], result["level"])
         result = {k: v for k, v in result.items() if not k.startswith("level_")}
         if result.get("teacher") not in config.TEACHERS:
@@ -90,8 +100,14 @@ class Store:
 
     def update_settings(self, values):
         values = dict(values)
+        target = values.get("target") or self.settings()["target"]
+        if target == "en":
+            if "base" in values:
+                values.setdefault("feedback_base", values["base"])
+            for key in ("base", "feedback_base"):
+                if key in values:
+                    values[key + "_en"] = values.pop(key)
         if "level" in values:
-            target = values.get("target", self.settings()["target"])
             values["level_" + target] = values.pop("level")
         with self.connect() as db:
             for key, value in values.items():
@@ -107,7 +123,7 @@ class Store:
             # The stored base records the language at creation for legacy
             # messages. Active teaching follows the current global preference.
             initial_base = result["base"]
-            result["base"] = self.settings()["base"]
+            result["base"] = self.settings(result["target"])["base"]
             result["notes"] = compact_notes(json.loads(result["notes"]))
             result["lesson"] = lessons.read_plan(result)
             result["message_count"] = db.execute("SELECT COUNT(*) FROM messages WHERE session_id=?", (sid,)).fetchone()[0]
@@ -142,15 +158,16 @@ class Store:
         adjustment = -1 if action in ("simplify", "english") or (award and score <= 1) else (1 if score >= 3 and award else 0)
         result["metrics"] = metrics
         result["action"] = action
-        result["base"] = self.settings()["base"]
-        result["teacher"] = self.settings()["teacher"]
-        result["assessment_base"] = result.get("assessment_base", result["base"])
         result["assessment"] = clean_assessment(result.get("assessment"), action, result.get("correction", ""))
         notes = compact_notes(result.get("memory"))
         with self.connect() as db:
             session = db.execute("SELECT * FROM sessions WHERE id=?", (sid,)).fetchone()
             if not session:
                 raise ValueError("Cette conversation est introuvable.")
+            prefs = self.settings(session["target"])
+            result["base"] = prefs["base"]
+            result["teacher"] = prefs["teacher"]
+            result["assessment_base"] = result.get("assessment_base", result["base"])
             if action == "topic":
                 if session["mode"] != "coffee" or not 1 <= len(user_text.strip()) <= 400:
                     raise ValueError("Ce changement de sujet appartient au salon café.")
@@ -177,6 +194,12 @@ class Store:
                 result["segments"].append(lessons.completion_segment(session["target"]))
                 db.execute("UPDATE sessions SET finished=?,summary=? WHERE id=?", (now(), "Objectifs atteints", sid))
             elif plan and plan["status"] == "active" and action in ("start", "reply"):
+                # The introduction can be entirely in the support language.
+                # Give the learner an English example before asking for a reply.
+                if (action == "start" and session["target"] == "en"
+                        and not any(s["language"] == "en" for s in result["segments"])):
+                    result["segments"].append({"language": "en", "kind": "dialogue",
+                                               "text": plan["grammar"]["example"]})
                 # Give the next unfinished task after the independent check,
                 # so role-play questions cannot keep the learner on a passed task.
                 result["segments"].append(lessons.task_segment(plan, result["base"]))
@@ -354,7 +377,7 @@ class Store:
             if not text:
                 raise ValueError("Cette phrase n’a pas d’explication à lire.")
             base = payload.get("assessment_base", payload.get("base"))
-            if base not in ("fr", "en"):
+            if base not in config.LANGUAGES:
                 following = db.execute("""SELECT payload FROM messages WHERE session_id=?
                     AND role='assistant' AND rowid>? ORDER BY rowid LIMIT 1""", (sid, row["position"])).fetchone()
                 following_payload = json.loads(following[0]) if following else {}
@@ -368,11 +391,13 @@ class Store:
 
     def save_bookmark(self, values):
         with self.connect() as db:
-            db.execute("""INSERT INTO bookmarks(id,target,text,translation,english,note,created,due)
-                VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(target,text) DO UPDATE SET
-                translation=excluded.translation,english=excluded.english,note=excluded.note""",
+            db.execute("""INSERT INTO bookmarks(id,target,text,translation,english,note,created,due,italian)
+                VALUES(?,?,?,?,?,?,?,?,?) ON CONFLICT(target,text) DO UPDATE SET
+                translation=excluded.translation,english=excluded.english,note=excluded.note,
+                italian=excluded.italian""",
                 (uuid.uuid4().hex, values.get("target", self.settings()["target"]), values["text"],
-                 values.get("translation", ""), values.get("english", ""), values.get("note", ""), now(), date.today().isoformat()))
+                 values.get("translation", ""), values.get("english", ""), values.get("note", ""), now(),
+                 date.today().isoformat(), values.get("italian", "")))
 
     def review(self, bid, remembered):
         with self.connect() as db:

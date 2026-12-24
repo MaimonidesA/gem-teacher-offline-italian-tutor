@@ -14,10 +14,10 @@ import threading
 import unicodedata
 import wave
 from pathlib import Path
-from . import config, hpmor
+from . import config
 from .italian_dialogue import preceding_roles
 from .speech import voice_for, whisper_threads
-from .story import NARRATED_BOOKS, book_id as validate_book_id
+from .story import DIGITAL_GUIDE, NARRATED_BOOKS, book_id as validate_book_id
 
 ALIGN_LOCK = threading.Lock()
 MAX_AUDIO = 15 * 1024 * 1024
@@ -172,14 +172,23 @@ def book_voices(book):
         return []
     available = []
     for narrator in ('nicola', 'giorgio', 'cast'):
-        if narrator == 'cast' and book not in hpmor.VOLUMES:
-            continue
         try:
             voice_for('it', narrator)
         except ValueError:
             continue
         available.append(narrator)
     return available
+
+
+def dialogue_options(chapter, section, narrator):
+    if narrator != 'cast':
+        return {}
+    # Keep the existing identity for HPMOR pages, including prepared audio.
+    book = chapter['book_id']
+    options = {'previous_roles': preceding_roles(chapter['sections'], section, book)}
+    if book == DIGITAL_GUIDE:
+        options['dialogue_book'] = book
+    return options
 
 
 def narration_settings(book, prefs, voice='auto'):
@@ -189,6 +198,8 @@ def narration_settings(book, prefs, voice='auto'):
             raise ValueError('Narrateur indisponible / Narrator unavailable.')
         return voice, 1.0
     if voice == 'auto' and (voices := book_voices(book)):
+        if book == DIGITAL_GUIDE and 'cast' in voices:
+            return 'cast', 1.0
         return voices[0], 1.0
     return prefs['teacher'], prefs['speech_rate']
 
@@ -246,7 +257,7 @@ class StoryAudio:
                   if narrator in ('nicola', 'cast') else save_voice_timing)
         path = self.speech.synthesize(section['text'], 'it', rendered_rate, teacher=narrator,
                                       cache_dir=config.DATA / 'story/audio', on_timing=timing,
-                                      previous_roles=preceding_roles(chapter['sections'], section) if narrator == 'cast' else ())
+                                      **dialogue_options(chapter, section, narrator))
         playback_rate = rendered_rate / (min(2, max(1.45, rate * 1.35)) if slow else rate)
         return {**align(path, section['text']), 'url': '/story-audio/' + path.name,
                 'narration': narrator, 'playback_rate': playback_rate}
@@ -290,7 +301,7 @@ class StoryAudio:
                         try:
                             path = self.speech.cached_path(section['text'], 'it', rendered_rate,
                                 teacher=narrator, cache_dir=config.DATA / 'story/audio',
-                                previous_roles=preceding_roles(chapter['sections'], section) if narrator == 'cast' else ())
+                                **dialogue_options(chapter, section, narrator))
                         except (OSError, ValueError):
                             continue
                     try:
