@@ -11,6 +11,7 @@
 <script defer src="locale.js"></script>
 <script defer src="player.js"></script>
 <script defer src="library.js"></script>
+<script defer src="tips.js"></script>
 <script defer src="reader.js"></script>
 </head>
 <body>
@@ -20,15 +21,18 @@
 </div></header>
 <main id="shelf">
 <div class="mast"><small id="status" role="status"></small><h1 data-t="shelf"></h1>
-<div class="tabs"><button data-lang="it" lang="it">Italiano</button><button data-lang="en" lang="en">English</button></div></div>
+<div class="book-language"><span data-t="bookLanguage"></span>
+<div class="tabs"><button data-lang="en" lang="en">English</button><button data-lang="it" lang="it">Italiano</button></div></div></div>
 <p id="install" hidden><a href="install/" data-t="install"></a></p>
 <section id="quickStart" hidden>
+  <label id="quickHelp" hidden><span data-t="support"></span><select id="quickSupport"></select></label>
   <div id="starter">
-    <small data-t="englishBooks"></small>
-    <h2 lang="en">Harry Potter and the Methods of Rationality</h2>
+    <small id="seriesLanguage"></small>
+    <h2 id="seriesTitle"></h2>
     <p data-t="phoneReading"></p>
-    <button id="englishBooks" class="fill" data-t="loadSeries"></button>
+    <button id="getSeries" class="fill"></button>
   </div>
+  <button id="getPrince" data-t="getPrince" hidden></button>
   <button id="importBook" data-t="localBook"></button>
   <p id="quickStatus" role="status" hidden></p>
   <p id="linkTip" data-t="computerTip"></p>
@@ -43,6 +47,10 @@
 <div class="bar"><button id="back" data-t="back"></button><button id="podcasts" data-t="podcast" hidden></button><button id="toc" data-t="chapters"></button></div>
 <article>
 <small id="booktitle"></small><h2 id="chapter"></h2>
+<details id="studyTip" hidden>
+  <summary><span id="tipLabel"></span> · <strong lang="en" id="tipTerm"></strong></summary>
+  <p id="tipMeaning"></p>
+</details>
 <div id="pagebar"><label id="where" for="pages"></label><input id="pages" type="range" min="1" value="1"></div>
 <div id="text"></div>
 <p class="hint" data-t="hint"></p>

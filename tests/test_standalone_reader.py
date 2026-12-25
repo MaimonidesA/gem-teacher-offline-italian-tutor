@@ -58,7 +58,14 @@ class ReaderTests(unittest.TestCase):
         first = book['chapters'][0]['sections'][0]
         self.assertEqual(set(first), {'id', 'text', 'roles'})
         self.assertEqual([x['role'] for x in first['roles']], ['ford', 'narrator', 'arthur', 'narrator'])
-        page = json.loads(reader.book_bytes('hpmor-1'))['chapters'][0]['sections'][0]
+        manifest = {b['id']: b for b in reader.download_catalog()['books']}
+        self.assertNotIn('pageHash', manifest[DIGITAL_GUIDE])
+        self.assertRegex(manifest[BOOK_ID]['pageHash'], '^[a-f0-9]{64}$')
+        pages = json.loads(reader.book_bytes('hpmor-1'))['chapters']
+        expected = hashlib.sha256(b''.join(
+            section['text'].encode() + b'\0' for chapter in pages for section in chapter['sections']))
+        self.assertEqual(manifest['hpmor-1']['pageHash'], expected.hexdigest())
+        page = pages[0]['sections'][0]
         self.assertEqual(page['roles'][0], {'index': 0, 'role': 'harry'})
 
     def test_installer_contains_only_catalog_and_optional_public_certificate(self):
@@ -107,6 +114,8 @@ class ReaderTests(unittest.TestCase):
             books = {b['id']: b for b in catalog['books']}
             self.assertTrue(reader_english.VOLUMES.keys() <= books.keys())
             self.assertTrue(books[DIGITAL_GUIDE]['private'])
+            for key in reader_english.VOLUMES:
+                self.assertRegex(books[key]['pageHash'], '^[a-f0-9]{64}$')
             episodes = books['hpmor-en-1']['episodes']
             self.assertEqual([e['id'] for e in episodes], ['1'])
             self.assertNotIn('url', episodes[0])

@@ -137,6 +137,7 @@ function storedLabel(b){
 function showTransfers(){
   if(!library)return;
   $('update').disabled=syncing||!!active;
+  setPhoneButtons();
   for(const btn of document.querySelectorAll('[data-files]')){
     const b=library.books.find(b=>b.id===btn.dataset.files);
     if(b)btn.textContent=storedLabel(b);
@@ -186,7 +187,8 @@ function manage(b){
   managing=b;
   const eps=b.episodes;
   const partial=eps.length&&(eps.some(e=>e.partial)||new Set(eps.flatMap(e=>e.chapters)).size<b.chapter_count);
-  const note=!eps.length?tr(b.local?'localReady':'localOnly'):b.id===guide?tr('castIt')+' · '+tr('castHint'):b.language==='en'?tr('cast'):'';
+  const local=b.language==='it'?'localItalian':'localEnglish';
+  const note=!eps.length?tr(b.local?local:'localOnly'):b.id===guide?tr('castIt')+' · '+tr('castHint'):b.language==='en'?tr('cast'):'';
   modal('<h2>'+esc(b.title)+'</h2><div id="manager">'+
     (note||partial?'<p>'+[note,partial?tr('partialAudio'):''].filter(Boolean).join(' · ')+'</p>':'')+
     ['text','audio','both'].map(key=>'<div class="line" id="row-'+key+'"><div>'+tr(key)+'<span id="size-'+key+'"></span></div><button id="add-'+key+'">'+tr('download')+'</button><button class="delete" id="del-'+key+'">'+tr('remove')+'</button></div>').join('')+
@@ -210,7 +212,7 @@ async function applyCatalog(manifest){
   library=manifest;
   await loadInventory();
   if(!meta){
-    if(library.books.length&&!library.books.some(b=>b.language===lang)&&!(native?.downloadEnglish&&lang==='en')){
+    if(library.books.length&&!library.books.some(b=>b.language===lang)&&!canGetSeries()){
       lang=library.books[0].language;support=chooseSupport();translate();
     }
     const id=$('manager')&&$('sheet').open&&managing?.id;
@@ -240,20 +242,31 @@ function sync(){
 
 // A first-time Android reader can start without a teacher or local network.
 let phoneRequest='';
+function setPhoneButtons(){
+  for(const id of ['getSeries','getPrince','importBook'])$(id).disabled=!!phoneRequest||!!active;
+}
+function canGetSeries(){
+  return !!(lang==='it'?native?.downloadItalian:native?.downloadEnglish);
+}
 function startPhoneBooks(action){
   if(phoneRequest||active)return;
   phoneRequest=action;
-  $('englishBooks').disabled=$('importBook').disabled=true;
+  setPhoneButtons();
   $('quickStatus').textContent=tr('waiting');show('quickStatus',true);
+  $('quickStatus').scrollIntoView({block:'nearest'});
   if(action==='import')native.importEnglish();
+  else if(action==='prince')native.downloadPrince();
+  else if(action==='it')native.downloadItalian();
   else native.downloadEnglish();
 }
 async function onPhoneBooks(msg){
   if(msg.state==='started')return;
   const action=phoneRequest;
-  phoneRequest='';
-  $('englishBooks').disabled=$('importBook').disabled=false;
-  show('quickStatus',false);
+  if(msg.state!=='removed'){
+    phoneRequest='';
+    setPhoneButtons();
+    show('quickStatus',false);
+  }
   if(msg.state==='cancelled')return;
   if(msg.state==='error'){
     $('quickStatus').textContent=tr(action==='import'?'importError':'seriesError');
@@ -261,10 +274,12 @@ async function onPhoneBooks(msg){
   }
   if(msg.state==='removed')closeSheet();
   try{
-    if(msg.state==='ready'&&!meta){
-      lang='en';support=chooseSupport();save('lang',lang);translate();
-    }
     await applyCatalog(await json('data/catalog.json'));
-    if(msg.state==='ready'&&!meta&&ready(msg.id))await openBook(msg.id);
+    // A transfer can complete while the learner is reading the other edition.
+    const here=library.books.some(b=>b.id===msg.id&&b.language===lang);
+    if(msg.state==='ready'&&here&&!meta&&!$('sheet').open&&ready(msg.id)){
+      save('lang',lang);
+      await openBook(msg.id);
+    }
   }catch{notice(tr('error'));}
 }

@@ -31,6 +31,27 @@ Windows Docker Desktop setup and Windows GPU passthrough need device testing.
 Browser automation uses synthetic microphone input and does not establish those
 hardware-specific guarantees.
 
+## Learning English on Android · 25 December 2026
+
+- A fresh English download on Android 11 opened chapter 1. Upgrading
+  from reader 1.2 to 1.3 kept the existing download and page 2 bookmark.
+  In the emulator, an installed offline eSpeak NG engine started English
+  audio with British English selected and also played Italian. The emulator
+  had networking disabled for playback. The speech engine is not bundled.
+- Each HPMOR edition has 122 offline language tips. The English book
+  offers French and Italian explanations. The Italian book offers English
+  and French. All 244 expressions were checked against the first two pages
+  of their chapter. Browser tests simulate a first install with the phone
+  set to French, Italian or English, with no computer connected.
+- The optional Perini download matched the desktop reader across 27
+  chapters and 112 pages. Its permission record and credits are retained.
+- The direct Italian download matched the desktop reader across 122
+  chapters, 5,648 pages and 25,684 speaker cues. The JVM regression in
+  [EpubBooksTest.java](../mobile/tests/EpubBooksTest.java) covers both
+  editions, personal imports, offline restart, pairing and removal.
+- Distribution checks cover the contents of the public APK, tracked
+  media and credentials, translation attribution and the three guides.
+
 ## Offline reader checks on 24 December 2026
 
 The signed public APK installed on Android 11 in the emulator. With no

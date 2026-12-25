@@ -60,10 +60,27 @@ function shelf(){
 function drawShelf(){
   for(const button of document.querySelectorAll('[data-lang]'))button.setAttribute('aria-pressed',String(button.dataset.lang===lang));
   const items=library.books.filter(b=>b.language===lang);
-  const localStart=!!native?.downloadEnglish&&lang==='en';
-  show('quickStart',localStart);
-  show('starter',localStart&&(!host||!items.some(b=>b.id.startsWith('hpmor-en-')&&!b.offlineOnly))&&items.filter(b=>b.id.startsWith('hpmor-en-')&&ready(b.id)).length<6);
-  show('importBook',!!native?.importEnglish);
+  const series=items.filter(b=>b.id.startsWith('hpmor-'));
+  const missing=series.filter(b=>ready(b.id)).length<6;
+  const localStart=canGetSeries()&&missing&&!series.some(b=>!ready(b.id)&&!b.pageHash&&!b.offlineOnly);
+  const canImport=lang==='en'&&!!native?.importEnglish;
+  const canGetPrince=lang==='it'&&!!native?.downloadPrince&&!items.some(b=>b.id==='little-prince');
+  show('quickStart',localStart||canImport||canGetPrince);
+  show('getPrince',canGetPrince);
+  show('starter',localStart);
+  show('quickHelp',localStart&&!items.length);
+  show('importBook',canImport);
+  if(localStart){
+    $('quickSupport').innerHTML=supportOptions();
+    $('seriesTitle').lang=lang;
+    $('seriesTitle').textContent=lang==='en'?'Harry Potter and the Methods of Rationality':'Harry Potter e i metodi della razionalità';
+    $('seriesLanguage').textContent=tr(lang==='en'?'englishBooks':'italianBooks');
+    const size=lang==='en'?'1.7':'1.8';
+    $('getSeries').textContent=tr('loadSeries').replace('{size}',support==='en'?size:size.replace('.',','));
+  }
+  show('quickStatus',!!phoneRequest);
+  $('quickStatus').textContent=tr('waiting');
+  setPhoneButtons();
   show('linkTip',!host);
   show('syncLine',!native||!!host);
   $('quickStart').classList.toggle('compact',items.length>0);
@@ -150,10 +167,9 @@ async function openBook(id,forced=null){
 function render(){
   const c=chapter(),s=section();if(!s)return;
   clearSelection();current=null;
-  $('booktitle').textContent=meta.title+'  /  '+tr('chapter')+' '+(c.original_number||c.number);
+  updateLocation();
   $('chapter').textContent=c.title;$('chapter').lang=lang;
   $('pages').max=c.sections.length;$('pages').value=page+1;
-  $('where').textContent=tr('page')+' '+(page+1)+' / '+c.sections.length;
   $('text').lang=lang;
   let index=0;
   $('text').innerHTML=s.text.split(/\n\s*\n/u).map(para=>'<p>'+esc(para).replace(/\S+/gu,t=>'<span data-w="'+index+++'">'+t+'</span>')+'</p>').join('');
@@ -166,6 +182,22 @@ function render(){
   show('podcasts',lang==='en'&&!book.audioOnly&&!!meta.episodes.length);show('track',!!episode);refreshTrack();refreshPlayer();
   window.scrollTo(0,0);
   if(word||playing)onWord(word);
+}
+function updateLocation(){
+  const c=chapter();
+  const tips=lang==='en'?englishTips:italianTips;
+  const tip=!book.audioOnly&&meta.id.startsWith('hpmor-')&&tips[(c.original_number||c.number)-1];
+  show('studyTip',!!tip);
+  if(tip){
+    if($('tipTerm').textContent!==tip[0])$('studyTip').open=false;
+    $('tipLabel').textContent=tr(lang==='en'?'englishTip':'italianTip');
+    $('tipTerm').lang=lang;
+    $('tipTerm').textContent=tip[0];
+    $('tipMeaning').textContent=tip[support==='fr'?1:2];
+    $('tipMeaning').lang=support;
+  }
+  $('booktitle').textContent=meta.title+'  /  '+tr('chapter')+' '+(c.original_number||c.number);
+  $('where').textContent=tr('page')+' '+(page+1)+' / '+c.sections.length;
 }
 function onWord(index){
   if(!meta||selected)return;
@@ -275,8 +307,12 @@ function fromWord(index){
 function onError(reason){
   stop();
   if(reason==='missing'&&native){
-    modal('<h2>'+tr('voices')+'</h2><p>'+tr('missing')+'</p><button class="fill" id="openVoices">'+tr('settings')+' ↗</button>');
-    $('openVoices').onclick=()=>{closeSheet();native.voiceSettings();};
+    modal('<h2>'+tr('voices')+' · '+(lang==='it'?'Italiano':'English')+'</h2><p>'+tr('missing')+'</p><button class="fill" id="openVoices">'+tr('installVoice')+' ↗</button>');
+    $('openVoices').onclick=()=>{
+      closeSheet();
+      if(native.installVoice)native.installVoice();
+      else native.voiceSettings();
+    };
   }else notice(tr(reason));
 }
 async function onEnd(){
@@ -353,11 +389,14 @@ function contents(){
   modal('<h2>'+tr('chapters')+'</h2>'+book.chapters.map((c,i)=>'<button class="entry '+(i===chapterIndex?'current':'')+'" data-ch="'+i+'">'+(c.original_number||c.number)+' · '+esc(c.title)+'</button>').join(''));
   for(const btn of document.querySelectorAll('[data-ch]'))btn.onclick=()=>navigate(Number(btn.dataset.ch),0);
 }
-function settings(){
+function supportOptions(){
   const options=lang==='en'?[['fr','Français'],['it','Italiano']]:[['fr','Français'],['en','English']];
-  modal('<h2>'+tr('settings')+'</h2><label>'+tr('support')+'<select id="support">'+options.map(([id,n])=>'<option value="'+id+'" '+(id===support?'selected':'')+'>'+n+'</option>').join('')+'</select></label>'+
+  return options.map(([id,n])=>'<option value="'+id+'" '+(id===support?'selected':'')+'>'+n+'</option>').join('');
+}
+function settings(){
+  modal('<h2>'+tr('settings')+'</h2><label>'+tr('support')+'<select id="support">'+supportOptions()+'</select></label>'+
     '<label class="line">'+tr('textSize')+'<input id="font" type="range" min="16" max="34" value="'+font+'"></label><label><input id="night" type="checkbox" '+(night?'checked':'')+'> '+tr('night')+'</label>'+
-    (native?'<p>'+tr(!host&&native.downloadEnglish?'computerTip':'teacherHint')+'</p><label>'+tr('host')+'<input type="url" id="host" placeholder="https://192.168.1.20:9443" value="'+esc(host)+'"></label><button class="outline" id="voices">'+tr('voices')+'</button> ':'')+
+    (native?'<p>'+tr(!host&&canGetSeries()?'computerTip':'teacherHint')+'</p><label>'+tr('host')+'<input type="url" id="host" placeholder="https://192.168.1.20:9443" value="'+esc(host)+'"></label><button class="outline" id="voices">'+tr('voices')+'</button> ':'')+
     '<button class="fill" id="apply">'+tr('save')+'</button><p id="validation" role="status"></p>');
   if(native)$('voices').onclick=()=>native.voiceSettings();
   $('apply').onclick=()=>{
@@ -368,7 +407,7 @@ function settings(){
     }
     support=$('support').value;save('support:'+lang,support);
     night=$('night').checked;save('night',night);font=Number($('font').value);save('font',font);
-    closeSheet();style();translate();if(meta)refreshPlayer();else {shelf();if(native&&host)sync();}
+    closeSheet();style();translate();if(meta){updateLocation();refreshPlayer();}else {shelf();if(native&&host)sync();}
   };
 }
 function validHost(value){
@@ -410,7 +449,12 @@ window.readerBack=onBack;
 async function init(){
   style();translate();
   $('home').onclick=$('back').onclick=()=>shelf();
-  $('englishBooks').onclick=()=>startPhoneBooks('series');
+  $('quickSupport').onchange=e=>{
+    support=chooseSupport(e.target.value);save('support:'+lang,support);
+    translate();drawShelf();
+  };
+  $('getSeries').onclick=()=>startPhoneBooks(lang);
+  $('getPrince').onclick=()=>startPhoneBooks('prince');
   $('importBook').onclick=()=>startPhoneBooks('import');
   $('gemma').onclick=()=>teacher();$('prefs').onclick=settings;$('update').onclick=sync;
   $('source').onclick=$('podcasts').onclick=sources;$('toc').onclick=contents;
@@ -463,12 +507,12 @@ async function init(){
   if(paired&&validHost(paired)){host=paired;save('host',host);}
   if(library.teacher&&!host)host=library.teacher;
   if(native?.downloadEnglish&&!library.books.length&&!library.teacher&&!saved('lang','')){
-    lang='en';support=chooseSupport();
+    lang=phoneLanguage==='en'&&native.downloadItalian?'it':'en';support=chooseSupport();
   }
   if(native)native.setHost(host);
-  if(!library.books.some(b=>b.language===lang)&&library.books.length&&!(native?.downloadEnglish&&lang==='en')){lang=library.books[0].language;support=chooseSupport();}
+  if(!library.books.some(b=>b.language===lang)&&library.books.length&&!canGetSeries()){lang=library.books[0].language;support=chooseSupport();}
   shelf();
   if(!native||host)sync();
-  else if(!library.books.length&&!native?.downloadEnglish)settings();
+  else if(!library.books.length&&!canGetSeries())settings();
 }
 init().catch(err=>{console.error(err);$('status').textContent=tr('error');});

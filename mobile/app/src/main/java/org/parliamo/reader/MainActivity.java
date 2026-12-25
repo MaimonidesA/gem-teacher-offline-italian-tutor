@@ -266,14 +266,16 @@ public final class MainActivity extends Activity {
         for (Voice v : installed) {
             if (v.isNetworkConnectionRequired() || (v.getFeatures() != null
                     && v.getFeatures().contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED))) continue;
-            Locale locale = v.getLocale();
-            if (("it".equals(locale.getLanguage()) && "IT".equals(locale.getCountry()))
-                    || ("en".equals(locale.getLanguage())
-                    && ("GB".equals(locale.getCountry()) || "US".equals(locale.getCountry())))) voices.add(v);
+            String language = v.getLocale().getLanguage();
+            if ("it".equals(language) || "en".equals(language)) voices.add(v);
         }
-        // Android does not expose a portable gender field. Use stable local voice
-        // order and the reader's pitch/rate cues when a device has a single voice.
-        voices.sort(Comparator.comparingInt((Voice v) -> "US".equals(v.getLocale().getCountry()) ? 1 : 0)
+        // Some offline engines only supply a language, without a region.
+        // Prefer Italian (Italy) and British English, but keep usable alternatives.
+        voices.sort(Comparator.comparingInt((Voice v) -> {
+                    String country = v.getLocale().getCountry();
+                    if ("IT".equals(country) || "GB".equals(country)) return 0;
+                    return "US".equals(country) ? 1 : 2;
+                })
                 .thenComparing(Comparator.comparingInt(Voice::getQuality).reversed()).thenComparing(Voice::getName));
     }
 
@@ -373,11 +375,13 @@ public final class MainActivity extends Activity {
         Uri doc = result == null ? null : result.getData();
         if (resultCode != RESULT_OK) library.booksEvent("cancelled", null);
         else if (doc == null || !"content".equals(doc.getScheme())) library.booksEvent("error", null);
-        else library.addEnglish(() -> getContentResolver().openInputStream(doc));
+        else library.addBooks(EpubBooks.Edition.ENGLISH, () -> getContentResolver().openInputStream(doc));
     }
 
     private final class Bridge {
-        @JavascriptInterface public void downloadEnglish() { library.addEnglish(null); }
+        @JavascriptInterface public void downloadEnglish() { library.addBooks(EpubBooks.Edition.ENGLISH, null); }
+        @JavascriptInterface public void downloadItalian() { library.addBooks(EpubBooks.Edition.ITALIAN, null); }
+        @JavascriptInterface public void downloadPrince() { library.addBooks(EpubBooks.Edition.PRINCE, null); }
         @JavascriptInterface public void importEnglish() {
             ui.post(() -> {
                 Intent pick = new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
@@ -412,13 +416,22 @@ public final class MainActivity extends Activity {
             ui.post(() -> speakNow(text, lang, role, pitch, rate, token));
         }
         @JavascriptInterface public void stopSpeech() { ui.post(MainActivity.this::stopVoice); }
-        @JavascriptInterface public void voiceSettings() {
+        @JavascriptInterface public void installVoice() {
             ui.post(() -> {
                 refreshVoices = true;
-                if (!launch(new Intent("com.android.settings.TTS_SETTINGS"))
-                        && !launch(new Intent(TextToSpeech.Engine.ACTION_INSTALL_TTS_DATA)))
-                    launch(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));
+                Intent install = new Intent(TextToSpeech.Engine.ACTION_INSTALL_TTS_DATA);
+                if (engine != null && initialized && !engineFailed) install.setPackage(engine.getDefaultEngine());
+                if (!launch(install)) showVoiceSettings();
             });
+        }
+        @JavascriptInterface public void voiceSettings() {
+            ui.post(this::showVoiceSettings);
+        }
+        private void showVoiceSettings() {
+            refreshVoices = true;
+            if (!launch(new Intent("com.android.settings.TTS_SETTINGS"))
+                    && !launch(new Intent(TextToSpeech.Engine.ACTION_INSTALL_TTS_DATA)))
+                launch(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));
         }
         @JavascriptInterface public void share(String text) {
             if (text == null || text.isEmpty() || text.length() > 24000) return;

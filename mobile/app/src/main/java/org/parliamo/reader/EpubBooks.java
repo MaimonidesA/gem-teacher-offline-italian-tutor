@@ -38,16 +38,57 @@ import javax.net.ssl.HttpsURLConnection;
 import javax.xml.parsers.ParserConfigurationException;
 import javax.xml.parsers.SAXParserFactory;
 
-/** Offline English reading. Parse only the text of the selected EPUB, never render its HTML. */
-final class EnglishBooks {
-    // Same pinned publisher edition and chapter ranges as teacher/reader_english.py.
-    static final String EDITION = "https://github.com/hpmor-book/hpmor/releases/download/v1.2.16/hpmor.epub";
-    static final String HASH = "b6348d9da75daf22cba35e72d29d011d81537e50cbbd38e2a2f888a8109a7051";
-    static final int SIZE = 1726610;
-    private static final String[] TITLES = {
-            "Harry Potter and the Methods of Rationality", "Harry Potter and the Legion of Chaos",
-            "Harry Potter and the Deathly Shadows", "Harry Potter and the Call of the Phoenix",
-            "Harry Potter and the Last Enemy", "Harry Potter and the Philosopher’s Stone"};
+/** Offline English and Italian reading. Parse only the text of the selected EPUB, never render its HTML. */
+final class EpubBooks {
+    // Keep these pinned editions and shared chapter ranges in sync with
+    // teacher/reader_english.py, teacher/hpmor.py and scripts/install_hpmor.py.
+    private static final String ITALIAN_SERIES = "Harry Potter e i metodi della razionalità";
+    enum Edition {
+        ENGLISH("en", "hpmor-en-", "https://github.com/hpmor-book/hpmor/releases/download/v1.2.16/hpmor.epub",
+                "b6348d9da75daf22cba35e72d29d011d81537e50cbbd38e2a2f888a8109a7051", 1726610,
+                "Eliezer Yudkowsky · hpmor.com · English edition 1.2.16",
+                "Harry Potter and the Methods of Rationality", "Harry Potter and the Legion of Chaos",
+                "Harry Potter and the Deathly Shadows", "Harry Potter and the Call of the Phoenix",
+                "Harry Potter and the Last Enemy", "Harry Potter and the Philosopher’s Stone"),
+        ITALIAN("it", "hpmor-", "https://www.dropbox.com/s/ua4ueqj4x6f50lx/"
+                + "Harry_Potter_e_i_metodi_della_razionalit%C3%A0-volume_unico.epub?dl=1",
+                "3fce271443ea9719ec69aa909cd9a5b588f5ba54df962ecee7de28632fe743ae", 1840448,
+                "Harry Potter © 1997 Joanne Rowling · Harry Potter and the Methods of Rationality "
+                + "© 2010–2015 Eliezer Yudkowsky · Traduzione italiana © 2013–2015 Cato Philosophus · "
+                + "https://sites.google.com/site/hpeimdr/ · CC BY-SA 3.0 "
+                + "https://creativecommons.org/licenses/by-sa/3.0/ · Testo suddiviso in pagine, senza note e illustrazioni.",
+                "I metodi della razionalità", "La Legione del Caos", "Le Ombre della Morte",
+                "Il Richiamo della Fenice", "Il Nemico finale", "La Pietra filosofale"),
+        // Only retrieve this specific attributed edition when the reader requests it.
+        PRINCE("it", "little-prince", "https://raw.githubusercontent.com/MaimonidesA/"
+                + "gem-teacher-offline-italian-tutor/2473e86707d095bbeb69494e8c8f2a298803eeb6/"
+                + "resources/story/little-prince.json",
+                "675c0217a60901a6d592e9b65ca87e60ca88ea3c422895c2068573ab741ad1b9", 92797, "",
+                "Il piccolo principe");
+
+        final String language, prefix, url, hash, credit;
+        final String[] titles;
+        final int size;
+
+        Edition(String language, String prefix, String url, String hash, int size, String credit, String... titles) {
+            this.language = language;
+            this.prefix = prefix;
+            this.url = url;
+            this.hash = hash;
+            this.size = size;
+            this.credit = credit;
+            this.titles = titles;
+        }
+
+        boolean allowsRedirect(URL to) {
+            if (!"https".equals(to.getProtocol()) || to.getUserInfo() != null || to.getPort() != -1) return false;
+            String host = to.getHost().toLowerCase(Locale.ROOT);
+            if (this == ENGLISH) return "release-assets.githubusercontent.com".equals(host);
+            return this == ITALIAN && ("www.dropbox.com".equals(host) || "dl.dropboxusercontent.com".equals(host)
+                    || host.endsWith(".dl.dropboxusercontent.com"));
+        }
+    }
+
     private static final int[] FIRST = {1, 22, 38, 65, 86, 100, 123};
     private static final int MB = 1024 * 1024;
 
@@ -57,7 +98,7 @@ final class EnglishBooks {
         final JSONObject metadata;
         final byte[] data;
 
-        Book(String id, String title, String author, String credit, int start, List<Chapter> chapters)
+        Book(Edition edition, String id, String title, String author, String credit, int start, List<Chapter> chapters)
                 throws JSONException, IOException {
             JSONArray result = new JSONArray();
             MessageDigest pages = digest();
@@ -65,13 +106,17 @@ final class EnglishBooks {
             for (Chapter chapter : chapters) {
                 JSONArray parts = new JSONArray();
                 int original = start + number++;
-                for (String page : split(chapter.text)) {
+                List<String> chapterPages = split(chapter.text);
+                for (String page : chapterPages) {
                     pages.update(page.getBytes(StandardCharsets.UTF_8));
                     pages.update((byte) 0);
                     JSONObject item = new JSONObject().put("id", "c" + number + "-s" + (parts.length() + 1))
                             .put("text", page);
-                    JSONArray roles = roles(page);
-                    if (roles.length() > 0) item.put("roles", roles);
+                    if (edition != Edition.PRINCE) {
+                        JSONArray roles = edition == Edition.ITALIAN
+                                ? ItalianDialogue.roles(chapterPages, parts.length()) : roles(page);
+                        if (roles.length() > 0) item.put("roles", roles);
+                    }
                     parts.put(item);
                 }
                 check(parts.length() > 0);
@@ -83,7 +128,7 @@ final class EnglishBooks {
                     .toString().getBytes(StandardCharsets.UTF_8);
             check(data.length <= 16 * MB);
             metadata = new JSONObject().put("id", id).put("title", title).put("author", author)
-                    .put("language", "en").put("first_chapter", start).put("chapter_count", number)
+                    .put("language", edition.language).put("first_chapter", start).put("chapter_count", number)
                     .put("sha256", hex(digest().digest(data))).put("pageHash", hex(pages.digest()))
                     .put("size", data.length).put("episodes", new JSONArray()).put("local", true)
                     .put("offlineOnly", true);
@@ -105,10 +150,10 @@ final class EnglishBooks {
         catch (NoSuchAlgorithmException invalid) { throw new IllegalStateException(invalid); }
     }
 
-    // Only the explicit download button reaches GitHub. No URLs come from books or intents.
-    private static String fetch(File dest) throws IOException {
-        URL url = new URL(EDITION);
-        for (int i = 0; i < 2; i++) {
+    // Only the explicit download buttons reach the edition hosts. No URLs come from books or intents.
+    private static String fetch(File dest, Edition edition) throws IOException {
+        URL url = new URL(edition.url);
+        for (int i = 0; i < 5; i++) {
             HttpsURLConnection http = (HttpsURLConnection) url.openConnection();
             try {
                 http.setConnectTimeout(12000);
@@ -118,15 +163,15 @@ final class EnglishBooks {
                 http.setRequestProperty("Accept-Encoding", "identity");
                 int code = http.getResponseCode();
                 if (code == 200) {
-                    check(http.getContentLengthLong() < 0 || http.getContentLengthLong() == SIZE);
-                    String hash = copy(http.getInputStream(), dest, SIZE);
-                    check(dest.length() == SIZE && HASH.equals(hash));
+                    check(http.getContentLengthLong() < 0 || http.getContentLengthLong() == edition.size);
+                    String hash = copy(http.getInputStream(), dest, edition.size);
+                    check(dest.length() == edition.size && edition.hash.equals(hash));
                     return hash;
                 }
                 String location = http.getHeaderField("Location");
-                check(i == 0 && (code == 302 || code == 307) && location != null
-                        && location.startsWith("https://release-assets.githubusercontent.com/"));
-                url = new URL(location);
+                check((code == 301 || code == 302 || code == 303 || code == 307 || code == 308) && location != null);
+                url = new URL(url, location);
+                check(edition.allowsRedirect(url));
             } finally { http.disconnect(); }
         }
         throw new IOException("Edition unavailable");
@@ -148,15 +193,50 @@ final class EnglishBooks {
         return hex(sha.digest());
     }
 
-    static List<Book> load(File storage, Source local) throws IOException, JSONException {
-        File epub = File.createTempFile("reader-", ".part", storage);
+    static List<Book> load(File storage, Edition edition, Source local) throws IOException, JSONException {
+        File file = File.createTempFile("reader-", ".part", storage);
         try {
-            String hash = local == null ? fetch(epub) : copy(local.open(), epub, 32L * MB);
-            try (ZipFile zip = new ZipFile(epub)) {
-                EnglishBooks parser = new EnglishBooks(zip);
-                return HASH.equals(hash) ? parser.series() : Arrays.asList(parser.single(hash));
+            String hash = local == null ? fetch(file, edition) : copy(local.open(), file, 32L * MB);
+            if (edition == Edition.PRINCE) {
+                check(file.length() == edition.size && edition.hash.equals(hash));
+                return Arrays.asList(prince(file));
             }
-        } finally { epub.delete(); }
+            try (ZipFile zip = new ZipFile(file)) {
+                EpubBooks parser = new EpubBooks(zip);
+                if (edition.hash.equals(hash)) return parser.series(edition);
+                check(local != null && edition == Edition.ENGLISH);
+                return Arrays.asList(parser.single(hash));
+            }
+        } finally { file.delete(); }
+    }
+
+    // The local teacher supplies these lesson headings separately from the Perini text.
+    private static Book prince(File file) throws IOException, JSONException {
+        String[] headings = {"Disegni e sguardi", "L’incontro nel deserto", "Da dove vieni?", "Il pianeta e i numeri",
+                "I baobab", "I tramonti", "Le spine e ciò che conta", "La rosa", "La partenza", "Il re",
+                "Il vanitoso", "Il bevitore", "L’uomo d’affari", "Il lampionaio", "Il geografo", "La Terra",
+                "Il serpente", "Il fiore del deserto", "L’eco", "Il giardino di rose", "La volpe", "Il controllore",
+                "Il mercante", "Cercare insieme", "L’acqua e l’attesa", "L’addio", "Guardare le stelle"};
+        JSONObject book = new JSONObject(new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8));
+        JSONObject source = book.getJSONObject("source");
+        JSONArray contents = book.getJSONArray("chapters");
+        Edition edition = Edition.PRINCE;
+        check(edition.prefix.equals(book.getString("book_id")) && edition.language.equals(book.getString("language"))
+                && contents.length() == headings.length);
+        List<Chapter> chapters = new ArrayList<>();
+        for (int i = 0; i < contents.length(); i++) {
+            JSONObject item = contents.getJSONObject(i);
+            check(item.getInt("number") == i + 1);
+            Chapter chapter = new Chapter(edition);
+            chapter.title = headings[i];
+            chapter.text = clean(item.getString("text"));
+            chapters.add(chapter);
+        }
+        List<String> credit = new ArrayList<>();
+        for (String key : new String[]{"title", "author", "translator", "rights", "license_url", "url",
+                "permission_url", "changes", "notice"}) credit.add(source.getString(key));
+        return new Book(edition, edition.prefix, edition.titles[0], source.getString("author"),
+                String.join(" · ", credit), 1, chapters);
     }
 
     private final ZipFile zip;
@@ -164,7 +244,7 @@ final class EnglishBooks {
     private int characters;
     private final SAXParserFactory factory = SAXParserFactory.newInstance();
 
-    private EnglishBooks(ZipFile zip) throws IOException {
+    private EpubBooks(ZipFile zip) throws IOException {
         this.zip = zip;
         factory.setNamespaceAware(true);
         check(zip.size() <= 3000 && zip.getEntry("META-INF/encryption.xml") == null);
@@ -192,6 +272,9 @@ final class EnglishBooks {
     private void parse(String name, DefaultHandler handler) throws IOException {
         check(!Thread.currentThread().isInterrupted());
         String xml = document(name);
+        // Repair the pinned Calibre export's duplicate attribute before SAX parsing.
+        if (handler instanceof Chapter && ((Chapter) handler).edition == Edition.ITALIAN)
+            xml = xml.replace("class=\"versalitas\" class=\"calibre3\"", "class=\"versalitas\"");
         if (xml.startsWith("\ufeff")) xml = xml.substring(1);
         // Keep ordinary XHTML declarations without ever resolving a DTD or custom entity.
         xml = xml.replaceFirst("<!DOCTYPE\\s+html[^>\\[]*>", "");
@@ -206,11 +289,11 @@ final class EnglishBooks {
 
     // The pinned EPUB has a volume heading at 102 and a separate exam page
     // inside chapter 113. Keep the same numbering used by the podcast index.
-    private List<Book> series() throws IOException, JSONException {
+    private List<Chapter> englishChapters() throws IOException {
         List<Chapter> chapters = new ArrayList<>();
         for (int i = 3; i <= 126; i++) {
             if (i == 102) continue;
-            Chapter chapter = chapter(String.format(Locale.ROOT, "hpmor_split_%03d.html", i), true);
+            Chapter chapter = chapter(String.format(Locale.ROOT, "hpmor_split_%03d.html", i), Edition.ENGLISH);
             String prefix = (chapters.size() + 1) + ". ";
             check(chapter.title.startsWith(prefix));
             chapter.title = chapter.title.substring(prefix.length());
@@ -219,12 +302,47 @@ final class EnglishBooks {
         Chapter exam = chapters.remove(113);
         chapters.get(112).title = exam.title;
         chapters.get(112).text += "\n\n" + exam.text;
+        return chapters;
+    }
+
+    private static final Pattern ROMAN = Pattern.compile("\\b(parte|conseguenze) ([ivx]+)\\b");
+
+    // The Italian omnibus has volume dividers and two chapters spread over
+    // several files. Follow chapter anchors, then remove the final credits.
+    private List<Chapter> italianChapters() throws IOException {
+        List<Chapter> chapters = new ArrayList<>();
+        for (int i = 3; i <= 146; i++) {
+            Chapter piece = chapter(String.format(Locale.ROOT, "ENG_hpmor_perEpub_split_%03d.html", i), Edition.ITALIAN);
+            if (piece.anchor != null) {
+                String number = Integer.toString(chapters.size() + 1);
+                check(piece.anchor.equals("toc-Chapter-" + number) && piece.title.startsWith(number + " "));
+                Matcher suffix = ROMAN.matcher(piece.title.substring(number.length() + 1));
+                StringBuffer title = new StringBuffer();
+                while (suffix.find()) suffix.appendReplacement(title,
+                        suffix.group(1) + " " + suffix.group(2).toUpperCase(Locale.ROOT));
+                piece.title = suffix.appendTail(title).toString();
+                chapters.add(piece);
+            } else if (!piece.text.isEmpty()) {
+                check(chapters.size() == 11 || chapters.size() == 64);
+                chapters.get(chapters.size() - 1).text += "\n\n" + piece.text;
+            }
+        }
+        check(chapters.size() == 122);
+        Chapter last = chapters.get(121);
+        int end = last.text.indexOf("\n\nQuesta è la fine di " + ITALIAN_SERIES + ".");
+        check(end > 0);
+        last.text = last.text.substring(0, end);
+        return chapters;
+    }
+
+    private List<Book> series(Edition edition) throws IOException, JSONException {
+        List<Chapter> chapters = edition == Edition.ITALIAN ? italianChapters() : englishChapters();
         List<Book> books = new ArrayList<>();
-        for (int i = 0; i < TITLES.length; i++) {
-            Book book = new Book("hpmor-en-" + (i + 1), TITLES[i], "Eliezer Yudkowsky",
-                    "Eliezer Yudkowsky · hpmor.com · English edition 1.2.16", FIRST[i],
-                    chapters.subList(FIRST[i] - 1, FIRST[i + 1] - 1));
-            book.metadata.put("series", TITLES[0]).put("volume", i + 1);
+        for (int i = 0; i < edition.titles.length; i++) {
+            Book book = new Book(edition, edition.prefix + (i + 1), edition.titles[i], "Eliezer Yudkowsky",
+                    edition.credit, FIRST[i], chapters.subList(FIRST[i] - 1, FIRST[i + 1] - 1));
+            String series = edition == Edition.ITALIAN ? ITALIAN_SERIES : edition.titles[0];
+            book.metadata.put("series", series).put("volume", i + 1);
             books.add(book);
         }
         return books;
@@ -275,12 +393,12 @@ final class EnglishBooks {
             URI link = URI.create(href);
             check(!link.isAbsolute() && link.getAuthority() == null && !link.getPath().startsWith("/"));
             String path = new File(base + link.getPath()).toPath().normalize().toString();
-            Chapter chapter = chapter(path, false);
+            Chapter chapter = chapter(path, null);
             if (chapter.text.isEmpty()) continue;
             if (chapter.title.isEmpty()) chapter.title = "Chapter " + (chapters.size() + 1);
             chapters.add(chapter);
         }
-        return new Book("local-epub-" + hash, title, author, title + " · " + author, 1, chapters);
+        return new Book(Edition.ENGLISH, "local-epub-" + hash, title, author, title + " · " + author, 1, chapters);
     }
 
     private static final Set<String> BLOCKS = new HashSet<>(Arrays.asList("p", "div", "section", "article",
@@ -288,21 +406,29 @@ final class EnglishBooks {
     private static final Set<String> OMIT = new HashSet<>(Arrays.asList("head", "script", "style", "nav", "svg"));
 
     private static final class Chapter extends DefaultHandler {
-        String title = "", text;
-        final boolean pinned;
+        private static final Pattern TRANSLATOR_NOTE = Pattern.compile("[\\p{Z}\\s]*\\[([A-Z])\\][\\p{Z}\\s]*\\[\\1\\]");
+        String title = "", text, anchor;
+        final Edition edition;
+        final int[] spanStart = new int[97];
         final StringBuilder body = new StringBuilder(), heading = new StringBuilder();
         int depth, skip, capture;
         boolean inside;
 
-        Chapter(boolean pinned) { this.pinned = pinned; }
+        Chapter(Edition edition) { this.edition = edition; }
 
         @Override public void startElement(String uri, String name, String qname, Attributes attrs)
                 throws SAXException {
             if (++depth > 96) throw new SAXException("Too much nesting");
             if (name.equals("body")) inside = true;
+            if (edition == Edition.ITALIAN && capture != 0 && name.equals("a") && anchor == null)
+                anchor = attrs.getValue("id");
             if (!inside || skip != 0) return;
-            if ((name.equals("h2") || !pinned && name.equals("h1")) && heading.length() == 0) capture = depth;
-            if (OMIT.contains(name) || pinned && (name.equals("h1") || name.equals("h2"))) skip = depth;
+            boolean h1 = name.equals("h1"), h2 = name.equals("h2");
+            if (edition == Edition.ITALIAN && name.equals("span")) spanStart[depth] = body.length();
+            if ((h1 && edition != Edition.ENGLISH || h2 && edition != Edition.ITALIAN)
+                    && heading.length() == 0) capture = depth;
+            if (OMIT.contains(name) || edition == Edition.ENGLISH && (h1 || h2)
+                    || edition == Edition.ITALIAN && h1) skip = depth;
             else if (BLOCKS.contains(name)) body.append("\n\n");
             else if ("br".equals(name)) body.append('\n');
         }
@@ -313,6 +439,10 @@ final class EnglishBooks {
         }
 
         @Override public void endElement(String uri, String name, String qname) {
+            // The translator's nested reference repeats its bracketed letter.
+            if (edition == Edition.ITALIAN && inside && skip == 0 && name.equals("span")
+                    && TRANSLATOR_NOTE.matcher(body).region(spanStart[depth], body.length()).lookingAt())
+                body.setLength(spanStart[depth]);
             if (skip == depth) skip = 0;
             else if (inside && skip == 0 && BLOCKS.contains(name)) body.append("\n\n");
             if (name.equals("td")) body.append(' ');
@@ -322,14 +452,15 @@ final class EnglishBooks {
         }
     }
 
-    private Chapter chapter(String path, boolean pinned) throws IOException {
-        Chapter chapter = new Chapter(pinned);
+    private Chapter chapter(String path, Edition edition) throws IOException {
+        Chapter chapter = new Chapter(edition);
         parse(path, chapter);
         chapter.title = clean(chapter.heading);
         chapter.text = clean(chapter.body).replace("\u00ad", "");
         characters += chapter.text.length();
         check(characters <= 5 * MB && chapter.title.length() <= 1024);
         chapter.body.setLength(0);
+        chapter.body.trimToSize();
         return chapter;
     }
 

@@ -1,13 +1,19 @@
 'use strict';
 const labels={
+ bookLanguage:['Langue du livre','Book language','Lingua del libro'],
+ englishTip:['Point d’anglais','English tip','Nota di inglese'],
+ italianTip:['Point d’italien','Italian tip','Nota di italiano'],
  englishBooks:['Roman en anglais · 6 tomes','English novel · 6 volumes','Romanzo in inglese · 6 volumi'],
- phoneReading:['Téléchargez les livres une fois, puis écoutez-les avec la voix anglaise du téléphone.','Download the books once, then listen with your phone’s English voice.','Scarica i libri una volta e ascoltali con la voce inglese del telefono.'],
- loadSeries:['Télécharger les 6 tomes · 1,7 Mo','Get all 6 volumes · 1.7 MB','Scarica i 6 volumi · 1,7 MB'],
+ italianBooks:['Roman en italien · 6 tomes','Italian novel · 6 volumes','Romanzo in italiano · 6 volumi'],
+ phoneReading:['Téléchargez le texte une fois, puis écoutez-le hors ligne avec la voix du téléphone.','Download the text once, then listen offline with your phone’s voice.','Scarica il testo una volta e ascoltalo offline con la voce del telefono.'],
+ loadSeries:['Télécharger les 6 tomes · {size} Mo','Get all 6 volumes · {size} MB','Scarica i 6 volumi · {size} MB'],
+ getPrince:['Télécharger Il piccolo principe · 93 ko','Get Il piccolo principe · 93 KB','Scarica Il piccolo principe · 93 kB'],
  localBook:['+ Importer un EPUB en anglais','+ Import an English EPUB','+ Importa un EPUB in inglese'],
- computerTip:['Pour relier Gemma, scannez le QR de l’ordinateur et touchez « Relier cet ordinateur ».','To connect Gemma, scan the computer’s QR code and tap “Connect this computer”.','Per collegare Gemma, scansiona il QR del computer e tocca «Collega il computer».'],
+ computerTip:['Pour les explications de Gemma, gardez l’ordinateur allumé sur le même Wi-Fi. Scannez son QR et touchez « Relier cet ordinateur ».','For explanations from Gemma, keep your computer on and connected to the same Wi-Fi. Scan its QR code and tap “Connect this computer”.','Per le spiegazioni di Gemma, tieni il computer acceso sulla stessa rete Wi-Fi. Scansiona il codice QR e tocca «Collega il computer».'],
  importError:['Import impossible. Vérifiez que le fichier est un EPUB sans DRM.','Import failed. Choose an EPUB without DRM.','Importazione non riuscita. Scegli un EPUB senza DRM.'],
  seriesError:['Téléchargement impossible. Vérifiez votre connexion internet et réessayez.','Download failed. Check your internet connection and try again.','Download non riuscito. Controlla la connessione internet e riprova.'],
- localReady:['Sur le téléphone · Lecture avec la voix anglaise','On this phone · English device voice','Sul telefono · Voce inglese del dispositivo'],
+ localEnglish:['Sur le téléphone · Lecture avec la voix anglaise','On this phone · English device voice','Sul telefono · Voce inglese del dispositivo'],
+ localItalian:['Sur le téléphone · Lecture avec la voix italienne','On this phone · Italian device voice','Sul telefono · Voce italiana del dispositivo'],
  install:['Installer sur Android ↗','Install on Android ↗','Installa su Android ↗'],
  keep:['Choisissez un livre à télécharger en Wi-Fi.','Choose a book to download over Wi-Fi.','Scegli un libro da scaricare tramite Wi-Fi.'],
  teacherHint:['Pour télécharger vos livres, utilisez le même Wi-Fi que votre ordinateur et son adresse HTTPS.','Use your computer’s Wi-Fi and HTTPS address to download books.','Per scaricare i libri usa la stessa rete Wi-Fi del computer e il suo indirizzo HTTPS.'],
@@ -47,7 +53,7 @@ const labels={
  copy:['Copier','Copy','Copia'],
  send:['Partager','Share','Condividi'],
  copied:['Texte copié','Text copied','Testo copiato'],
- hint:['Touchez un mot pour reprendre. Sélectionnez une phrase pour la traduire ou la partager.','Tap a word to start there. Select a phrase to translate or share it.','Tocca una parola per iniziare. Seleziona una frase per tradurla o condividerla.'],
+ hint:['Touchez un mot pour reprendre. Pour traduire, sélectionnez une phrase puis choisissez « Partager » et votre application de traduction.','Tap a word to start there. To translate a phrase, select it, tap Share and choose your translation app.','Tocca una parola per iniziare da lì. Per tradurre una frase, selezionala, tocca Condividi e scegli la tua app di traduzione.'],
  offline:['Lecture hors ligne','Offline reader','Lettura offline'],
  waiting:['Chargement…','Loading…','Caricamento…'],
  saved:['Sur cet appareil','On this device','Su questo dispositivo'],
@@ -64,7 +70,8 @@ const labels={
  narrator:['Narration','Narration','Narrazione'],
  podcast:['Podcast','Podcast','Podcast'],
  cast:['Podcast en anglais · distribution originale','English podcast · original cast','Podcast inglese · cast originale'],
- missing:['Installez la voix hors ligne de cette langue sur votre téléphone.','Install an offline voice for this language on your phone.','Installa una voce offline per questa lingua sul telefono.'],
+ missing:['Installez une voix hors ligne sur votre téléphone pour cette langue.','Install an offline voice for this language on your phone.','Installa una voce offline per questa lingua sul telefono.'],
+ installVoice:['Installer une voix','Install voice','Installa una voce'],
  voices:['Voix du téléphone','Phone voices','Voci del telefono'],
  download:['Télécharger','Download','Scarica'],
  running:['Gardez le lecteur ouvert pendant le transfert.','Keep the reader open during the transfer.','Tieni aperto il lettore durante il trasferimento.'],
@@ -85,6 +92,7 @@ const labels={
 };
 const params=new URLSearchParams(location.search);
 const native=window.ParliamoNative;
+const phoneLanguage=native?navigator.language.split('-')[0].toLowerCase():'';
 const saved=(key,fallback)=>{try{return JSON.parse(localStorage.getItem('reader:'+key))??fallback;}catch{return fallback;}};
 const save=(key,value)=>{try{localStorage.setItem('reader:'+key,JSON.stringify(value));}catch{/* Ephemeral browser */}};
 let lang=params.get('learn')==='en'?'en':params.get('learn')==='it'?'it':saved('lang','it');
@@ -95,7 +103,10 @@ if(!native&&params.has('learn')){
 }
 function chooseSupport(value){
   const valid=lang==='it'?['fr','en']:['fr','it'];
-  return valid.includes(value)?value:valid.includes(saved('support:'+lang))?saved('support:'+lang):'fr';
+  const preferred=saved('support:'+lang);
+  if(valid.includes(value))return value;
+  if(valid.includes(preferred))return preferred;
+  return valid.includes(phoneLanguage)?phoneLanguage:'fr';
 }
 const tr=key=>labels[key][{fr:0,en:1,it:2}[support]];
 const $=id=>document.getElementById(id);

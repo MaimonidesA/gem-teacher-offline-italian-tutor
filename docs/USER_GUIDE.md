@@ -1,6 +1,6 @@
 # Parliamo usage and native Linux reference
 
-[Démarrage en français](../DEMARRAGE.md) · [Android reader](READER.md) · [Windows or Linux with a phone](../INSTALL.md#use-your-phone)
+Android · [Français](../DEMARRAGE.md) · [Italiano](../AVVIO.md) · [English](../QUICKSTART.md) · [Windows or Linux with a phone](../INSTALL.md#use-your-phone)
 
 This detailed reference describes the original native Linux installation.
 For the portable Windows/Linux package, start with [INSTALL.md](../INSTALL.md).

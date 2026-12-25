@@ -14,7 +14,19 @@ artifacts/
 *.db-*
 *.log
 *.pid
+# Keep user editions and recordings private even if dropped outside data/.
+*.epub
+*.pdf
+*.mobi
+*.azw*
+*.mp3
+*.m4a
+*.m4b
+*.flac
+*.ogg
+*.opus
 *.wav
+*-private.apk
 *.onnx
 *.gguf
 *.key

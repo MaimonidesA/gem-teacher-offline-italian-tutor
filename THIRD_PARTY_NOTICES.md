@@ -114,8 +114,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 # Story Time: Il piccolo principe
 
-`resources/story/little-prince.json` contains the Italian translation by **Franco
-Perini (2016)** of Antoine de Saint-Exupéry's *Le Petit Prince*, obtained from
+`resources/story/little-prince.json` contains the Italian translation by **Franco Perini (2016)** of Antoine de Saint-Exupéry's *Le Petit Prince*, obtained from
 [Italian Wikisource](https://it.wikisource.org/wiki/Il_piccolo_principe).
 The [edition's permission record](https://it.wikisource.org/wiki/Discussione:Il_piccolo_principe)
 identifies **CC BY-SA 3.0**, with Wikimedia VRTS permission ticket
@@ -123,6 +122,9 @@ identifies **CC BY-SA 3.0**, with Wikimedia VRTS permission ticket
 Credit also belongs to the Wikisource contributors listed in each linked chapter's
 history. The JSON preserves source URLs, revision identifiers where supplied,
 and checksums. The source refresh script is an explicit online maintenance tool.
+On Android, the optional Italian download fetches the same attributed
+[edition from this repository](resources/story/little-prince.json) when
+requested and checks its SHA-256 digest. The APK contains no chapter text.
 
 Changes: chapter paragraphs were extracted as plain text; dedication, artwork,
 site navigation and fonts are omitted. The app divides the text into short
@@ -208,10 +210,16 @@ presented by Eneasz Brodski with a full cast. Optional audio downloads use
 the publisher’s original MP3 files, including [bonus readings](https://hpmorpodcast.com/archive/other-audio/).
 Local timing files match words to those recordings without altering the MP3s.
 
-The generic Android installer contains the reader software and an empty catalog.
-The optional English download retrieves the EPUB directly from the release
-above and verifies its checksum. Other books, recordings and word timings
-can be transferred from your computer on demand.
+The generic Android installer contains the reader software, an empty
+catalog and original language tips in
+[`tips.js`](web/reader/tips.js). The tips teach common English vocabulary
+and grammar. The installer contains no book chapters or recordings.
+Selecting an edition in the Android app fetches the EPUB directly from
+the Italian translator or the English release above. The app checks its
+size and SHA-256 digest before storing any pages. It credits the edition
+in the voice menu. The local Italian adaptation preserves the translation’s
+CC BY-SA 3.0 notice. Other books, recordings and word timings can be
+transferred from your computer on demand.
 Personal builds include a local teacher address, its public certificate and
 library metadata. Keep these builds private. The application’s MIT license
 does not cover third-party books or recordings.

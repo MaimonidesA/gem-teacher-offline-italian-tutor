@@ -181,7 +181,7 @@ def _recordings(book):
         yield ep
 
 
-@lru_cache(maxsize=6)
+@lru_cache(maxsize=len(PUBLIC) + len(reader_english.VOLUMES))
 def _page_hash(text):
     """Match phone imports by exact page text, independent of JSON formatting."""
     digest = sha256()
@@ -198,7 +198,7 @@ def download_catalog(personal=True):
     for entry in catalog(personal)['books']:
         try:
             text = book_bytes(entry['id'])
-            if entry['language'] == 'en':
+            if entry['id'] in PUBLIC or entry['id'] in reader_english.VOLUMES:
                 entry['pageHash'] = _page_hash(text)
             items.append(dict(entry, size=len(text), sha256=sha256(text).hexdigest(),
                               episodes=list(_recordings(entry))))

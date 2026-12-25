@@ -1,21 +1,32 @@
 # Gem Teacher · Parliamo
 
-**[🇫🇷 Démarrage rapide en français](DEMARRAGE.md)** · **[Télécharger l’application Android](https://github.com/MaimonidesA/gem-teacher-offline-italian-tutor/raw/refs/heads/main/resources/reader/Parliamo-Reader.apk)**
+**[Français · Démarrage rapide](DEMARRAGE.md)** · **[Italiano · Guida rapida](AVVIO.md)** · **[English · Quick start](QUICKSTART.md)**
 
-Pour lire et écouter en anglais, installez **Parliamo Reader** sur Android 10 ou plus récent.
-Touchez **Télécharger les 6 tomes** de *Harry Potter and the Methods of Rationality*,
-puis **Écouter**. Pour *The Hitchhiker’s Guide to the Galaxy*, importez votre EPUB
-anglais sans DRM. Vous pouvez lire hors connexion avec la voix anglaise du téléphone.
+**[Download Parliamo Reader · Android 10+](https://github.com/MaimonidesA/gem-teacher-offline-italian-tutor/raw/refs/heads/main/resources/reader/Parliamo-Reader.apk)**
 
-## Start on your phone
+## Read and listen on your phone
 
-1. [Download the Android app](https://github.com/MaimonidesA/gem-teacher-offline-italian-tutor/raw/refs/heads/main/resources/reader/Parliamo-Reader.apk)
-   and open the APK. Android may ask for permission to install from your browser.
-2. On the **English** shelf, download all six volumes (1.7 MB) or import your own
-   English EPUB. Tap **Play**. For offline listening, install an English voice under **Aa → Phone voices** if needed.
+**No computer, Gemma installation or account required.** Install the APK, choose
+your book language in the top row and your help language below it. On a
+fresh install, the app suggests a pair based on your phone's language.
 
-No computer or account is required for these books. For the optional full-cast
-recordings, the Italian shelf, or iPhone, see the [phone guide](docs/READER.md).
+| Quick start | Book and narration | Menus and explanations |
+| --- | --- | --- |
+| [Apprendre l’anglais](DEMARRAGE.md) | English | Français |
+| [Imparare l’inglese](AVVIO.md) | English | Italiano |
+| [Learn Italian](QUICKSTART.md) | Italiano | English |
+
+Tap **Télécharger les 6 tomes**, **Scarica i 6 volumi** or **Get all 6 volumes**
+to download *Harry Potter and the Methods of Rationality* directly on your
+phone. Tap **▶** to listen. Try a page online first so you can install a
+matching voice if Android asks. All 122 chapters in either edition have
+short language notes you can open offline.
+
+The Italian shelf also offers [*Il piccolo principe*](THIRD_PARTY_NOTICES.md#story-time-il-piccolo-principe).
+The English shelf accepts your own English EPUB. The
+[reader guide](docs/READER.md) covers optional recordings, storage and
+iPhone setup. For questions about any passage, connect the optional
+Gemma teacher below.
 
 ## Add a teacher on your computer
 

@@ -233,32 +233,160 @@ finally:server.server_close()
      phone.setDefaultTimeout(5000);
      await phone.addInitScript(()=>{
        const fetchAsset=window.fetch;
+       Object.defineProperty(navigator,'language',{value:localStorage.getItem('mockLocale')||'fr-FR'});
+       const books=JSON.parse(localStorage.getItem('mockBooks')||'[]');
+       const add=language=>{
+         const prefix=language==='it'?'hpmor-':'hpmor-en-';
+         for(let volume=1;volume<=6;volume++){
+           const id=prefix+volume;
+           if(!books.some(b=>b.id===id))books.push({id,language,volume,chapter_count:1,size:456,
+             title:'Book '+volume,author:'Author',episodes:[],offlineOnly:true,local:true});
+         }
+         localStorage.setItem('mockBooks',JSON.stringify(books));
+         readerEvent({type:'books',state:'ready',id:prefix+1});
+       };
        window.fetch=async (path,options)=>{
-         if(!String(path).endsWith('data/catalog.json'))return fetchAsset(path,options);
-         if(!window.installed)return Response.json({books:[],teacher:'',version:2});
-         const data=await (await fetchAsset(path,options)).json();
-         return Response.json({books:[{...data.books[1],episodes:[],offlineOnly:true,local:true}],version:2});
+         if(path==='data/catalog.json')return Response.json({books,teacher:'',version:2});
+         const book=books.find(b=>path==='data/'+b.id+'.json');
+         if(!book)return fetchAsset(path,options);
+         const text=book.language==='it'?'Buongiorno a tutti.':'Good morning everyone.';
+         return Response.json({id:book.id,chapters:[{number:1,title:'Example',sections:[{text}]}]});
        };
        window.ParliamoNative={
          pairedHost(){return '';},setHost(){},stop(){},stopSpeech(){},status(){return 'ready';},
+         teacher(value){window.sent=value;},
+         installVoice(){window.openedVoiceInstaller=true;},voiceSettings(){window.openedVoiceSettings=true;},
          importEnglish(){readerEvent({type:'books',state:'cancelled'});},
-         downloadEnglish(){window.installed=true;readerEvent({type:'books',state:'ready',id:'hpmor-en-1'});}
+         downloadEnglish(){add('en');},
+         downloadItalian(){add('it');},
+         downloadPrince(){
+           books.push({id:'little-prince',language:'it',chapter_count:27,size:456,
+             title:'Il piccolo principe',author:'Author',episodes:[],offlineOnly:true,local:true});
+           readerEvent({type:'books',state:'ready',id:'little-prince'});
+         },
+         speak(text,lang,role,pitch,rate,token){window.spoken={text,lang};readerEvent({type:'tts',token,state:'start'});}
        };
      });
      await phone.goto(base+'/reader/index.html');
-     await phone.locator('#englishBooks').waitFor();
+     const series=phone.locator('#getSeries');
+     await series.waitFor();
      assert.equal(await phone.locator('html').getAttribute('lang'),'fr');
-     assert.match(await phone.locator('#englishBooks').innerText(),/6 tomes/);
+     assert.match(await series.innerText(),/6 tomes · 1,7 Mo/);
      assert(!await phone.locator('#sheet').isVisible());
+     await screenshot(phone,'first-en');
      await width(phone);
      await phone.locator('#importBook').click();
-     await phone.locator('#englishBooks').click();
+     await phone.locator('#quickSupport').selectOption('it');
+     assert.equal(await phone.locator('html').getAttribute('lang'),'it');
+     assert.match(await series.innerText(),/Scarica i 6 volumi/);
+     await series.click();
      await phone.locator('#reading').waitFor();
      assert.equal(await phone.locator('#text').getAttribute('lang'),'en');
      assert(!await phone.locator('#podcasts').isVisible());
+     assert.match(await phone.locator('#play').innerText(),/Ascolta/);
+     assert.equal(await phone.evaluate(()=>englishTips.length),122);
+     assert(await phone.evaluate(()=>englishTips.every(t=>t.length===3&&t.every(s=>s.trim()))));
+     await phone.locator('#studyTip summary').click();
+     const italian=await phone.locator('#tipMeaning').innerText();
+     assert.equal(await phone.locator('#tipMeaning').getAttribute('lang'),'it');
+     assert.equal(italian,await phone.evaluate(()=>englishTips[0][2]));
+     await width(phone);
+     for(const support of ['fr','it']){
+       await phone.locator('#prefs').click();
+       await phone.locator('#support').selectOption(support);
+       await phone.locator('#apply').click();
+       assert.equal(await phone.locator('#tipMeaning').getAttribute('lang'),support);
+       assert.equal(await phone.locator('#text').getAttribute('lang'),'en');
+       assert.equal((await phone.locator('#tipMeaning').innerText())===italian,support==='it');
+       const href=await phone.evaluate(()=>{
+         const prior=host;host='https://192.168.10.25:19443';
+         try{teacher('Good morning');return window.sent;}finally{host=prior;}
+       });
+       const link=new URL(href),selected=new URLSearchParams(link.hash.slice(1));
+       assert.equal(link.searchParams.get('learn'),'en');
+       assert.equal(link.searchParams.get('support'),support);
+       assert.equal(selected.get('passage'),'Good morning');
+       assert.equal(selected.get('context'),'Good morning everyone.');
+     }
+     await phone.locator('#studyTip summary').click();
+     await phone.locator('#play').click();
+     assert.deepEqual(await phone.evaluate(()=>spoken),{lang:'en',text:'Good morning everyone.'});
      await width(phone);
      await phone.locator('#back').click();
+     assert(!await series.isVisible());
+     assert.equal(await phone.locator('#books .volume').count(),6);
      assert(await phone.locator('[data-files="hpmor-en-1"]').isVisible());
+     await phone.locator('[data-lang="it"]').click();
+     await phone.reload();
+     await series.waitFor();
+     assert.equal(await phone.locator('html').getAttribute('lang'),'fr');
+     assert.match(await series.innerText(),/6 tomes · 1,8 Mo/);
+     assert(!await phone.locator('#importBook').isVisible());
+     assert.equal(await phone.locator('#seriesTitle').getAttribute('lang'),'it');
+     await width(phone);
+     await screenshot(phone,'first-it');
+     await series.click();
+     await phone.locator('#reading').waitFor();
+     assert.equal(await phone.evaluate(()=>italianTips.length),122);
+     assert(await phone.evaluate(()=>italianTips.every(t=>t.length===3&&t.every(s=>s.trim()))));
+     assert.equal(await phone.locator('#tipTerm').getAttribute('lang'),'it');
+     assert.equal(await phone.locator('#tipMeaning').getAttribute('lang'),'fr');
+     assert.match(await phone.locator('#play').innerText(),/Écouter/);
+     await phone.locator('#play').click();
+     assert.deepEqual(await phone.evaluate(()=>spoken),{lang:'it',text:'Buongiorno a tutti.'});
+     await phone.locator('#play').click();
+     await phone.evaluate(()=>onError('missing'));
+     assert.match(await phone.locator('#openVoices').innerText(),/Installer une voix/);
+     await phone.locator('#openVoices').click();
+     assert(await phone.evaluate(()=>openedVoiceInstaller));
+     await phone.locator('#prefs').click();
+     await phone.locator('#voices').click();
+     assert(await phone.evaluate(()=>openedVoiceSettings));
+     await phone.locator('#support').selectOption('en');
+     await phone.locator('#apply').click();
+     assert.match(await phone.locator('#booktitle').innerText(),/CHAPTER/i);
+     await phone.locator('#back').click();
+     assert.equal(await phone.locator('#books .volume').count(),6);
+     assert(!await series.isVisible());
+     await phone.locator('[data-files="hpmor-1"]').click();
+     assert.match(await phone.locator('#manager').innerText(),/Italian device voice/);
+     await phone.locator('#sheet .close').click();
+     await phone.locator('[data-lang="en"]').click();
+     assert.equal(await phone.locator('html').getAttribute('lang'),'it');
+     assert(await phone.locator('#importBook').isVisible());
+     assert.equal(await phone.locator('#books .volume').count(),6);
+     // A fresh device in each target audience gets a matching shelf and native help.
+     for(const [locale,bookLang,help,button] of [
+       ['it-IT','en','it','Scarica i 6 volumi'],
+       ['fr-FR','en','fr','Télécharger les 6 tomes'],
+       ['en-GB','it','en','Get all 6 volumes']
+     ]){
+       await phone.evaluate(locale=>{localStorage.clear();localStorage.setItem('mockLocale',locale);},locale);
+       await phone.reload();
+       await series.waitFor();
+       assert.equal(await phone.locator('html').getAttribute('lang'),help);
+       assert.equal(await phone.locator('#quickSupport').inputValue(),help);
+       assert.equal(await phone.locator('#seriesTitle').getAttribute('lang'),bookLang);
+       assert((await series.innerText()).includes(button));
+       assert.equal(await phone.locator('#getPrince').isVisible(),bookLang==='it');
+       await width(phone);await screenshot(phone,'start-'+locale);
+       await series.click();
+       await phone.locator('#studyTip summary').click();
+       assert.equal(await phone.locator('#tipMeaning').getAttribute('lang'),help);
+       assert.equal(await phone.locator('#text').getAttribute('lang'),bookLang);
+       assert.equal(await phone.locator('#tipTerm').getAttribute('lang'),bookLang);
+       await phone.locator('#play').click();
+       assert.equal(await phone.evaluate(()=>spoken.lang),bookLang);
+       await width(phone);await screenshot(phone,'study-'+locale);
+     }
+     await phone.locator('#back').click();
+     await phone.locator('#getPrince').click();
+     await phone.locator('#reading').waitFor();
+     assert.match(await phone.locator('#booktitle').innerText(),/IL PICCOLO PRINCIPE/i);
+     assert(!await phone.locator('#studyTip').isVisible());
+     await phone.locator('#back').click();
+     assert(!await phone.locator('#getPrince').isVisible());
+     assert.equal(await phone.locator('#books .volume').count(),7);
    }
    assert.deepEqual(errors,[]);
    console.log('Passed offline reload, bookmark, selection, layout, voice and podcast controls.');

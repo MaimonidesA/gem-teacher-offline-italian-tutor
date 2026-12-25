@@ -1,8 +1,8 @@
 # Install Parliamo
 
-**[Guide rapide en français](DEMARRAGE.md)** · **[Android reader only](docs/READER.md#install-on-android)**
+**Android** · [Français](DEMARRAGE.md) · [Italiano](AVVIO.md) · [English](QUICKSTART.md)
 
-To read in English on Android, start with the reader alone. The following
+To read and listen in Italian or English on Android, start with the reader alone. The following
 steps add the teacher, shared library and browser access on a computer.
 
 Use a 64-bit Intel or AMD computer with at least **16 GB RAM**, **25 GB free

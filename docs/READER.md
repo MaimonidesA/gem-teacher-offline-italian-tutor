@@ -1,6 +1,6 @@
 # Read offline on your phone
 
-[Démarrage rapide en français](../DEMARRAGE.md)
+[Français](../DEMARRAGE.md) · [Italiano](../AVVIO.md) · [English](../QUICKSTART.md)
 
 ## Install on Android
 
@@ -8,15 +8,29 @@
    Open the APK in Downloads and tap **Install** or **Update**. If prompted,
    check the source before granting [installation permission](https://developer.android.com/distribute/marketing-tools/alternative-distribution#unknown-sources)
    to this browser. Turn it off again after installation. Keep Play Protect on.
-2. Open **English**. Tap **Télécharger les 6 tomes** to download the English
-   [HPMOR EPUB](https://github.com/hpmor-book/hpmor/releases/tag/v1.2.16)
-   over the internet. The app verifies the file and opens chapter 1.
-   The new reader starts in French. Use **Aa** to switch support to Italian.
-3. Tap **Écouter** to listen. For offline playback install an English voice
-   under **Aa → Voix du téléphone**. Select a phrase and tap **Partager** to
-   send it to a translation app of your choice.
+2. To learn English, choose **English**. Choose **Français** or
+   **Italiano** in the support menu below the tabs. This changes menus and
+   explanations while keeping the book text and narrator in English.
+   To learn Italian, choose **Italiano** in the top row and **English** or
+   **Français** for help.
+   Tap **Télécharger les 6 tomes**, **Scarica i 6 volumi** or
+   **Get all 6 volumes**. The reader downloads the selected edition from the
+   [Italian translator](https://sites.google.com/site/hpeimdr/) or the
+   [English EPUB release](https://github.com/hpmor-book/hpmor/releases/tag/v1.2.16).
+   It checks the file and opens chapter 1. Repeat on the other tab for both editions.
+3. Tap **Écouter**, **Ascolta** or **Play**. If prompted, install an offline
+   voice for the book language, then tap Play again. **Aa** also opens the
+   language and voice settings. Hold a phrase and tap **Share** to send it
+   to a translation app of your choice. Open **Point d’anglais** or **Nota di
+   inglese** below an English HPMOR chapter title for a short language tip
+   that works offline. The Italian edition has **Italian tip** or **Point d’italien**.
+   Answers from Gemma about other selections require the
+   running computer and browser HTTPS setup described below.
 
-For *The Hitchhiker’s Guide to the Galaxy* in English or another book, tap
+**Other books.** On the Italian shelf, use **Get Il piccolo principe** for
+the [credited Perini translation](../THIRD_PARTY_NOTICES.md#story-time-il-piccolo-principe).
+If that cover already appears on a paired phone, tap the cover to download
+the text. For *The Hitchhiker’s Guide to the Galaxy* in English or another book, tap
 **+ Importer un EPUB en anglais** and select your own unencrypted English EPUB
 (up to 32 MiB). Text is stored privately on this phone. The importer skips
 images and does not open PDFs. The English *Guide* is not bundled.

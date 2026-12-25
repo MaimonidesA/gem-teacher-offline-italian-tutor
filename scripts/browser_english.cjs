@@ -21,7 +21,11 @@ engine.stream_turn=sample
 speech.transcribe=lambda audio,language: "Come si pronuncia?"
 engine.model_info=lambda *args,**kwargs: {"capabilities":[]}
 engine.translate_phrase=lambda text,source,base,model: {"translation":{"fr":"Bonjour","it":"Ciao"}[base],"english":"Hello"}
-engine.story_query=lambda payload: {"message":{"content":json.dumps({"answer":"Ciao","example":"Hello there!"})}}
+def reading_help(payload):
+    prompt=payload['messages'][0]['content']
+    reply='Bonjour' if 'answer in French only' in prompt else 'Ciao'
+    return {"message":{"content":json.dumps({"answer":reply,"example":"Hello there!"})}}
+engine.story_query=reading_help
 server = AppServer(('127.0.0.1', 0))
 signal.signal(signal.SIGTERM, lambda *args: threading.Thread(target=server.shutdown, daemon=True).start())
 print('PORT=' + str(server.server_port), flush=True)
@@ -127,7 +131,17 @@ finally: server.server_close()
       assert.equal(await page.locator('#chat-input').inputValue(),'I draw birds.');
       await page.setViewportSize({width:375,height:812});
       const selection=new URLSearchParams({passage:'Hello <em>world</em>',context:'Some context'});
-      await page.goto(base+'/?learn=en&support=it#'+selection);
+      for(const [language,label,answer] of [['fr','Expliquer','Bonjour'],['it','Spiega','Ciao']]){
+        await page.goto(base+'/?learn=en&support='+language+'#'+selection);
+        const explain=page.locator('[data-help-passage=explain]');
+        await explain.waitFor();
+        assert.equal(await explain.innerText(),label);
+        assert.equal(await page.locator('.reader-help blockquote').getAttribute('lang'),'en');
+        await explain.click();
+        await page.waitForSelector('#reader-response [lang='+language+']');
+        assert((await page.locator('#reader-response [lang='+language+']').innerText()).includes(answer));
+        assert((await page.locator('#reader-response [lang=en]').innerText()).includes('Hello there!'));
+      }
       await page.waitForSelector('#reader-question');
       assert.equal(page.url(),base+'/');
       assert.equal(await page.locator('blockquote').textContent(),'Hello <em>world</em>');

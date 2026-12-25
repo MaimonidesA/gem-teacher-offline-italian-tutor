@@ -183,7 +183,7 @@ final class ReaderTransfers {
         if (!closed) event("books", id, state, 0);
     }
 
-    synchronized void addEnglish(EnglishBooks.Source source) {
+    synchronized void addBooks(EpubBooks.Edition edition, EpubBooks.Source source) {
         if (closed || addingBooks) return;
         addingBooks = true;
         booksEvent("started", null);
@@ -191,8 +191,8 @@ final class ReaderTransfers {
             String first = null;
             Map<String, File> staged = new HashMap<>();
             try {
-                List<EnglishBooks.Book> additions = EnglishBooks.load(root, source);
-                for (EnglishBooks.Book book : additions) {
+                List<EpubBooks.Book> additions = EpubBooks.load(root, edition, source);
+                for (EpubBooks.Book book : additions) {
                     File file = File.createTempFile("reader-", ".part", root);
                     staged.put(book.metadata.getString("id"), file);
                     Files.write(file.toPath(), book.data);
@@ -211,12 +211,12 @@ final class ReaderTransfers {
         });
     }
 
-    private synchronized void publish(List<EnglishBooks.Book> additions, Map<String, File> staged)
+    private synchronized void publish(List<EpubBooks.Book> additions, Map<String, File> staged)
             throws IOException, JSONException {
         if (closed) return;
         JSONObject data = new JSONObject(new String(catalog.bytes, StandardCharsets.UTF_8));
         JSONArray books = data.getJSONArray("books");
-        for (EnglishBooks.Book book : additions) {
+        for (EpubBooks.Book book : additions) {
             String id = book.metadata.getString("id");
             Item present = catalog.items.get(id);
             if (present == null) books.put(book.metadata);

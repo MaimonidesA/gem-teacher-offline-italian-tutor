@@ -1,7 +1,7 @@
 'use strict';
 // A separate scope keeps profiles, teacher conversations and the microphone out of this cache.
-const name='parliamo-reader-shell-3';
-const files=['index.html','reader.css','reader.js','library.js','locale.js','player.js','icon.svg','manifest.webmanifest'];
+const name='parliamo-reader-shell-6';
+const files=['index.html','reader.css','reader.js','library.js','tips.js','locale.js','player.js','icon.svg','manifest.webmanifest'];
 self.addEventListener('install', e=>e.waitUntil((async()=>{
   const cache=await caches.open(name);
   await cache.addAll(files);

@@ -121,7 +121,7 @@ final class ReaderCatalog {
     // every page agrees. Retain the teacher download route after deletion.
     static void useLocalText(JSONObject teacher, JSONObject local) throws JSONException {
         if (!local.getString("pageHash").equals(teacher.optString("pageHash")))
-            throw new JSONException("Mismatched English editions");
+            throw new JSONException("Mismatched reader editions");
         if (!teacher.optBoolean("local")) {
             teacher.put("teacherHash", teacher.getString("sha256"));
             teacher.put("teacherSize", teacher.getLong("size"));
