@@ -33,10 +33,12 @@ WRAPPERS = {"--phone": "start_phone.cmd", "--update": "update_windows.cmd", "--s
 # The addresses of a computer: (kind, address, usable).
 CARDS = """function Get-NetAdapter([switch]$Physical) {
     if (-not $Physical) { throw 'Virtual networks must stay out.' }
-    foreach ($Card in ConvertFrom-Json $env:CARDS) { [pscustomobject]@{InterfaceIndex = $Card.id; InterfaceType = $Card.type; Status = 'Up'} }
+    $Cards = ConvertFrom-Json $env:CARDS       # Windows PowerShell gives the whole list at once
+    foreach ($Card in $Cards) { [pscustomobject]@{InterfaceIndex = $Card.id; InterfaceType = $Card.type; Status = 'Up'} }
 }
 function Get-NetIPAddress($AddressFamily, $AddressState) {
-    foreach ($Card in ConvertFrom-Json $env:CARDS) { [pscustomobject]@{InterfaceIndex = $Card.id; IPAddress = $Card.ip; SkipAsSource = $Card.second} }
+    $Cards = ConvertFrom-Json $env:CARDS       # Windows PowerShell gives the whole list at once
+    foreach ($Card in $Cards) { [pscustomobject]@{InterfaceIndex = $Card.id; IPAddress = $Card.ip; SkipAsSource = $Card.second} }
     [pscustomobject]@{InterfaceIndex = 99; IPAddress = '172.17.0.1'; SkipAsSource = $false}
 }
 function Get-OwnAddress {"""
