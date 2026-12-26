@@ -1,166 +1,154 @@
-"""Optional LAN sharing and local TLS. No public services or certificate calls."""
+"""Phones on the home network: who may come in, the certificate of this computer and the link with the app."""
+from functools import lru_cache
+from hashlib import sha256
+from pathlib import Path
+import base64
 import ipaddress
 import json
 import logging
 import os
 import re
-from functools import lru_cache
-from pathlib import Path
 import ssl
 import subprocess
 import tempfile
-
+import time
 from . import config
 
-PRIVATE = tuple(ipaddress.ip_network(n) for n in ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16"))
-
-
-@lru_cache(maxsize=1)
-def local_name():
-    """The name actually advertised by Avahi, including conflict suffixes.
-
-    Optional: IP addresses still work when the machine has no mDNS service.
-    Ask once at launch, never on the audio or request path.
-    """
-    try:
-        result = subprocess.check_output(
-            ["busctl", "--system", "call", "org.freedesktop.Avahi", "/",
-             "org.freedesktop.Avahi.Server", "GetHostNameFqdn"],
-            stderr=subprocess.DEVNULL, timeout=2).decode().strip()
-        name = json.loads(result.split(" ", 1)[1]).lower()
-        if re.fullmatch(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.local", name):
-            return name
-    except (OSError, ValueError, IndexError, AttributeError, subprocess.SubprocessError):
-        pass
-    return ""
+FOLDER = config.DATA / "tls"
+CERTIFICATE = FOLDER / "phone-ca.crt"
+HOME = [ipaddress.ip_network(network) for network in ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16")]
+VIRTUAL = ("docker", "veth", "br-", "virbr", "tun", "tap", "wg", "tailscale", "zt")
+CA = """basicConstraints=critical,CA:TRUE,pathlen:0
+keyUsage=critical,keyCertSign,cRLSign"""
+SERVER = """basicConstraints=critical,CA:FALSE
+keyUsage=critical,digitalSignature,keyEncipherment
+extendedKeyUsage=serverAuth
+subjectAltName="""
 
 
 def enabled():
+    """Whether phones are welcome: a choice kept from one start to the next."""
     if "PARLIAMO_LAN" in os.environ:
         return os.environ["PARLIAMO_LAN"] == "1"
     try:
-        return json.loads((config.DATA / "network.json").read_text()).get("lan") is True
-    except (OSError, ValueError):
+        return json.loads((config.DATA / "network.json").read_text())["lan"] is True
+    except (OSError, ValueError, KeyError):
         return False
 
 
 def save_enabled(value):
-    config.prepare()
-    path = config.DATA / "network.json"
-    temporary = path.with_suffix(".tmp")
-    temporary.write_text(json.dumps({"lan": bool(value)}))
-    temporary.replace(path)
+    config.DATA.mkdir(parents=True, exist_ok=True)
+    (config.DATA / "network.json").write_text(json.dumps({"lan": bool(value)}))
+
+
+# ----- addresses --------------------------------------------------------------------------------------
+
+@lru_cache(maxsize=1)
+def local_name():
+    """The name of this computer on the network ("studio.local"), or nothing where that service is missing."""
+    try:
+        answer = subprocess.check_output(["busctl", "--system", "call", "org.freedesktop.Avahi", "/", "org.freedesktop.Avahi.Server", "GetHostNameFqdn"],
+                                         stderr=subprocess.DEVNULL, timeout=2, text=True)
+        name = json.loads(answer.split(" ", 1)[1]).lower()
+        return name if re.fullmatch(r"[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.local", name) else ""
+    except (OSError, ValueError, IndexError, AttributeError, subprocess.SubprocessError):
+        return ""
+
+
+def at_home(ip):
+    return any(ip in network for network in HOME)
 
 
 def interfaces():
-    """Private IPv4 Ethernet/Wi-Fi subnets, excluding VPNs and virtual bridges."""
-    try:
-        rows = json.loads(subprocess.check_output(["ip", "-j", "-4", "addr", "show", "up"], timeout=3))
-    except (OSError, ValueError, subprocess.SubprocessError):
-        return []
-    result = []
-    for row in rows:
-        if (set(row.get("flags", [])) & {"LOOPBACK", "POINTOPOINT"}
-                or row.get("ifname", "").startswith(("docker", "veth", "br-", "virbr", "tun", "tap", "wg", "tailscale", "zt"))):
-            continue
-        for address in row.get("addr_info", []):
-            if address.get("family") != "inet":
-                continue
-            ip = ipaddress.ip_address(address["local"])
-            if any(ip in subnet for subnet in PRIVATE):
-                result.append(ipaddress.ip_interface(f"{ip}/{address['prefixlen']}"))
-    return result
+    """Our own Wi-Fi and Ethernet addresses, without private tunnels and virtual networks."""
+    rows = json.loads(subprocess.check_output(["ip", "-j", "-4", "address", "show", "up"], timeout=3))
+    found = [ipaddress.ip_interface(f"{address['local']}/{address['prefixlen']}") for row in rows
+             if not {"LOOPBACK", "POINTOPOINT"} & set(row["flags"]) and not row["ifname"].startswith(VIRTUAL) for address in row["addr_info"]]
+    return tuple(sorted(address for address in found if at_home(address.ip)))
 
 
-def client_allowed(address, local_interfaces, *, container=False):
-    try:
-        ip = ipaddress.ip_address(address)
-        # Docker forwards the loopback-published port from its private bridge.
-        # This is opt-in; Host and Origin checks remain mandatory in the server.
-        return (ip.is_loopback or any(ip in interface.network for interface in local_interfaces)
-                or container and any(ip in subnet for subnet in PRIVATE))
-    except ValueError:
-        return False
+def host_interface():
+    """In a container the address of the computer is not visible: the start script tells us."""
+    ip = ipaddress.ip_address(config.PHONE_HOST)
+    if not at_home(ip):
+        raise ValueError("PARLIAMO_PHONE_HOST must be the address of this computer on the home network.")
+    return (ipaddress.ip_interface(ip),)
 
 
-def container_phone_interfaces():
-    """The host Wi-Fi address is supplied explicitly, never guessed in Docker."""
-    try:
-        ip = ipaddress.IPv4Address(config.PHONE_HOST)
-        if not any(ip in subnet for subnet in PRIVATE):
-            raise ValueError
-    except ValueError as exc:
-        raise ValueError("Set PARLIAMO_PHONE_HOST to this computer's private Wi-Fi IPv4 address.") from exc
-    return [ipaddress.ip_interface(f"{ip}/32")]
-
-
-def watch_interfaces(initial, on_change, stopped, interval=5):
-    """Recover after startup without Wi-Fi, reconnects and DHCP address changes."""
-    previous = tuple(sorted(initial, key=str))
-    while not stopped.wait(interval):
+def follow(current, moved):
+    """Notice a Wi-Fi that comes up later, or that gives this computer another address."""
+    while True:
+        time.sleep(5)
         try:
-            current = tuple(sorted(interfaces(), key=str))
-            if current != previous:
-                on_change(current)
-                previous = current
+            found = interfaces()
+            if found != current:
+                moved(found)
+                current = found
         except (OSError, ValueError, subprocess.SubprocessError):
-            # Keep retrying if certificate renewal or interface discovery fails.
-            logging.exception("Could not refresh phone access; retrying shortly")
+            logging.exception("The network has changed and could not be followed. Trying again.")
 
 
-def prepare_tls(local_interfaces, context=None):
-    """Keep one private CA; renew the server certificate when the LAN IP changes."""
-    folder = config.DATA / "tls"
-    folder.mkdir(mode=0o700, exist_ok=True)
-    folder.chmod(0o700)
-    ca, ca_key = folder / "phone-ca.crt", folder / "ca.key"
-    cert, key = folder / "server.crt", folder / "server.key"
-    hosts = sorted({"127.0.0.1", *(str(i.ip) for i in local_interfaces)})
-    name = local_name()
-    identities = hosts + ([name] if name else [])
+def client_allowed(address, networks):
+    """This computer and its home network. In a container everything arrives through the private bridge of Docker."""
+    ip = ipaddress.ip_address(address)
+    return ip.is_loopback or any(ip in interface.network for interface in networks) or config.CONTAINER and at_home(ip)
 
-    def openssl(*args):
-        return subprocess.check_output(["openssl", *map(str, args)], stderr=subprocess.PIPE, timeout=30)
 
-    with tempfile.TemporaryDirectory(dir=folder) as temporary:
-        tmp = Path(temporary)
-        if not ca.exists() and not ca_key.exists():
-            openssl("req", "-x509", "-newkey", "rsa:3072", "-nodes", "-sha256", "-days", "3650",
-                    "-subj", "/CN=Gem Teacher Local CA", "-addext", "basicConstraints=critical,CA:TRUE,pathlen:0",
-                    "-addext", "keyUsage=critical,keyCertSign,cRLSign", "-keyout", tmp / "ca.key", "-out", tmp / "ca.crt")
-            (tmp / "ca.key").chmod(0o600)
-            (tmp / "ca.key").replace(ca_key)
-            (tmp / "ca.crt").replace(ca)
-        if not ca.is_file() or not ca_key.is_file():
-            raise ValueError("Local TLS certificate files are incomplete; restore data/tls from your backup.")
-        ca_key.chmod(0o600)
-        recorded = folder / "addresses.json"
-        renew = not (cert.exists() and key.exists() and recorded.exists())
-        if not renew:
-            renew = json.loads(recorded.read_text()) != identities
-            if not renew:
-                renew = subprocess.run(["openssl", "x509", "-checkend", "86400", "-noout", "-in", str(cert)],
-                                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=10).returncode != 0
-        if renew:
-            openssl("req", "-new", "-newkey", "rsa:2048", "-nodes", "-sha256", "-subj", "/CN=Gem Teacher",
-                    "-keyout", tmp / "server.key", "-out", tmp / "server.csr")
-            extensions = tmp / "extensions.cnf"
-            extensions.write_text("basicConstraints=critical,CA:FALSE\nkeyUsage=critical,digitalSignature,keyEncipherment\n"
-                                  "extendedKeyUsage=serverAuth\nsubjectAltName=DNS:localhost,"
-                                  + (f"DNS:{name}," if name else "")
-                                  + ",".join("IP:" + h for h in hosts) + "\n")
-            openssl("x509", "-req", "-in", tmp / "server.csr", "-CA", ca, "-CAkey", ca_key,
-                    "-set_serial", "0x" + os.urandom(16).hex(), "-days", "365", "-sha256",
-                    "-extfile", extensions, "-out", tmp / "server.crt")
-            (tmp / "server.key").chmod(0o600)
-            (tmp / "server.key").replace(key)
-            (tmp / "server.crt").replace(cert)
-            recorded.write_text(json.dumps(identities))
-        key.chmod(0o600)
-    if context is None:
+# ----- the certificate --------------------------------------------------------------------------------
+
+def openssl(*args):
+    return subprocess.check_output(["openssl", *map(str, args)], stderr=subprocess.PIPE, timeout=30)
+
+
+def current(names):
+    """Whether the certificate is for these names and still good for a day."""
+    try:
+        if json.loads((FOLDER / "addresses.json").read_text()) == names:
+            openssl("x509", "-checkend", 86400, "-noout", "-in", FOLDER / "server.crt")
+            return (FOLDER / "server.key").is_file()
+    except (OSError, ValueError, subprocess.SubprocessError):
+        pass
+    return False
+
+
+def prepare_tls(networks, context=None):
+    """The secure side of the server. The authority is made once, as phones trust it; the certificate follows our addresses."""
+    FOLDER.mkdir(mode=0o700, exist_ok=True)
+    authority, names = FOLDER / "ca.key", sorted({"127.0.0.1", *(str(interface.ip) for interface in networks)}) + [*filter(None, [local_name()])]
+    if CERTIFICATE.exists() != authority.exists():
+        raise ValueError(f"Half of the certificate is missing in {FOLDER}. Restore that folder from a backup.")
+    with tempfile.TemporaryDirectory(dir=FOLDER) as temporary:
+        draft = Path(temporary)
+        if not CERTIFICATE.exists():
+            openssl("req", "-x509", "-newkey", "rsa:3072", "-nodes", "-sha256", "-days", 3650, "-subj", "/CN=Gem Teacher Local CA",
+                    *(word for line in CA.splitlines() for word in ("-addext", line)), "-keyout", draft / "ca.key", "-out", draft / "ca.crt")
+            (draft / "ca.key").replace(authority)
+            (draft / "ca.crt").replace(CERTIFICATE)
+        if not current(names):
+            openssl("req", "-new", "-newkey", "rsa:2048", "-nodes", "-sha256", "-subj", "/CN=Gem Teacher", "-keyout", draft / "server.key", "-out", draft / "request")
+            (draft / "extensions").write_text(SERVER + ",".join(["DNS:localhost", *(("IP:" if name[-1].isdigit() else "DNS:") + name for name in names)]))
+            openssl("x509", "-req", "-in", draft / "request", "-CA", CERTIFICATE, "-CAkey", authority, "-set_serial", "0x" + os.urandom(16).hex(),
+                    "-days", 365, "-sha256", "-extfile", draft / "extensions", "-out", draft / "server.crt")
+            (draft / "server.key").replace(FOLDER / "server.key")
+            (draft / "server.crt").replace(FOLDER / "server.crt")
+            (FOLDER / "addresses.json").write_text(json.dumps(names))
+    if not context:
         context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
         context.minimum_version = ssl.TLSVersion.TLSv1_2
-    # Reload the listener's existing context: new connections use the renewed
-    # certificate, while established phone connections can finish normally.
-    context.load_cert_chain(cert, key)
+    context.load_cert_chain(FOLDER / "server.crt", FOLDER / "server.key")       # new connections get it, open ones go on
     return context
+
+
+# ----- the app ----------------------------------------------------------------------------------------
+
+def installer():
+    """The app for phones: the one built for this computer if there is one, otherwise the public one."""
+    personal = config.DATA / "reader/Parliamo-Reader-private.apk"
+    return personal if personal.is_file() else config.ROOT / "resources/reader/Parliamo-Reader.apk"
+
+
+def pairing():
+    """The public certificate for the app, and a short code of it to compare on both screens."""
+    der = ssl.PEM_cert_to_DER_cert(CERTIFICATE.read_text("ascii"))
+    code = sha256(der).hexdigest()[:12].upper()
+    return {"ca": base64.urlsafe_b64encode(der).decode().rstrip("="), "code": "-".join(code[i:i + 4] for i in (0, 4, 8))}

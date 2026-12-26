@@ -1,16 +1,11 @@
-# Only source and public teaching resources enter the build context.
+# Only the program itself goes into the image.
 **
-!Dockerfile
-!requirements-portable.txt
+!requirements.txt
 !LICENSE
 !THIRD_PARTY_NOTICES.md
-!teacher/
-!teacher/**
-!web/
+!teacher/*.py
 !web/**
-!resources/
-!resources/**
-!scripts/
-!scripts/**
-**/__pycache__/
-**/*.pyc
+!resources/*.json
+!resources/reader/Parliamo-Reader.apk
+!scripts/container_entrypoint.py
+!scripts/install_voices.py

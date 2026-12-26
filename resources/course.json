@@ -1,0 +1,242 @@
+[
+  {
+    "id": "hello", "icon": "wave", "unit": 1, "level": "A0",
+    "title": {"fr": "Premiers mots", "en": "First words", "it": "Le prime parole"},
+    "about": {"fr": "Te présenter, saluer et faire connaissance.", "en": "Say hello, introduce yourself and get to know someone.", "it": "Presentarti, salutare e fare conoscenza."},
+    "scene": "You and the learner have just met at a friend's party.",
+    "goals": [
+      {"fr": "Saluer et dire ton nom", "en": "Say hello and give your name", "it": "Salutare e dire il tuo nome", "cue": "Say hello, tell them your name and ask theirs."},
+      {"fr": "Dire d’où tu viens", "en": "Say where you are from", "it": "Dire da dove vieni", "cue": "Ask where they are from."},
+      {"fr": "Demander comment ça va", "en": "Ask how the other person is", "it": "Chiedere all’altra persona come sta", "cue": "Say something nice about where they come from, then tell them they can ask you how you are."}
+    ],
+    "phrases": [
+      {"it": "Ciao, mi chiamo…", "fr": "Salut, je m’appelle…", "en": "Hi, my name is…"},
+      {"it": "Piacere di conoscerti!", "fr": "Enchanté de te rencontrer !", "en": "Nice to meet you!"},
+      {"it": "Come stai?", "fr": "Comment vas-tu ?", "en": "How are you?"}
+    ],
+    "grammar": {
+      "it": [
+        {"fr": "Le verbe indique souvent la personne : on peut dire « sono » sans « io ».", "en": "The verb often tells you the person: you can say “sono” without “io”.", "example": "Sono francese. / Io sono francese."},
+        {"fr": "« Tu » est familier ; « Lei » est poli et prend la troisième personne du singulier.", "en": "“Tu” is informal; the polite “Lei” takes the third person singular.", "example": "Come ti chiami? / Come si chiama?"}
+      ],
+      "en": [
+        {"fr": "En anglais, le sujet reste devant le verbe, même dans une présentation.", "it": "In inglese il soggetto va espresso anche quando ti presenti.", "example": "I’m Sam. I’m from London."},
+        {"fr": "Avec « be », inverse le sujet et le verbe pour poser une question.", "it": "Con «be» inverti il soggetto e il verbo per fare una domanda.", "example": "You’re from Bath. Are you from Bath?"}
+      ],
+      "fr": [
+        {"en": "In French the subject is always spoken: je, tu, il, elle…", "it": "In francese il soggetto si dice sempre: je, tu, il, elle…", "example": "Je suis Léa. Tu es italien ?"},
+        {"en": "Use “vous” with people you don’t know and “tu” with friends.", "it": "Usa «vous» con chi non conosci e «tu» con gli amici.", "example": "Comment vous appelez-vous ? / Comment tu t’appelles ?"}
+      ]
+    }
+  },
+  {
+    "id": "cafe", "icon": "coffee", "unit": 1, "level": "A1",
+    "title": {"fr": "Un café, s’il vous plaît", "en": "A coffee, please", "it": "Un caffè, per favore"},
+    "about": {"fr": "Commander une boisson et payer, comme sur place.", "en": "Order a drink and pay, like a local.", "it": "Ordinare da bere e pagare, come sul posto."},
+    "scene": "You are the barista in a busy little café and the learner is your customer. Play your part.",
+    "goals": [
+      {"fr": "Commander une boisson poliment", "en": "Politely order a drink", "it": "Ordinare da bere con cortesia", "cue": "Greet your customer and ask what they would like."},
+      {"fr": "Demander le prix", "en": "Ask the price", "it": "Chiedere il prezzo", "cue": "Serve what they ordered. Tell them the price only when they ask."},
+      {"fr": "Dire comment tu paies et remercier", "en": "Say how you will pay and say thank you", "it": "Dire come paghi e ringraziare", "cue": "Say the price and ask whether they pay by card or in cash."}
+    ],
+    "phrases": [
+      {"it": "Vorrei un caffè, per favore.", "fr": "Je voudrais un café, s’il vous plaît.", "en": "I’d like a coffee, please."},
+      {"it": "Quanto costa?", "fr": "Combien ça coûte ?", "en": "How much is it?"},
+      {"it": "Posso pagare con la carta?", "fr": "Je peux payer par carte ?", "en": "Can I pay by card?"}
+    ],
+    "grammar": {
+      "it": [
+        {"fr": "Les noms en « -è » accentué ne changent pas au pluriel : seul l’article ou le nombre change.", "en": "Nouns ending in a stressed “-è” stay the same in the plural: only the article or the number changes.", "example": "Un caffè, due caffè. / Il caffè, i caffè."},
+        {"fr": "« Vorrei » est le conditionnel de « volere » : parfait pour demander poliment.", "en": "“Vorrei” is the conditional of “volere”: perfect for polite requests.", "example": "Vorrei un tè. / Vorremmo due caffè."}
+      ],
+      "en": [
+        {"fr": "« I’d like » est une façon polie de commander.", "it": "Usa «I’d like» per ordinare con cortesia.", "example": "I’d like a tea, please."},
+        {"fr": "Après « could », le verbe s’emploie sans « to ».", "it": "Dopo «could» il verbo si usa senza «to».", "example": "Could I pay by card?"}
+      ],
+      "fr": [
+        {"en": "“Je voudrais” is the polite way to ask for something.", "it": "«Je voudrais» è il modo cortese di chiedere qualcosa.", "example": "Je voudrais un café, s’il vous plaît."},
+        {"en": "After a quantity, use “de” without an article.", "it": "Dopo una quantità si usa «de» senza articolo.", "example": "Une tasse de thé, un verre d’eau."}
+      ]
+    }
+  },
+  {
+    "id": "city", "icon": "map", "unit": 1, "level": "A1",
+    "title": {"fr": "Une balade en ville", "en": "A walk around town", "it": "In giro per la città"},
+    "about": {"fr": "Demander ton chemin et te repérer.", "en": "Ask for directions and find your way.", "it": "Chiedere indicazioni e orientarti."},
+    "scene": "The learner is a visitor in your town and you are a friendly passer-by.",
+    "goals": [
+      {"fr": "Demander où se trouve un lieu", "en": "Ask where a place is", "it": "Chiedere dove si trova un luogo", "cue": "Ask whether they need help finding a place."},
+      {"fr": "Répéter une direction avec tes mots", "en": "Repeat a direction in your own words", "it": "Ripetere un’indicazione con parole tue", "cue": "Give one simple direction with a landmark and ask them to say it back to you."},
+      {"fr": "Indiquer un chemin en deux étapes", "en": "Give directions in two steps", "it": "Dare indicazioni in due passaggi", "cue": "Swap roles: now you are the one who is lost. Ask them how to get to the post office."}
+    ],
+    "phrases": [
+      {"it": "Dov’è la stazione?", "fr": "Où est la gare ?", "en": "Where is the station?"},
+      {"it": "Gira a destra.", "fr": "Tourne à droite.", "en": "Turn right."},
+      {"it": "È lontano?", "fr": "C’est loin ?", "en": "Is it far?"}
+    ],
+    "grammar": {
+      "it": [
+        {"fr": "Beaucoup de noms en « -e » prennent « -i » au pluriel, même au féminin.", "en": "Many nouns ending in “-e” take “-i” in the plural, feminine ones too.", "example": "La stazione, le stazioni."},
+        {"fr": "Une préposition se combine avec l’article : « a + la » devient « alla », « a + il » devient « al ».", "en": "A preposition combines with the article: “a + la” becomes “alla”, “a + il” becomes “al”.", "example": "Vado alla stazione e poi al mercato."}
+      ],
+      "en": [
+        {"fr": "« Where » demande le lieu ; place ensuite le verbe « be ».", "it": "«Where» chiede il luogo; subito dopo usa il verbo «be».", "example": "Where is the station?"},
+        {"fr": "Dans une question indirecte, le sujet revient avant le verbe.", "it": "In una domanda indiretta il soggetto torna prima del verbo.", "example": "Could you tell me where the station is?"}
+      ],
+      "fr": [
+        {"en": "“À + le” becomes “au” and “à + les” becomes “aux”.", "it": "«À + le» diventa «au» e «à + les» diventa «aux».", "example": "Je vais au marché, puis à la gare."},
+        {"en": "“Y” replaces a place you have already mentioned.", "it": "«Y» sostituisce un luogo già nominato, come «ci».", "example": "Tu vas à la gare ? J’y vais aussi."}
+      ]
+    }
+  },
+  {
+    "id": "food", "icon": "food", "unit": 2, "level": "A1",
+    "title": {"fr": "À table !", "en": "Time to eat!", "it": "A tavola!"},
+    "about": {"fr": "Parler de tes goûts et choisir un bon plat.", "en": "Talk about your tastes and choose a good dish.", "it": "Parlare dei tuoi gusti e scegliere un buon piatto."},
+    "scene": "You are the waiter in a small restaurant and the learner is your guest. Play your part.",
+    "goals": [
+      {"fr": "Commander un plat", "en": "Order a dish", "it": "Ordinare un piatto", "cue": "Welcome them to the table and ask what they would like to eat."},
+      {"fr": "Dire ce que tu aimes ou ne peux pas manger", "en": "Say what you like or cannot eat", "it": "Dire che cosa ti piace o non puoi mangiare", "cue": "Ask whether there is anything they especially like or cannot eat."},
+      {"fr": "Demander un conseil ou l’addition", "en": "Ask for a recommendation or the bill", "it": "Chiedere un consiglio o il conto", "cue": "Ask whether they need anything else, so that they can ask for advice or for the bill."}
+    ],
+    "phrases": [
+      {"it": "Mi piace la pasta.", "fr": "J’aime les pâtes.", "en": "I like pasta."},
+      {"it": "Che cosa mi consiglia?", "fr": "Que me conseillez-vous ?", "en": "What do you recommend?"},
+      {"it": "Il conto, per favore.", "fr": "L’addition, s’il vous plaît.", "en": "The bill, please."}
+    ],
+    "grammar": {
+      "it": [
+        {"fr": "On dit « mi piace » pour une chose au singulier et « mi piacciono » au pluriel.", "en": "Use “mi piace” for one thing and “mi piacciono” for several.", "example": "Mi piace la pizza. / Mi piacciono gli gnocchi."},
+        {"fr": "L’adjectif s’accorde avec le nom en genre et en nombre.", "en": "An adjective agrees with its noun in gender and number.", "example": "Un piatto caldo, due piatti caldi. / Una zuppa calda."}
+      ],
+      "en": [
+        {"fr": "« Some » convient pour une quantité non précisée.", "it": "Usa «some» per una quantità non precisata.", "example": "Can I have some water?"},
+        {"fr": "Pour proposer un choix, utilise « would you prefer » et « or ».", "it": "Per offrire una scelta usa «would you prefer» e «or».", "example": "Would you prefer soup or salad?"}
+      ],
+      "fr": [
+        {"en": "For an unspecified amount use “du”, “de la” or “des”; after a negative, just “de”.", "it": "Per una quantità non precisata usa «du», «de la» o «des»; dopo una negazione solo «de».", "example": "Je mange du pain. Je ne mange pas de viande."},
+        {"en": "“En” replaces something introduced by “de” or a quantity.", "it": "«En» sostituisce una quantità o un nome introdotto da «de», come «ne».", "example": "Du fromage ? J’en veux bien."}
+      ]
+    }
+  },
+  {
+    "id": "daily", "icon": "sun", "unit": 2, "level": "A1",
+    "title": {"fr": "La vie de tous les jours", "en": "Everyday life", "it": "La vita di tutti i giorni"},
+    "about": {"fr": "Raconter ta journée et tes habitudes.", "en": "Talk about your day and your habits.", "it": "Raccontare la tua giornata e le tue abitudini."},
+    "scene": "You and the learner are friends comparing your days over a cup of tea.",
+    "goals": [
+      {"fr": "Dire ce que tu fais le matin et à quelle heure", "en": "Say what you do in the morning and at what time", "it": "Dire che cosa fai al mattino e a che ora", "cue": "Say at what time you get up and ask what they do in the morning."},
+      {"fr": "Décrire une autre habitude", "en": "Describe another habit", "it": "Descrivere un’altra abitudine", "cue": "Ask what they usually do in the afternoon or in the evening."},
+      {"fr": "Comparer ta semaine et ton week-end", "en": "Compare your weekdays and your weekend", "it": "Confrontare i giorni feriali e il fine settimana", "cue": "Ask how their weekend differs from their week."}
+    ],
+    "phrases": [
+      {"it": "Di solito mi alzo alle sette.", "fr": "D’habitude, je me lève à sept heures.", "en": "I usually get up at seven."},
+      {"it": "Che cosa fai la sera?", "fr": "Que fais-tu le soir ?", "en": "What do you do in the evening?"},
+      {"it": "Nel fine settimana dormo di più.", "fr": "Le week-end, je dors plus.", "en": "At the weekend I sleep more."}
+    ],
+    "grammar": {
+      "it": [
+        {"fr": "Pour l’heure, on dit « all’una », mais « alle » devant les autres heures.", "en": "For clock times use “all’una”, but “alle” with the other hours.", "example": "Pranzo all’una. / Mi alzo alle sette."},
+        {"fr": "Avec les verbes réfléchis, le petit pronom change aussi selon la personne.", "en": "With reflexive verbs the small pronoun changes with the person too.", "example": "Mi alzo presto. / Ti alzi presto? / Ci alziamo presto."}
+      ],
+      "en": [
+        {"fr": "À la troisième personne du singulier, ajoute un « s » au présent.", "it": "Alla terza persona singolare aggiungi una «s» al presente.", "example": "I work at home. He works in town."},
+        {"fr": "« Usually » se place avant un verbe ordinaire, mais après « be ».", "it": "«Usually» precede il verbo principale ma segue «be».", "example": "I usually walk. I’m usually early."}
+      ],
+      "fr": [
+        {"en": "Reflexive verbs keep a small pronoun before the verb.", "it": "I verbi riflessivi tengono il pronome prima del verbo.", "example": "Je me lève à sept heures."},
+        {"en": "“Depuis” with the present tense describes something still going on.", "it": "«Depuis» con il presente indica un’azione che dura ancora.", "example": "J’habite ici depuis deux ans."}
+      ]
+    }
+  },
+  {
+    "id": "travel", "icon": "train", "unit": 2, "level": "A2",
+    "title": {"fr": "Prochaine escale", "en": "Next stop", "it": "Prossima fermata"},
+    "about": {"fr": "Prendre le train et réserver une chambre.", "en": "Take the train and book a room.", "it": "Prendere il treno e prenotare una camera."},
+    "scene": "You work at the ticket office of a railway station and the learner is a traveller. Play your part.",
+    "goals": [
+      {"fr": "Demander un billet pour une destination", "en": "Ask for a ticket to a destination", "it": "Chiedere un biglietto per una destinazione", "cue": "Greet the traveller and ask where they would like to go."},
+      {"fr": "Demander l’heure de départ", "en": "Ask the departure time", "it": "Chiedere l’ora di partenza", "cue": "Give them the ticket. Tell them when the train leaves only when they ask."},
+      {"fr": "Réserver une chambre pour plusieurs nuits", "en": "Book a room for several nights", "it": "Prenotare una camera per più notti", "cue": "They have arrived: now you are the receptionist of a small hotel. Welcome them and ask how you can help."}
+    ],
+    "phrases": [
+      {"it": "Un biglietto per Roma, per favore.", "fr": "Un billet pour Rome, s’il vous plaît.", "en": "A ticket to Rome, please."},
+      {"it": "A che ora parte il treno?", "fr": "À quelle heure part le train ?", "en": "What time does the train leave?"},
+      {"it": "Vorrei una camera per due notti.", "fr": "Je voudrais une chambre pour deux nuits.", "en": "I’d like a room for two nights."}
+    ],
+    "grammar": {
+      "it": [
+        {"fr": "Souvent, le pluriel masculin passe de « -o » à « -i » et le féminin de « -a » à « -e ».", "en": "Masculine plurals often change “-o” to “-i” and feminine ones “-a” to “-e”.", "example": "Un biglietto, due biglietti. / Una camera, due camere."},
+        {"fr": "Le présent peut décrire un voyage futur si un mot comme « domani » précise le moment.", "en": "The present tense can describe a future trip when a word such as “domani” gives the time.", "example": "Domani parto per Roma."}
+      ],
+      "en": [
+        {"fr": "« To » introduit la destination et « at » l’heure.", "it": "Usa «to» per la destinazione e «at» per l’ora.", "example": "The train to York leaves at six."},
+        {"fr": "Pour un horaire prévu, le présent simple suffit même si le départ est futur.", "it": "Per un orario programmato basta il presente semplice, anche per una partenza futura.", "example": "What time does the train leave tomorrow?"}
+      ],
+      "fr": [
+        {"en": "Turn a sentence into a question with “est-ce que” in front.", "it": "Per fare una domanda metti «est-ce que» davanti alla frase.", "example": "Est-ce que le train part à six heures ?"},
+        {"en": "“Aller” plus an infinitive talks about the near future.", "it": "«Aller» seguito dall’infinito esprime il futuro vicino.", "example": "Je vais réserver une chambre."}
+      ]
+    }
+  },
+  {
+    "id": "stories", "icon": "book", "unit": 3, "level": "A2",
+    "title": {"fr": "Raconte-moi", "en": "Tell me a story", "it": "Raccontami"},
+    "about": {"fr": "Partager un souvenir et apprivoiser le passé.", "en": "Share a memory and practise the past.", "it": "Condividere un ricordo e usare il passato."},
+    "scene": "You and the learner are old friends catching up. You love a good story and you are curious about theirs.",
+    "goals": [
+      {"fr": "Raconter quelque chose que tu as fait", "en": "Tell something you did", "it": "Raccontare qualcosa che hai fatto", "cue": "Ask what they did last weekend."},
+      {"fr": "Dire qui était là ou ce qui s’est passé ensuite", "en": "Say who was there or what happened next", "it": "Dire chi c’era o che cosa è successo dopo", "cue": "Ask who was with them or what happened next."},
+      {"fr": "Dire ce que tu as ressenti", "en": "Say how you felt", "it": "Dire che cosa hai provato", "cue": "Ask how they felt."}
+    ],
+    "phrases": [
+      {"it": "Ieri sono andato al mercato.", "fr": "Hier, je suis allé au marché.", "en": "Yesterday I went to the market."},
+      {"it": "C’erano i miei amici.", "fr": "Mes amis étaient là.", "en": "My friends were there."},
+      {"it": "È stato bellissimo.", "fr": "C’était magnifique.", "en": "It was wonderful."}
+    ],
+    "grammar": {
+      "it": [
+        {"fr": "Le « passato prossimo » utilise « avere » ou « essere » et un participe passé.", "en": "The “passato prossimo” uses “avere” or “essere” plus a past participle.", "example": "Ho mangiato. / Sono arrivato. / Sono arrivata."},
+        {"fr": "L’« imperfetto » décrit le décor ou une habitude ; le « passato prossimo » raconte un événement terminé.", "en": "The “imperfetto” describes the background or a habit; the “passato prossimo” tells a finished event.", "example": "Pioveva quando sono arrivato."}
+      ],
+      "en": [
+        {"fr": "Au passé, certains verbes sont irréguliers : « go » devient « went ».", "it": "Al passato alcuni verbi sono irregolari: «go» diventa «went».", "example": "Yesterday I went to the market."},
+        {"fr": "Le « past continuous » décrit la scène et le prétérit raconte ce qui arrive.", "it": "Il «past continuous» descrive la scena e il «past simple» racconta l’evento.", "example": "I was waiting when the bus arrived."}
+      ],
+      "fr": [
+        {"en": "The “passé composé” uses “avoir” or “être” plus a past participle.", "it": "Il «passé composé» si forma con «avoir» o «être» e il participio passato.", "example": "J’ai mangé au restaurant. Je suis allé au cinéma."},
+        {"en": "The “imparfait” sets the scene; the “passé composé” tells what happened.", "it": "L’«imparfait» descrive la scena; il «passé composé» racconta l’evento.", "example": "Il pleuvait quand je suis arrivé."}
+      ]
+    }
+  },
+  {
+    "id": "free", "icon": "chat", "unit": 3, "level": "B1",
+    "title": {"fr": "À toi la parole", "en": "Over to you", "it": "A te la parola"},
+    "about": {"fr": "Discuter de ce qui t’intéresse et donner ton avis.", "en": "Talk about what interests you and give your opinion.", "it": "Parlare di ciò che ti interessa e dire la tua."},
+    "scene": "A friendly conversation about whatever the learner cares about.",
+    "goals": [
+      {"fr": "Présenter un sujet qui t’intéresse", "en": "Introduce a subject that interests you", "it": "Presentare un argomento che ti interessa", "cue": "Ask what they enjoy talking about these days."},
+      {"fr": "Donner ton avis avec une raison", "en": "Give your opinion and a reason", "it": "Dare la tua opinione e un motivo", "cue": "Ask what they think about it and why."},
+      {"fr": "Poser une question sur ce sujet", "en": "Ask a question about it", "it": "Fare una domanda sull’argomento", "cue": "Give your own view in one sentence and invite them to ask you something about it."}
+    ],
+    "phrases": [
+      {"it": "Secondo me…", "fr": "À mon avis…", "en": "In my opinion…"},
+      {"it": "Mi interessa molto perché…", "fr": "Ça m’intéresse beaucoup parce que…", "en": "It really interests me because…"},
+      {"it": "Che ne pensi?", "fr": "Qu’en penses-tu ?", "en": "What do you think?"}
+    ],
+    "grammar": {
+      "it": [
+        {"fr": "« Perché » sert à demander pourquoi, mais aussi à donner une raison.", "en": "“Perché” asks why, and it also introduces a reason.", "example": "Perché leggi? / Leggo perché mi piace."},
+        {"fr": "Le conditionnel peut exprimer une envie ou une possibilité, pas seulement une demande polie.", "en": "The conditional can express a wish or a possibility, not only a polite request.", "example": "Mi piacerebbe leggere quel libro. / Potremmo parlarne."}
+      ],
+      "en": [
+        {"fr": "« Because » introduit une raison.", "it": "«Because» introduce un motivo.", "example": "I like this book because it makes me laugh."},
+        {"fr": "« Although » introduit une concession et permet de nuancer ton avis.", "it": "«Although» introduce una concessione e permette di sfumare un’opinione.", "example": "Although the story is long, it’s easy to follow."}
+      ],
+      "fr": [
+        {"en": "“Parce que” gives a reason.", "it": "«Parce que» introduce un motivo.", "example": "J’aime ce livre parce qu’il est drôle."},
+        {"en": "After “penser” in the negative, the next verb usually takes the subjunctive.", "it": "Dopo «penser» alla forma negativa il verbo va di solito al congiuntivo.", "example": "Je ne pense pas qu’il soit trop tard."}
+      ]
+    }
+  }
+]

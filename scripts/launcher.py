@@ -1,82 +1,101 @@
 #!/usr/bin/env python3
-"""Start/stop only this project's own localhost service."""
-import argparse
-import json
-import os
+"""Start and stop the teacher on this computer."""
 from pathlib import Path
+import argparse
+import os
 import signal
 import subprocess
 import sys
 import time
 import urllib.request
 import webbrowser
-
-ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(ROOT))
+import install_voices
 from teacher import config, network
 
-def identity(pid):
+PIDFILE = config.DATA / "server.pid"
+URL = f"http://127.0.0.1:{config.PORT}"
+
+
+def running():
+    """The process number of our own server, if it is alive."""
     try:
+        pid = int(PIDFILE.read_text())
         command = Path(f"/proc/{pid}/cmdline").read_bytes().split(b"\0")
-        return Path(f"/proc/{pid}/cwd").resolve() == ROOT and b"teacher" in command and b"-m" in command
+        return pid if Path(f"/proc/{pid}/cwd").resolve() == config.ROOT and b"teacher" in command else None
     except (OSError, ValueError):
+        return None
+
+
+def outdated():
+    """Whether the program has changed since the server started, as after an update."""
+    return any(file.stat().st_mtime > PIDFILE.stat().st_mtime for file in (config.ROOT / "teacher").glob("*.py"))
+
+
+def answers():
+    try:
+        with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(URL + "/api/network", timeout=1) as response:
+            return response.status == 200
+    except OSError:
         return False
 
+
+def wait(condition, seconds):
+    end = time.monotonic() + seconds
+    while not condition():
+        if time.monotonic() > end:
+            return False
+        time.sleep(.1)
+    return True
+
+
+def start():
+    if running() and outdated():
+        stop()
+    if running():
+        return
+    if not install_voices.ready():
+        install_voices.install()
+    config.DATA.mkdir(parents=True, exist_ok=True)
+    with (config.DATA / "server.log").open("a") as log:
+        process = subprocess.Popen([sys.executable, "-m", "teacher"], cwd=config.ROOT, stdin=subprocess.DEVNULL, stdout=log, stderr=log,
+                                   start_new_session=True, env={**os.environ, "PYTHONNOUSERSITE": "1"})
+    PIDFILE.write_text(str(process.pid))
+    if not wait(lambda: answers() or process.poll() is not None, 20) or process.poll() is not None:
+        process.kill()
+        PIDFILE.unlink()
+        raise SystemExit(f"The teacher did not start. The reason is at the end of {config.DATA / 'server.log'}")
+
+
+def stop():
+    if pid := running():
+        os.kill(pid, signal.SIGTERM)
+        if not wait(lambda: not running(), 10):
+            raise SystemExit("The teacher is still finishing an answer. Try again in a moment.")
+    PIDFILE.unlink(missing_ok=True)
+
+
 def main():
-    parser = argparse.ArgumentParser()
-    parser.add_argument("command", choices=["start", "stop", "status"], nargs="?", default="start")
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("command", choices=("start", "stop", "status"), nargs="?", default="start")
     parser.add_argument("--no-browser", action="store_true")
-    sharing = parser.add_mutually_exclusive_group()
-    sharing.add_argument("--lan", action="store_true", help="Remember Wi-Fi sharing with local HTTPS for phones")
-    sharing.add_argument("--localhost", action="store_true", help="Remember computer-only access")
+    access = parser.add_mutually_exclusive_group()
+    access.add_argument("--lan", action="store_true", help="let phones on the home network connect, from now on")
+    access.add_argument("--localhost", action="store_true", help="keep the teacher on this computer, from now on")
     args = parser.parse_args()
-    config.prepare()
-    pidfile = config.DATA / "server.pid"
-    pid = int(pidfile.read_text()) if pidfile.exists() else None
-    running = pid and identity(pid)
-    if args.lan or args.localhost:
-        if running:
-            raise SystemExit("Stop the teacher service before changing Wi-Fi sharing, then start it with --lan or --localhost.")
-        network.save_enabled(args.lan)
-    url = f"http://127.0.0.1:{config.PORT}"
     if args.command == "status":
-        print(f"Running: {url} (PID {pid})" if running else "Parliamo is stopped.")
-        return
-    if args.command == "stop":
-        if running:
-            os.kill(pid, signal.SIGTERM)
-            for _ in range(50):
-                if not identity(pid): break
-                time.sleep(.1)
-            if identity(pid):
-                raise SystemExit("The server is still finishing a request. Try stop again shortly.")
-        pidfile.unlink(missing_ok=True)
-        print("Parliamo stopped. Shared Ollama models retain their normal 15-minute idle timeout.")
-        return
-    if not running:
-        with (config.DATA / "server.log").open("a") as log:
-            process = subprocess.Popen([sys.executable, "-m", "teacher", "--port", str(config.PORT)], cwd=ROOT,
-                stdin=subprocess.DEVNULL, stdout=log, stderr=log, start_new_session=True,
-                env=dict(os.environ, PYTHONNOUSERSITE="1"))
-        pidfile.write_text(str(process.pid))
-        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
-        for _ in range(80):
-            if process.poll() is not None:
-                pidfile.unlink(missing_ok=True)
-                raise SystemExit(f"Server failed to start. Check {config.DATA / 'server.log'}")
-            try:
-                with opener.open(url + "/api/state", timeout=1) as response:
-                    if "topics" in json.load(response):
-                        break
-            except OSError:
-                time.sleep(.1)
-        else:
-            process.terminate()
-            pidfile.unlink(missing_ok=True)
-            raise SystemExit("Server did not become ready; see data/server.log.")
-    print(url)
-    if not args.no_browser:
-        webbrowser.open(url)
+        print(f"The teacher is running: {URL}" if running() else "The teacher is stopped.")
+    elif args.command == "stop":
+        stop()
+        print("The teacher is stopped. Ollama frees its memory by itself after 15 minutes.")
+    else:
+        if args.lan or args.localhost:
+            stop()
+            network.save_enabled(args.lan)
+        start()
+        print(URL)
+        if not args.no_browser:
+            webbrowser.open(URL)
+
 
 if __name__ == "__main__":
     main()

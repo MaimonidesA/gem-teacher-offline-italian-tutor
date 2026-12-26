@@ -1,6 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Status bar icon: Android only uses its shape. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="96dp" android:height="96dp" android:viewportWidth="96" android:viewportHeight="96">
-    <path android:fillColor="#183C36" android:pathData="M0,0h96v96h-96z"/>
-    <path android:fillColor="#FFF5DC" android:pathData="M17,33q16,-2 28,8v33Q33,65 17,67zM79,33q-16,-2 -28,8v33q12,-9 28,-7z"/>
-    <path android:fillColor="#EBB776" android:pathData="M48,13l3,9 9,3 -9,3 -3,9 -3,-9 -9,-3 9,-3z"/>
+    android:width="24dp" android:height="24dp" android:viewportWidth="96" android:viewportHeight="96">
+    <group android:pivotX="48" android:pivotY="48" android:scaleX="1.2" android:scaleY="1.2">
+        <path android:fillColor="#fff" android:pathData="M45.5 52.5C37 45 27 43.5 15 46v31c10-3 20.5-2 30.5 4.5ZM50.5 52.5C59 45 69 43.5 81 46v31c-10-3-20.5-2-30.5 4.5Z"/>
+        <path android:strokeColor="#fff" android:strokeWidth="6" android:strokeLineCap="round" android:pathData="M24 30v6M36 22v15M48 14v25M60 22v15M72 30v6"/>
+    </group>
 </vector>

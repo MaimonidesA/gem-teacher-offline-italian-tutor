@@ -9,79 +9,45 @@ permissions:
   contents: read
 
 jobs:
-  python-and-browser-syntax:
+  teacher:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
-        with:
-          python-version: '3.12'
-      - name: Install audio import tools
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends ffmpeg
-      - name: Python regressions with isolated data
-        run: python -m unittest discover -s tests -q
-      - name: JavaScript and shell syntax
-        run: |
-          for file in web/*.js web/reader/*.js scripts/browser_*.cjs; do node --check "$file"; done
-          for file in start_portable.sh start_phone.sh stop_portable.sh; do bash -n "$file"; done
+        with: {python-version: '3.12'}
+      - run: python -W ignore -m unittest discover -s tests
+      - run: for file in *.sh; do bash -n "$file"; done
 
-  windows-launcher:
+  pages:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with: {python-version: '3.12'}
+      - run: |
+          npm --prefix "$RUNNER_TEMP/browser" install --no-save playwright@1.66.1
+          "$RUNNER_TEMP/browser/node_modules/.bin/playwright" install --with-deps chromium
+      - run: PLAYWRIGHT_MODULE="$RUNNER_TEMP/browser/node_modules/playwright" node tests/pages.cjs
+
+  windows:
     runs-on: windows-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - name: Windows PowerShell 5.1 launcher lifecycle
-        shell: powershell
-        run: powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/test_portable_windows.ps1
-
-  browser-regressions:
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
-        with:
-          python-version: '3.12'
-      - name: Install isolated browser test tools
-        run: |
-          npm --prefix "$RUNNER_TEMP/parliamo-browser" install --no-save playwright@1.61.0 jsqr@1.4.0
-          node "$RUNNER_TEMP/parliamo-browser/node_modules/playwright/cli.js" install --with-deps chromium
-      - name: Settings, phone books and guided lessons
-        run: |
-          export PLAYWRIGHT_MODULE="$RUNNER_TEMP/parliamo-browser/node_modules/playwright"
-          node scripts/browser_settings_health.cjs
-          node scripts/browser_english.cjs
-          node scripts/browser_reader.cjs
-          node scripts/browser_story_phone.cjs
-          node scripts/browser_story_live.cjs
-          node scripts/browser_story_guided.cjs
-          node scripts/browser_story_language.cjs
-          node scripts/browser_story_selection.cjs
-          node scripts/browser_story_selection_seek.cjs
-          node scripts/browser_story_floating.cjs
-          node scripts/browser_story_navigation.cjs
-          node scripts/browser_story_speech.cjs
-          node scripts/browser_phone_qr.cjs
+        with: {python-version: '3.12'}
+      - run: python -m unittest discover -s tests -p test_start.py
 
   container:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-      - name: Validate CPU and NVIDIA configuration
-        run: |
+      - uses: actions/checkout@v7
+      - run: |
           docker compose config --quiet
           docker compose -f compose.yaml -f compose.gpu.yaml config --quiet
           PARLIAMO_PHONE_HOST=192.168.1.23 docker compose -f compose.yaml -f compose.phone.yaml config --quiet
-      - name: Build the portable Linux image
-        run: docker build --tag parliamo-ci .
-      - name: Check packaged speech tools and public curriculum
-        run: |
-          docker run --rm --entrypoint python parliamo-ci -c 'import json, piper, onnxruntime; from pathlib import Path; from teacher import config; assert len(json.loads(Path("resources/story/hitchhikers-guide-paper.json").read_text())["chapters"]) == 35; assert config.DATA.is_dir(); assert config.RUNTIME.is_dir(); print("Speech libraries and curriculum ready")'
-          docker run --rm --entrypoint /opt/whisper/bin/whisper-cli -e LD_LIBRARY_PATH=/opt/whisper/lib parliamo-ci --help
-      - name: Remove this job's image
-        if: always()
-        run: docker image rm parliamo-ci || true
+      - run: docker build --tag parliamo .
+      - run: docker run --rm --entrypoint python parliamo -c "import piper, teacher.server"

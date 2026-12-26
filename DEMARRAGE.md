@@ -1,38 +1,90 @@
-# Apprendre l’anglais avec Parliamo Reader
+# Parliamo : le guide
 
 **Français** · [Italiano](AVVIO.md) · [English](QUICKSTART.md)
 
-**[Télécharger uniquement l’application Android](https://github.com/MaimonidesA/gem-teacher-offline-italian-tutor/raw/refs/heads/main/resources/reader/Parliamo-Reader.apk)** · Android 10 ou plus récent
+- [L’app sur ton téléphone](#lapp-sur-ton-téléphone) : des livres lus à voix haute, sans ordinateur ni compte
+- [Le professeur sur ton ordinateur](#le-professeur-sur-ton-ordinateur) : parler italien ou anglais avec Gemma, sans Internet
+- [Les deux ensemble](#les-deux-ensemble)
+- [Si quelque chose coince](#si-quelque-chose-coince)
 
-Lisez et écoutez *Harry Potter and the Methods of Rationality* **en anglais**, avec les menus et les explications **en français**. Votre téléphone suffit, sans ordinateur ni compte.
+## L’app sur ton téléphone
 
-1. Ouvrez **Parliamo-Reader.apk** dans **Téléchargements**, puis touchez **Installer** ou **Mettre à jour**. Si WhatsApp bloque le téléchargement, ouvrez ce guide dans votre navigateur.
-2. Choisissez **English** en haut comme langue du livre. Dans le menu juste en dessous, **Langue d’aide** ou **Lingua di supporto**, choisissez **Français**. La voix du livre reste en anglais.
-3. Touchez **Télécharger les 6 tomes · 1,7 Mo**. Gardez l’application ouverte pendant le téléchargement des 122 chapitres. Dès que le premier chapitre s’ouvre, touchez **▶ Écouter**.
+Il faut Android 10 ou plus récent.
 
-## Avant de partir hors connexion
+1. **[Télécharge l’app](https://github.com/MaimonidesA/gem-teacher-offline-italian-tutor/releases/latest/download/Parliamo-Reader.apk)** avec ton téléphone, ouvre le fichier et touche **Installer**. Si Android le demande, autorise ton navigateur à installer des applications.
+2. Choisis la langue de l’app, puis celle que tu veux apprendre. Tu peux changer l’une et l’autre à tout moment, en haut de l’écran.
+3. Ouvre un livre et touche **▶**. L’audio arrive chapitre par chapitre pendant que tu écoutes.
 
-Essayez d’écouter une page. Si la voix manque, touchez **Installer une voix** et téléchargez une voix **anglaise** hors ligne dans les réglages Android. Revenez au livre et touchez de nouveau **Écouter**. Vous pouvez aussi passer par **Aa → Voix du téléphone**.
+**Pendant la lecture**
 
-## Pendant la lecture
+- Le mot prononcé s’allume. **Touche un mot** pour écouter à partir de là.
+- **Appuie longuement** sur un mot ou un passage pour l’écouter ou le traduire avec l’application de traduction du téléphone.
+- Le nom du personnage qui parle s’affiche au-dessus des boutons. Le bouton **1×** règle la vitesse, la lune arrête la lecture au bout d’un moment.
+- Avec un casque Bluetooth, le son peut arriver en retard sur le mot : corrige-le dans **Réglages → Décalage de l’écouteur Bluetooth**.
 
-- Touchez un mot pour reprendre à cet endroit. L’application mémorise votre position.
-- Ouvrez **Point d’anglais** sous le titre du chapitre pour découvrir un mot ou une expression anglaise avec une explication en français. Ces notes fonctionnent hors connexion.
-- Pour traduire un autre passage, sélectionnez-le avec un appui long puis touchez **Partager** et choisissez votre application de traduction. Elle peut nécessiter ses propres packs de langues hors ligne.
-- Pour changer la langue des explications, utilisez **Aa → Langue d’aide → Enregistrer**.
+**Sans connexion.** Sur la page d’un livre, **Tout télécharger** garde l’audio sur le téléphone. Compte environ 170 Mo par tome en italien et 700 Mo en anglais. **Libérer** rend la place, sans perdre l’endroit où tu en es.
 
-**Autres livres.** Pour *The Hitchhiker’s Guide to the Galaxy*, touchez **+ Importer un EPUB en anglais** dans l’onglet **English** et choisissez votre exemplaire sans DRM. Pour écouter *Il piccolo principe* en italien, passez à l’onglet **Italiano**, puis touchez **Télécharger Il piccolo principe**.
+**Tes propres livres.** **Ajouter un livre EPUB** ouvre un fichier sans protection (DRM). La voix du téléphone le lit, mot à mot aussi. Si elle manque, l’app te propose de l’installer.
 
-**Installation sécurisée.** Vérifiez que l’APK vient de ce projet GitHub. Si Android demande l’autorisation d’installer une application depuis votre navigateur, vous pouvez la retirer après l’installation. Gardez Play Protect activé.
+## Le professeur sur ton ordinateur
 
-## En option · Ajouter le professeur Gemma et les livres de l’ordinateur
+Sofia et Serena t’écoutent, te répondent à voix haute et corrigent tes phrases avec une explication en français. Tout se passe sur ton ordinateur : pas de compte, rien n’est envoyé sur Internet.
 
-Pour poser vos propres questions à Gemma et accéder aux [enregistrements à plusieurs voix](docs/READER.md#if-a-book-or-recording-is-missing), utilisez un PC Intel ou AMD 64 bits avec **16 Go de mémoire**, **25 Go libres** et Internet pour le premier lancement.
+Il faut un ordinateur 64 bits Intel ou AMD, **16 Go de mémoire** et **25 Go libres**. Le premier démarrage télécharge environ 8 Go ; ensuite, plus besoin de connexion.
 
-1. Installez et démarrez [Docker Desktop pour Windows](https://docs.docker.com/desktop/setup/install/windows-install/) avec WSL 2 et les conteneurs Linux. Sous [Ubuntu](https://docs.docker.com/engine/install/ubuntu/) ou [Debian](https://docs.docker.com/engine/install/debian/), installez Docker Engine et le module Compose 2.24.4 ou plus récent. Vérifiez que `docker info` et `docker compose version` fonctionnent avec votre compte.
-2. Connectez les deux appareils au même **Wi-Fi privé de confiance**. [Téléchargez le ZIP du projet](https://github.com/MaimonidesA/gem-teacher-offline-italian-tutor/archive/refs/heads/main.zip) et extrayez-le. Dans le dossier extrait, sous **Windows**, double-cliquez sur **`start_phone.cmd`**. Sous **Linux**, ouvrez un terminal dans ce dossier et lancez **`bash start_phone.sh`**. Laissez la fenêtre ouverte pendant le premier téléchargement de plusieurs Go.
-3. Scannez le **QR téléphone** qui s’ouvre sur le PC. Si vous avez déjà l’application, touchez directement **Relier cet ordinateur** sur la page du téléphone. Sinon, installez-la puis revenez sur cette page. **Confirmez uniquement si les codes du PC et de l’application sont identiques.** Vous pouvez alors télécharger du texte, de l’audio ou les deux selon les fichiers disponibles.
+**Windows**
 
-**Pour discuter avec Gemma** ou utiliser un **iPhone**, ouvrez le QR du professeur dans les préférences du PC. Suivez les instructions HTTPS de votre propre ordinateur avant d’utiliser le micro dans le navigateur. Pour obtenir une explication, sélectionnez un passage dans le livre, touchez **Gemma ↗**, puis **Expliquer**. Gardez le PC allumé pour les leçons. Les livres déjà téléchargés restent disponibles quand il est éteint.
+1. Installe [Docker Desktop](https://docs.docker.com/desktop/setup/install/windows-install/) avec les réglages proposés (WSL 2), puis ouvre-le une fois.
+2. [Télécharge Parliamo](https://github.com/MaimonidesA/gem-teacher-offline-italian-tutor/archive/refs/heads/main.zip). Clic droit sur le fichier, **Extraire tout**.
+3. Dans le dossier, double-clique sur **`start_windows.cmd`**. Laisse la fenêtre ouverte pendant le téléchargement : ton navigateur s’ouvre quand tout est prêt.
 
-Le partage donne accès aux profils sur le réseau local. Utilisez-le uniquement chez vous sur un réseau de confiance. Pour arrêter le professeur, lancez `stop_windows.cmd` ou `bash stop_portable.sh`. [Aide à la connexion et désactivation du partage](INSTALL.md#use-your-phone) · [Guide du lecteur](docs/READER.md) · [Sources et crédits](THIRD_PARTY_NOTICES.md)
+**Linux**
+
+1. Installe Docker Engine et Compose pour [Ubuntu](https://docs.docker.com/engine/install/ubuntu/) ou [Debian](https://docs.docker.com/engine/install/debian/), et [autorise ton compte](https://docs.docker.com/engine/install/linux-postinstall/).
+2. [Télécharge Parliamo](https://github.com/MaimonidesA/gem-teacher-offline-italian-tutor/archive/refs/heads/main.zip) et extrais-le.
+3. Dans ce dossier, lance **`bash start_portable.sh`**.
+
+| Ensuite | Windows | Linux |
+| --- | --- | --- |
+| Démarrer | `start_windows.cmd` | `bash start_portable.sh` |
+| Arrêter et libérer la mémoire | `stop_windows.cmd` | `bash stop_portable.sh` |
+| Ouvrir la page | [localhost:18765](http://localhost:18765) | [localhost:18765](http://localhost:18765) |
+
+**Pour bien commencer**
+
+- **Parcours** propose des leçons courtes avec trois objectifs, **Café** une conversation libre sur le sujet de ton choix.
+- Touche le micro et parle : le professeur entend la fin de ta phrase tout seul. Avec **Mains libres**, le micro se rouvre après chaque réponse.
+- Coincé ? **Un indice** te souffle une réponse, **Plus simple** reformule.
+- Touche une phrase pour la réécouter, lentement aussi, la traduire ou la garder dans ton **Carnet**. Le carnet te la fait réviser au bon moment.
+- Dans les réglages : ta langue, ton niveau, la voix, sa vitesse et tes souhaits pour le professeur. Chaque personne de la maison peut avoir son profil.
+
+**Mettre à jour.** Arrête Parliamo, télécharge et extrais la nouvelle version, puis lance `update_windows.cmd` ou `bash start_portable.sh --update` depuis le nouveau dossier. Tes conversations et tes mots sont conservés. Si l’ancien dossier contient des fichiers `.env`, `.portable-mode` ou `.portable-phone`, copie-les dans le nouveau : ce sont tes réglages.
+
+## Les deux ensemble
+
+Relié à l’ordinateur, le téléphone parle avec le professeur, lui demande d’expliquer un passage et retrouve tes livres personnels. Les livres déjà téléchargés restent lisibles partout.
+
+1. Connecte les deux appareils au même Wi-Fi, chez toi : tous ceux qui l’utilisent pourront ouvrir le professeur et les profils.
+2. Sur l’ordinateur, lance **`start_phone.cmd`** (Windows) ou **`bash start_phone.sh`** (Linux). Si un pare-feu le demande, autorise uniquement le réseau privé.
+3. Avec l’appareil photo du téléphone, scanne le code affiché. Installe l’app si besoin, puis touche **Relier l’app** et vérifie que les deux codes sont identiques.
+
+Dans un livre, sélectionne un passage et touche **Demander à Gemma**, ou touche **En parler avec Gemma** à la fin d’un chapitre.
+
+**iPhone et iPad.** La même page explique comment ouvrir le professeur et les livres dans Safari, avec le certificat de ton ordinateur pour le micro.
+
+Pour ne plus laisser entrer les téléphones : `start_windows.cmd -ComputerOnly` ou `bash start_portable.sh --computer-only`.
+
+## Si quelque chose coince
+
+| Problème | Solution |
+| --- | --- |
+| Le téléchargement de l’app est bloqué dans WhatsApp ou une autre messagerie | Ouvre le lien dans Chrome. |
+| « Application non installée » | Une version plus ancienne, installée par un autre moyen, est encore là. Désinstalle-la d’abord. |
+| Docker ne répond pas | Ouvre Docker Desktop, attends qu’il soit prêt, puis relance. |
+| Le premier téléchargement s’est arrêté | Relance : ce qui est déjà arrivé est gardé. |
+| Les réponses sont lentes | Ferme les applications lourdes. Avec une carte NVIDIA : `start_windows.cmd -Gpu` ou `bash start_portable.sh --gpu`. |
+| Le micro ne marche pas | Ouvre la page par `localhost` et autorise le micro dans le navigateur. Un casque évite que le professeur s’entende lui-même. |
+| Le téléphone ne trouve plus l’ordinateur | Son adresse a peut-être changé : relance `start_phone` et scanne à nouveau le code. |
+| Plusieurs réseaux sur l’ordinateur | Donne son adresse Wi-Fi : `start_phone.cmd -PhoneHost 192.168.1.20` ou `bash start_phone.sh --phone-host 192.168.1.20`. |
+
+[Réglages avancés, sauvegarde et code](docs/DETAILS.md) (en anglais) · [Sources et licences](THIRD_PARTY_NOTICES.md)

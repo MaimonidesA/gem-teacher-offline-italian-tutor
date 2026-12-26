@@ -1,0 +1,29 @@
+{
+  "about": "The voices of the teacher, made for Piper. Each file is downloaded once from its author and checked. Licences: THIRD_PARTY_NOTICES.md",
+  "files": [
+    {"name": "it.onnx", "url": "https://huggingface.co/rhasspy/piper-voices/resolve/e7229f7d33a10e145e109b886d661984201ac3c4/it/it_IT/paola/medium/it_IT-paola-medium.onnx",
+     "size": 63511038, "sha256": "6fc918b5a0ea6137382833dddfa567bffbe6a5060c02043c87192ee59c04210c"},
+    {"name": "it.onnx.json", "url": "https://huggingface.co/rhasspy/piper-voices/resolve/e7229f7d33a10e145e109b886d661984201ac3c4/it/it_IT/paola/medium/it_IT-paola-medium.onnx.json",
+     "size": 7099, "sha256": "aea19c0a7fce29fbc359b93f10e7902854401e4c95ae2ea328ae516b15d296cf"},
+    {"name": "it-MODEL_CARD.md", "url": "https://huggingface.co/rhasspy/piper-voices/resolve/e7229f7d33a10e145e109b886d661984201ac3c4/it/it_IT/paola/medium/MODEL_CARD",
+     "size": 303, "sha256": "c53fd0070dc93b438edbce06728eb83759ba030fff0cce523209ee4a0a6363c0"},
+    {"name": "it-serena.onnx", "url": "https://huggingface.co/committa/it_IT-serena-high/resolve/c704759b2286f5f8c56eb4476169c4e2cda10b02/it_IT-serena-high.onnx",
+     "size": 114204024, "sha256": "7462fbdf03727fb4c0c161286ad538fe6436b7e4b1c3059ef52930032475955f"},
+    {"name": "it-serena.onnx.json", "url": "https://huggingface.co/committa/it_IT-serena-high/resolve/c704759b2286f5f8c56eb4476169c4e2cda10b02/it_IT-serena-high.onnx.json",
+     "size": 5252, "sha256": "60597bac737a20766591fe24d1315df9a3811dc3509e69bc394cdee19eccbae7"},
+    {"name": "it-serena-MODEL_CARD.md", "url": "https://huggingface.co/committa/it_IT-serena-high/resolve/c704759b2286f5f8c56eb4476169c4e2cda10b02/README.md",
+     "size": 2187, "sha256": "6068c887a209512d7db3aacb0c69639e72a0881658c82b73f0836679c9bd18fe"},
+    {"name": "fr-siwis.onnx", "url": "https://huggingface.co/rhasspy/piper-voices/resolve/d5de91c972ba5a13cea0e77a63fda1623faac2c1/fr/fr_FR/siwis/medium/fr_FR-siwis-medium.onnx",
+     "size": 63201294, "sha256": "641d1ab097da2b81128c076810edb052b385decc8be3381814802a64a73baf99"},
+    {"name": "fr-siwis.onnx.json", "url": "https://huggingface.co/rhasspy/piper-voices/resolve/d5de91c972ba5a13cea0e77a63fda1623faac2c1/fr/fr_FR/siwis/medium/fr_FR-siwis-medium.onnx.json",
+     "size": 4875, "sha256": "39479916c2db192b5ac9764daddd0c744d83e023ad890c6976c0633ae4df8959"},
+    {"name": "fr-siwis-MODEL_CARD", "url": "https://huggingface.co/rhasspy/piper-voices/resolve/d5de91c972ba5a13cea0e77a63fda1623faac2c1/fr/fr_FR/siwis/medium/MODEL_CARD",
+     "size": 284, "sha256": "bd8b8d079d4d3d2c4cc20345889bbcd586d72f021a132f93357a763eb5232cce"},
+    {"name": "en-cori.onnx", "url": "https://huggingface.co/rhasspy/piper-voices/resolve/d5de91c972ba5a13cea0e77a63fda1623faac2c1/en/en_GB/cori/medium/en_GB-cori-medium.onnx",
+     "size": 63531379, "sha256": "1899f98e5fb8310154f3c2973f4b8a929ba7245e722b3d3a85680b833d95f10d"},
+    {"name": "en-cori.onnx.json", "url": "https://huggingface.co/rhasspy/piper-voices/resolve/d5de91c972ba5a13cea0e77a63fda1623faac2c1/en/en_GB/cori/medium/en_GB-cori-medium.onnx.json",
+     "size": 4966, "sha256": "e262c16d7f192f69d4edd6b4ef8a5915379e67495fcc402f1ab15eeb33da3d36"},
+    {"name": "en-cori-MODEL_CARD", "url": "https://huggingface.co/rhasspy/piper-voices/resolve/d5de91c972ba5a13cea0e77a63fda1623faac2c1/en/en_GB/cori/medium/MODEL_CARD",
+     "size": 474, "sha256": "38d76dfde845837b184668f8bab1c6426ad740b1af0fcebc349037822739e536"}
+  ]
+}

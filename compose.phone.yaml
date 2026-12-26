@@ -1,12 +1,11 @@
-# Optional access from a phone on the same trusted Wi-Fi network.
-# Requires Docker Compose 2.24.4+ for !override. The default stays localhost-only.
+# Lets phones on the same trusted Wi-Fi in. Without this file only this computer can open the teacher.
+# Needs Docker Compose 2.24.4 or newer for !override.
 services:
   app:
     environment:
       PARLIAMO_LAN: "1"
-      PARLIAMO_PHONE_HOST: "${PARLIAMO_PHONE_HOST:?Set PARLIAMO_PHONE_HOST to this computer's private Wi-Fi IPv4 address}"
+      PARLIAMO_PHONE_HOST: "${PARLIAMO_PHONE_HOST:?Set PARLIAMO_PHONE_HOST to the address of this computer on the home network}"
       PARLIAMO_PHONE_PORT: "${PARLIAMO_PHONE_PORT:-19443}"
-      PARLIAMO_HTTPS_PORT: "9443"
     ports: !override
       - "127.0.0.1:${PARLIAMO_PORT:-18765}:8765"
       - "${PARLIAMO_PHONE_HOST}:${PARLIAMO_PORT:-18765}:8765"

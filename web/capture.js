@@ -1,15 +1,16 @@
-class PCMRecorder extends AudioWorkletProcessor {
-  constructor() { super(); this.buffer = new Float32Array(2048); this.used = 0; }
-  process(inputs) {
-    const input = inputs[0]?.[0];
-    if (input) for (const sample of input) {
-      this.buffer[this.used++] = sample;
-      if (this.used === this.buffer.length) {
-        this.port.postMessage(this.buffer);
-        this.buffer = new Float32Array(2048); this.used = 0;
+// Runs beside the page: hands over the sound of the microphone in small pieces.
+registerProcessor('capture', class extends AudioWorkletProcessor {
+  piece = new Float32Array(1024);
+  used = 0;
+
+  process([[input]]) {
+    for (const sample of input ?? []) {
+      this.piece[this.used++] = sample;
+      if (this.used === this.piece.length) {
+        this.port.postMessage(this.piece);
+        this.used = 0;
       }
     }
     return true;
   }
-}
-registerProcessor('pcm-recorder', PCMRecorder);
+});

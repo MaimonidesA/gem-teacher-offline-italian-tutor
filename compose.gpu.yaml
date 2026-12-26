@@ -1,6 +1,8 @@
 # Optional NVIDIA acceleration; CPU mode needs no GPU drivers or toolkit.
 services:
   ollama:
+    environment:
+      CUDA_CACHE_PATH: /root/.ollama/cuda       # the card prepares itself for a minute, once and not in every new container
     deploy:
       resources:
         reservations:
