@@ -24,6 +24,7 @@ ROOT, NARRATION = editions.ROOT, editions.DATA
 LIBRARY = ROOT / 'data/library'
 FILES, RELEASE = LIBRARY / 'files', LIBRARY / 'release'
 GITHUB = 'https://github.com/MaimonidesA/gem-teacher-offline-italian-tutor/releases/'
+PERSONAL = {'little-prince'}             # the text is public, our recording stays on this computer: the original is still protected in some countries
 PUBLIC = [f'hpmor-{i}' for i in range(1, 7)] + ['little-prince'] + [f'hpmor-en-{i}' for i in range(1, 7)]
 
 HPMOR = '© 2010–2015 Eliezer Yudkowsky (hpmor.com)'
@@ -107,12 +108,12 @@ def voices(book, chapters):
     return {voice: names[voice] for voice, _ in lines.most_common() if voice in names}
 
 
-def build(book):
-    """Write a book's text and describe it for the list."""
+def build(book, silent=False):
+    """Write a book's text and describe it for the list, `silent` without its recordings."""
     edition = editions.load(book)
     chapters = edition.pop('chapters')
     english = edition['language'] == 'en'
-    tracks = list(podcast(chapters) if english else recorded(book, chapters))
+    tracks = [] if silent else list(podcast(chapters) if english else recorded(book, chapters))
     pack = {'cast': voices(book, chapters), 'chapters': [{k: c[k] for k in ('number', 'label', 'title', 'text', 'voices') if k in c} for c in chapters],
             'times': {track['id']: times for track, times in tracks}}
     path = LIBRARY / 'text.tmp'
@@ -120,6 +121,8 @@ def build(book):
     text = keep(path, f'{book}-{{}}.json')
     path.unlink()
     credit = CREDITS.get('hpmor-en' if english and edition.get('series') else edition.get('series') or book)
+    if silent:
+        credit = [re.sub(r' [^.]*Qwen3-TTS[^.]*\.$', '', line) for line in credit]
     return {'id': book, **edition, **({'voice': edition.get('voice') or ('podcast' if english else 'cast')} if tracks else {}),
             **({'credit': credit} if credit else {}), 'text': text,
             'chapters': [[c['number'], c.get('label') or c['number'], c['title']] for c in chapters], 'tracks': [track for track, _ in tracks]}
@@ -141,7 +144,7 @@ def main():
     for folder in (FILES, RELEASE):
         folder.mkdir(parents=True, exist_ok=True)
     version = re.search(r"versionName '([^']+)'", (ROOT / 'mobile/app/build.gradle').read_text())[1]
-    public, lists = [build(book) for book in PUBLIC], [ROOT / 'resources/library.json', LIBRARY / 'public.json', LIBRARY / 'private.json']
+    public, lists = [build(book, book in PERSONAL) for book in PUBLIC], [ROOT / 'resources/library.json', LIBRARY / 'public.json', LIBRARY / 'private.json']
     write(lists[0], version=3, app={'version': version, 'url': GITHUB + 'latest/download/Parliamo-Reader.apk'},
           base=GITHUB + 'download/library/', list=GITHUB + 'download/library/library.json', books=public)
     for old in RELEASE.iterdir():
@@ -151,7 +154,7 @@ def main():
             if '/' not in item['url']:
                 os.link(FILES / item['sha'], RELEASE / item['url'])
     (RELEASE / 'library.json').write_bytes(lists[0].read_bytes())
-    private = [build(path.stem) for path in sorted((NARRATION / 'books').glob('*.json'))]
+    private = [build(book) for book in sorted({*PERSONAL, *(path.stem for path in (NARRATION / 'books').glob('*.json'))})]
     write(lists[2], version=3, books=private + [book for book in read(lists[2]).get('books', []) if book.get('own')])
     named = {item['sha'] for path in lists for book in read(path).get('books', []) for item in [book['text'], *book['tracks']]}
     for path in FILES.iterdir():

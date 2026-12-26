@@ -22,7 +22,7 @@ Android 10 or newer. No account, no computer needed.
 | Book | Language | Read by |
 | --- | --- | --- |
 | *Harry Potter e i metodi della razionalità*, 6 volumes | Italian | A voice for every character, recorded for this app |
-| *Il piccolo principe* | Italian | A voice for every character, recorded for this app |
+| *Il piccolo principe* | Italian | The voice of your phone |
 | *Harry Potter and the Methods of Rationality*, 6 volumes | English | The [official podcast](https://hpmorpodcast.com/) with its full cast, downloaded from its publisher |
 | Your own EPUB books | Italian or English | The voice of your phone |
 

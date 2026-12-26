@@ -7,8 +7,7 @@ The code and drawings of Parliamo are under the [MIT licence](LICENSE). What fol
 **Il piccolo principe.** Italian translation by Franco Perini (2016) of *Le Petit Prince* by Antoine de Saint-Exupéry, from
 [Italian Wikisource](https://it.wikisource.org/wiki/Il_piccolo_principe) and its contributors, under
 [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) ([permission record](https://it.wikisource.org/wiki/Discussione:Il_piccolo_principe),
-VRTS ticket 2016111410012419). Changes: plain text, without dedication and drawings. Our recording of it is under the same
-licence. Rights in the original work vary from country to country, and the licence of the translation does not remove them.
+VRTS ticket 2016111410012419). Changes: plain text, without dedication and drawings. Rights in the original work vary from country to country, and the licence of the translation does not remove them.
 
 **Harry Potter e i metodi della razionalità.** [Italian translation](https://sites.google.com/site/hpeimdr/) © 2013–2015 Cato
 Philosophus, under [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/), of

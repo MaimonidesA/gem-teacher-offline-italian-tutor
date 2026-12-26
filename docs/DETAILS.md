@@ -117,7 +117,8 @@ NVIDIA card with 8 GB.
 2. `cast.py BOOK` decides, with Gemma, who says each line.
 3. `render.py BOOK` records the chapters, listens to every clip and repeats those that do not say their text.
 4. `align.py` finds the moment of every word in the English podcast.
-5. `python3 scripts/build_library.py` puts texts, word times and recordings together.
+5. `python3 scripts/build_library.py` puts texts, word times and recordings together. Books named in `PERSONAL` keep their
+   recording on this computer.
 
 The last step writes `resources/library.json` and links the files to upload in `data/library/release`. They belong to the
 GitHub release named `library`; files are named after their content, so the ones already there never change. Apps look

@@ -38,12 +38,14 @@ on('files', async event => { await load(); tell(event); });
 
 // ----- books --------------------------------------------------------------------------------------
 
-/** A public book wins over the same book on the computer. */
-export function books(language) {
-  const seen = new Set();
-  return shelves.flat().filter(book => book.language === language && !seen.has(book.id) && seen.add(book.id));
+/** Every book once. The same book on the computer is taken only if it has more recordings than the public one. */
+function all() {
+  const found = new Map();
+  for (const book of shelves.flat()) if (!found.has(book.id) || (book.tracks ?? []).length > (found.get(book.id).tracks ?? []).length) found.set(book.id, book);
+  return [...found.values()];
 }
-export const book = id => shelves.flat().find(book => book.id === id);
+export const books = language => all().filter(book => book.language === language);
+export const book = id => all().find(book => book.id === id);
 export const nextVolume = book => books(book.language).find(other => book.series && other.series === book.series && other.volume === book.volume + 1);
 const OFL = 'Literata © The Literata Project Authors, SIL Open Font License 1.1.';
 export const credits = () => [...new Map(shelves.flat().filter(book => book.credit).map(book => [book.credit[0], book.credit])).values(), [OFL, OFL, OFL]];
