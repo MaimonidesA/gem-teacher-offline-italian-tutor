@@ -60,7 +60,12 @@ export function position() {
 export function spot() {
   if (speech) return {chapter: speech.chapter, word: speech.word};
   if (!now.track) return waiting && {chapter: waiting.chapter, word: waiting.word};
-  const all = timeline(now.pack, now.track), ms = position() + LEAD - saved('delay', 0) * now.rate;
+  return heard(position() + LEAD - saved('delay', 0) * now.rate);
+}
+
+/** What is said at a moment of this recording. */
+function heard(ms) {
+  const all = timeline(now.pack, now.track);
   let low = 0, high = all.length;
   while (low < high) {
     const middle = low + high >> 1;
@@ -71,7 +76,10 @@ export function spot() {
 
 // ----- playing ------------------------------------------------------------------------------------
 
-/** Read from a word of a chapter. A recording that is not here yet is downloaded first. */
+/** The Android app plays a recording while it is still arriving: it needs the index in front, and a little more than the first words. */
+const enough = (track, ms) => platform.android ? track.size * ((track.url.endsWith('.m4a') ? .05 : 0) + (ms / 1000 + 10) / track.seconds) + 150000 : Infinity;
+
+/** Read from a word of a chapter. A recording that is not here yet is downloaded meanwhile. */
 export async function play(book, chapter, word = 0) {
   halt();
   Object.assign(now, {book, track: null, of: 0});
@@ -90,7 +98,7 @@ export async function play(book, chapter, word = 0) {
     }
     Object.assign(mine, place);
     for (const track of ahead(place.track, 2)) library.get(track);
-    await library.fetched(place.track);
+    await library.fetched(place.track, enough(place.track, place.ms));
     if (waiting === mine) await begin(place.track, place.ms);
   } catch (error) {
     if (waiting !== mine) return;
@@ -109,7 +117,7 @@ async function begin(track, ms) {
   waiting = null;
   Object.assign(now, {track, ended: false});
   clock = {at: ms, stamp: performance.now()};
-  platform.play(book.tracks.map(track => ({id: name(track), file: track.sha, exact: book.voice === 'podcast', book: book.title,
+  platform.play(book.tracks.map(track => ({id: name(track), file: track.sha, size: track.size, seconds: track.seconds, exact: book.voice === 'podcast', book: book.title,
     title: pack.chapter(track.chapters[0]).title})), book.tracks.indexOf(track), ms, now.rate, image);
 }
 
@@ -122,7 +130,8 @@ on('audio', event => {
       change('idle');
       return notice(t('noPlay'), t('retry'), () => play(now.book, track.chapters[0]));
     }
-    return play(now.book, track.chapters[0], 0);        // the queue is ahead of the downloads
+    const at = track === now.track ? spot() : {chapter: track.chapters[0], word: 0};       // the reader is ahead of the download
+    return play(now.book, at.chapter, Math.max(0, at.word));
   }
   if (waiting) return;
   if (event.state === 'ended' && !alarm.minutes) alarm.until = 0;
@@ -156,7 +165,10 @@ export function halt() {
 export function seek(ms) {
   if (!now.track) return;
   clock = {at: Math.max(0, Math.min(ms, now.of)), stamp: performance.now()};
-  if (now.ended) begin(now.track, clock.at); else platform.seek(clock.at);
+  if (!library.have(now.track)) {
+    const {chapter, word} = heard(ms);
+    play(now.book, chapter, Math.max(0, word));
+  } else if (now.ended) begin(now.track, clock.at); else platform.seek(clock.at);
 }
 
 export function jump(seconds) {

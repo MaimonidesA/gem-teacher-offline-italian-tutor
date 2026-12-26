@@ -68,6 +68,11 @@ final class Store extends ConnectivityManager.NetworkCallback {
         return new File(folder, name);
     }
 
+    boolean has(String name) { return new File(folder, name).length() > 0; }
+
+    /** What has arrived of an unfinished download. */
+    File part(String name) throws IOException { return new File(folder, file(name).getName() + ".part"); }
+
     /** Everything complete, with its size, and how far unfinished downloads got. */
     String inventory() {
         JSONObject files = new JSONObject(), parts = new JSONObject();

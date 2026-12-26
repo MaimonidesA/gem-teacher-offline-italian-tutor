@@ -66,14 +66,14 @@ export async function pack(book) {
   return packs.get(book.id);
 }
 
-/** Resolves once a file is on this device. */
-export function fetched(item) {
+/** Resolves once a file is on this device, or at least its first `bytes`. */
+export function fetched(item, bytes = Infinity) {
   return new Promise((done, fail) => {
     if (have(item)) return done();
     const wait = event => {
-      if (event.sha !== item.sha || event.state === 'loading') return;
+      if (event.sha !== item.sha || event.state === 'loading' && !(event.bytes >= bytes)) return;
       watchers.delete(wait);
-      event.state === 'ready' ? done() : fail(new Error(event.state));
+      event.state === 'ready' || event.state === 'loading' ? done() : fail(new Error(event.state));
     };
     watch(wait);
     get(item, true);

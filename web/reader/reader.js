@@ -124,7 +124,7 @@ let told = 0;
 function remember(chapter, word) {
   if (Date.now() - told < 2000) return;
   told = Date.now();
-  save('place:' + view.book.id, {chapter, word, at: told});
+  save('place:' + (view?.book ?? now.book).id, {chapter, word, at: told});     // no view while the page turns
 }
 
 /** Someone who scrolls is looking for something: stop following the voice. */

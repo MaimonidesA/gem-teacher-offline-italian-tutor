@@ -49,7 +49,8 @@ final class Player implements AudioManager.OnAudioFocusChangeListener {
     private int index, base, duration;
     private float rate = 1;
     private MediaPlayer player;
-    private Mp3.Frames frames;
+    private Mp3 frames;
+    private Sound source;
     private boolean prepared, wanted, resume, lastOnly;
     private Bitmap cover;
     private String art = "";
@@ -89,7 +90,10 @@ final class Player implements AudioManager.OnAudioFocusChangeListener {
         app.registerReceiver(unplugged, new IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY));
     }
 
-    /** `items`: [{id, file, exact, title, book}], where `exact` marks an MP3 that needs {@link Mp3}. */
+    /**
+     * `items`: [{id, file, size, seconds, exact, title, book}], where `exact` marks an MP3 that needs {@link Mp3}.
+     * `size` and `seconds` are those of the complete recording, which may still be arriving.
+     */
     void play(JSONArray items, int first, int position, float speed, String image) {
         queue = items;
         rate = safe(speed);
@@ -111,21 +115,25 @@ final class Player implements AudioManager.OnAudioFocusChangeListener {
         wanted = true;
         base = duration = 0;
         try {
-            java.io.File file = store.file(item().optString("file"));
+            String name = item().optString("file");
+            boolean whole = store.has(name);
+            java.io.File file = whole ? store.file(name) : store.part(name);
+            long size = whole ? file.length() : item().optLong("size");
             player = new MediaPlayer();
             player.setAudioAttributes(SPEECH);
             player.setWakeMode(app, PowerManager.PARTIAL_WAKE_LOCK);
             int from = Math.max(0, position);
             if (item().optBoolean("exact")) {
-                if (!same || !frames.file.equals(file)) frames = new Mp3.Frames(file);
-                duration = frames.duration();
-                Mp3 source = frames.at(Math.min(from, duration - 200));
+                if (!same || !frames.file.equals(file) || !frames.covers(from)) frames = new Mp3(file, size);
+                duration = whole ? frames.duration() : item().optInt("seconds") * 1000;
+                source = frames.at(Math.min(from, frames.duration() - 200));
                 base = source.start;
                 from = 0;
                 player.setDataSource(source);
             } else {
                 frames = null;
-                player.setDataSource(file.getPath());
+                if (whole) player.setDataSource(file.getPath());
+                else player.setDataSource(source = new Sound(file, size, 0, 0));
             }
             int seek = from;
             player.setOnErrorListener((mp, what, extra) -> { if (mp == player) fail(); return true; });
@@ -216,7 +224,12 @@ final class Player implements AudioManager.OnAudioFocusChangeListener {
     private void finished() {
         int old = index;
         emit.accept(event("ended", duration));
-        if (!lastOnly && old + 1 < queue.length()) { open(old + 1, 0); return; }
+        if (!lastOnly && old + 1 < queue.length()) {
+            index = old + 1;
+            if (store.has(item().optString("file"))) open(index, 0);
+            else fail();                // the page starts it as soon as enough of it has arrived
+            return;
+        }
         lastOnly = false;
         stop();
     }
@@ -230,6 +243,8 @@ final class Player implements AudioManager.OnAudioFocusChangeListener {
         main.removeCallbacks(tick);
         main.removeCallbacks(rest);
         prepared = wanted = resume = false;
+        try { if (source != null) source.close(); } catch (IOException closed) { /* nothing left to do */ }
+        source = null;
         if (player != null) player.release();
         player = null;
     }

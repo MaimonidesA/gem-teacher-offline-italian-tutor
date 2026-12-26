@@ -5,7 +5,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 DATA = Path(os.environ.get("PARLIAMO_DATA", ROOT / "data")).resolve()
 RUNTIME = Path(os.environ.get("PARLIAMO_RUNTIME", ROOT / "runtime")).resolve()
-VERSION = "2.0"
+VERSION = "2.0.1"
 
 
 def number(name, default, lower, upper):
